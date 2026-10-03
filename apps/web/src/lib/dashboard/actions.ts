@@ -1,0 +1,311 @@
+"use server";
+
+import { analyze } from "@jagalive/detection";
+import { prisma } from "@jagalive/db";
+import { ACTION_POLICY_PRESETS, computeSessionStats } from "@jagalive/shared";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+
+import { requireOnboardedCreator } from "@/lib/auth/dal";
+import { generateOrderId, paymentGateway, periodEnd } from "@/lib/billing/gateway";
+import { getActiveRules } from "@/lib/detection/rules-store";
+import { brandOptionsOf, findActiveSession, reapStaleSessions } from "@/lib/live/engine";
+
+import {
+  checkoutSchema,
+  settingsFormSchema,
+  whitelistedUserSchema,
+  wordSchema,
+  MAX_WORDS_PER_LIST,
+  type CheckoutValues,
+  type SettingsFormValues,
+  type WhitelistedUserValues,
+} from "./schemas";
+
+export type ActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+
+const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
+const OK = { ok: true } as const;
+const idSchema = z.string().min(5).max(64);
+
+async function ownChannel(userId: string) {
+  return prisma.channel.findFirst({ where: { userId }, orderBy: { createdAt: "asc" } });
+}
+
+function refreshDashboard() {
+  revalidatePath("/dashboard", "layout");
+}
+
+// ───────────────────────────── Log moderasi ─────────────────────────────
+
+/** Log milik pengguna ini (lewat sesi → channel), atau null. */
+async function ownedLog(userId: string, logId: string) {
+  const id = idSchema.safeParse(logId);
+  if (!id.success) return null;
+  return prisma.moderationLog.findFirst({ where: { id: id.data, session: { channel: { userId } } } });
+}
+
+/** Hitung ulang statistik sesi dari log supaya selalu konsisten dengan tabel log. */
+async function recomputeSessionStats(sessionId: string) {
+  const logs = await prisma.moderationLog.findMany({ where: { sessionId }, select: { action: true, undone: true } });
+  await prisma.liveSession.update({ where: { id: sessionId }, data: computeSessionStats(logs) });
+}
+
+/** Batalkan tindakan (Undo / Unban). Pada YouTube sungguhan ini juga mencabut ban/timeout lewat API. */
+export async function undoLog(logId: string): Promise<ActionResult> {
+  const user = await requireOnboardedCreator();
+  const log = await ownedLog(user.id, logId);
+  if (!log) return fail("Log tidak ditemukan.");
+  if (log.undone) return fail("Tindakan ini sudah dibatalkan.");
+
+  await prisma.moderationLog.update({ where: { id: log.id }, data: { undone: true } });
+  await recomputeSessionStats(log.sessionId);
+  refreshDashboard();
+  return OK;
+}
+
+/** Laporkan salah deteksi: tindakan dibatalkan dan laporan masuk antrean tinjauan admin. */
+export async function reportFalsePositive(logId: string): Promise<ActionResult> {
+  const user = await requireOnboardedCreator();
+  const log = await ownedLog(user.id, logId);
+  if (!log) return fail("Log tidak ditemukan.");
+  if (log.detectionLayer === "MANUAL") return fail("Tindakan manual bukan hasil deteksi otomatis.");
+  if (log.fpStatus !== "NONE") return fail("Pesan ini sudah pernah dilaporkan.");
+
+  await prisma.moderationLog.update({ where: { id: log.id }, data: { undone: true, fpStatus: "PENDING" } });
+  await recomputeSessionStats(log.sessionId);
+  refreshDashboard();
+  return OK;
+}
+
+// ───────────────────────────── Pengaturan moderasi ─────────────────────────────
+
+export async function saveModerationSettings(input: SettingsFormValues): Promise<ActionResult> {
+  const user = await requireOnboardedCreator();
+  const parsed = settingsFormSchema.safeParse(input);
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Pengaturan tidak valid.");
+  const channel = await ownChannel(user.id);
+  if (!channel) return fail("Channel belum terhubung.");
+
+  const { policyPreset, ...rest } = parsed.data;
+  const data = policyPreset === "kustom" ? rest : { ...rest, actionPolicy: ACTION_POLICY_PRESETS[policyPreset].policy };
+  await prisma.moderationSettings.upsert({
+    where: { channelId: channel.id },
+    create: { channelId: channel.id, actionPolicy: ACTION_POLICY_PRESETS.standar.policy, ...data },
+    update: data,
+  });
+  refreshDashboard();
+  return OK;
+}
+
+const listTypeSchema = z.enum(["BLACKLIST", "WHITELIST", "BRAND"]);
+
+export async function addChannelWord(type: "BLACKLIST" | "WHITELIST" | "BRAND", word: string): Promise<ActionResult> {
+  const user = await requireOnboardedCreator();
+  const listType = listTypeSchema.safeParse(type);
+  const parsedWord = wordSchema.safeParse(word);
+  if (!listType.success) return fail("Jenis daftar tidak valid.");
+  if (!parsedWord.success) return fail(parsedWord.error.issues[0]?.message ?? "Kata tidak valid.");
+  const channel = await ownChannel(user.id);
+  if (!channel) return fail("Channel belum terhubung.");
+
+  const existing = await prisma.channelWordList.findMany({ where: { channelId: channel.id, type: listType.data }, select: { word: true } });
+  if (existing.length >= MAX_WORDS_PER_LIST) return fail(`Maksimal ${MAX_WORDS_PER_LIST} kata per daftar.`);
+  if (existing.some((w) => w.word.toLowerCase() === parsedWord.data.toLowerCase())) return fail("Kata ini sudah ada di daftar.");
+
+  await prisma.channelWordList.create({ data: { channelId: channel.id, word: parsedWord.data, type: listType.data } });
+  refreshDashboard();
+  return OK;
+}
+
+export async function removeChannelWord(wordId: string): Promise<ActionResult> {
+  const user = await requireOnboardedCreator();
+  const id = idSchema.safeParse(wordId);
+  if (!id.success) return fail("Kata tidak ditemukan.");
+  const removed = await prisma.channelWordList.deleteMany({ where: { id: id.data, channel: { userId: user.id } } });
+  if (removed.count === 0) return fail("Kata tidak ditemukan.");
+  refreshDashboard();
+  return OK;
+}
+
+export async function addWhitelistedUser(input: WhitelistedUserValues): Promise<ActionResult> {
+  const user = await requireOnboardedCreator();
+  const parsed = whitelistedUserSchema.safeParse(input);
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Data pengguna tidak valid.");
+  const channel = await ownChannel(user.id);
+  if (!channel) return fail("Channel belum terhubung.");
+
+  const duplicate = await prisma.whitelistedUser.findUnique({
+    where: { channelId_youtubeUserId: { channelId: channel.id, youtubeUserId: parsed.data.youtubeUserId } },
+  });
+  if (duplicate) return fail("Pengguna dengan ID ini sudah ada di daftar.");
+  if ((await prisma.whitelistedUser.count({ where: { channelId: channel.id } })) >= 100) return fail("Maksimal 100 pengguna.");
+
+  await prisma.whitelistedUser.create({ data: { channelId: channel.id, ...parsed.data } });
+  refreshDashboard();
+  return OK;
+}
+
+export async function removeWhitelistedUser(id: string): Promise<ActionResult> {
+  const user = await requireOnboardedCreator();
+  const parsedId = idSchema.safeParse(id);
+  if (!parsedId.success) return fail("Pengguna tidak ditemukan.");
+  const removed = await prisma.whitelistedUser.deleteMany({ where: { id: parsedId.data, channel: { userId: user.id } } });
+  if (removed.count === 0) return fail("Pengguna tidak ditemukan.");
+  refreshDashboard();
+  return OK;
+}
+
+export interface BrandTestResult {
+  /** true bila pesan akan dihapus. */
+  removed: boolean;
+  layer: string | null;
+  reason: string | null;
+}
+
+/**
+ * Uji sebuah pesan terhadap pengaturan channel yang SUDAH TERSIMPAN (sama dengan yang dipakai saat live),
+ * supaya kreator bisa memeriksa perlindungan merek sebelum live.
+ */
+export async function testBrandMessage(message: string): Promise<ActionResult<{ result: BrandTestResult }>> {
+  const user = await requireOnboardedCreator();
+  const text = z.string().trim().min(1, "Pesan wajib diisi.").max(500, "Maksimal 500 karakter.").safeParse(message);
+  if (!text.success) return fail(text.error.issues[0]?.message ?? "Pesan tidak valid.");
+
+  const channel = await prisma.channel.findFirst({
+    where: { userId: user.id },
+    orderBy: { createdAt: "asc" },
+    include: { settings: true, wordLists: true, whitelistedUsers: true },
+  });
+  if (!channel) return fail("Channel belum terhubung.");
+  const brand = brandOptionsOf({ channel });
+  if (!brand) return fail("Aktifkan perlindungan merek dan isi minimal satu nama produk (lalu simpan) untuk mencoba.");
+
+  const analysis = analyze(text.data, {
+    rules: await getActiveRules(),
+    sensitivity: channel.settings?.sensitivity ?? "NORMAL",
+    blockAllLinks: channel.settings?.blockAllLinks ?? false,
+    blockSuspiciousDomains: channel.settings?.blockSuspiciousDomains ?? true,
+    channelBlacklist: channel.wordLists.filter((w) => w.type === "BLACKLIST").map((w) => w.word),
+    channelWhitelist: channel.wordLists.filter((w) => w.type === "WHITELIST").map((w) => w.word),
+    brand,
+  });
+  return { ok: true, result: { removed: analysis.isSpam, layer: analysis.layer, reason: analysis.matchedRule } };
+}
+
+// ───────────────────────────── Channel ─────────────────────────────
+
+export interface ConnectionCheck {
+  label: string;
+  passed: boolean;
+}
+
+/** Tes koneksi (SIMULASI): pada versi YouTube sungguhan, bot memverifikasi statusnya sebagai moderator. */
+export async function testChannelConnection(): Promise<ActionResult<{ checks: ConnectionCheck[] }>> {
+  const user = await requireOnboardedCreator();
+  const channel = await ownChannel(user.id);
+  if (!channel) return fail("Channel belum ada.");
+
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+  await prisma.channel.update({ where: { id: channel.id }, data: { connectionStatus: "CONNECTED" } });
+  refreshDashboard();
+  return {
+    ok: true,
+    checks: [
+      { label: `Terhubung ke channel ${channel.title}`, passed: true },
+      { label: "@JagaLiveBot terdeteksi sebagai moderator", passed: true },
+      { label: "Izin menghapus pesan dan menjatuhkan timeout aktif", passed: true },
+    ],
+  };
+}
+
+/** Putuskan channel: pemantauan berhenti sampai koneksi dites ulang. Ditolak selama ada sesi live aktif. */
+export async function disconnectChannel(): Promise<ActionResult> {
+  const user = await requireOnboardedCreator();
+  const channel = await ownChannel(user.id);
+  if (!channel) return fail("Channel belum ada.");
+
+  await reapStaleSessions(user.id);
+  if (await findActiveSession(user.id)) return fail("Hentikan sesi live yang sedang berjalan terlebih dahulu.");
+
+  await prisma.channel.update({ where: { id: channel.id }, data: { connectionStatus: "PENDING_MOD" } });
+  refreshDashboard();
+  return OK;
+}
+
+export async function setAutoStart(enabled: boolean): Promise<ActionResult> {
+  const user = await requireOnboardedCreator();
+  const channel = await ownChannel(user.id);
+  if (!channel) return fail("Channel belum ada.");
+  await prisma.channel.update({ where: { id: channel.id }, data: { autoStart: z.boolean().parse(enabled) } });
+  refreshDashboard();
+  return OK;
+}
+
+// ───────────────────────────── Billing (simulasi) ─────────────────────────────
+
+/**
+ * Checkout simulasi: transaksi dibuat PENDING, "dibayar" lewat SimulatedGateway, lalu langganan aktif
+ * untuk satu periode penuh (prabayar) dan kuota jam live direset.
+ */
+export async function checkout(input: CheckoutValues): Promise<ActionResult<{ orderId: string }>> {
+  const user = await requireOnboardedCreator();
+  const parsed = checkoutSchema.safeParse(input);
+  if (!parsed.success) return fail("Data checkout tidak valid.");
+  const { planId, cycle, method } = parsed.data;
+
+  const plan = await prisma.plan.findFirst({ where: { id: planId, isActive: true } });
+  if (!plan) return fail("Paket tidak ditemukan.");
+  const amount = cycle === "YEARLY" ? plan.priceYearly : plan.priceMonthly;
+  if (amount <= 0) return fail("Paket Free tidak perlu dibayar. Gunakan tombol turun ke Free.");
+
+  let transaction;
+  for (let attempt = 0; attempt < 5 && !transaction; attempt++) {
+    try {
+      transaction = await prisma.transaction.create({
+        data: { userId: user.id, planId: plan.id, orderId: generateOrderId(), amount, billingCycle: cycle, status: "PENDING", paymentMethod: method },
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code !== "P2002") throw error; // bentrok nomor order: coba lagi
+    }
+  }
+  if (!transaction) return fail("Gagal membuat transaksi. Coba lagi.");
+
+  const charge = await paymentGateway.charge({ orderId: transaction.orderId, amount, method });
+  if (charge.status !== "PAID") {
+    await prisma.transaction.update({ where: { id: transaction.id }, data: { status: "FAILED" } });
+    return fail("Pembayaran gagal. Coba metode lain.");
+  }
+
+  const now = new Date();
+  const period = { status: "ACTIVE" as const, billingCycle: cycle, currentPeriodStart: now, currentPeriodEnd: periodEnd(now, cycle), liveSecondsUsed: 0 };
+  await prisma.$transaction([
+    prisma.transaction.update({ where: { id: transaction.id }, data: { status: "PAID", paidAt: now } }),
+    prisma.subscription.upsert({
+      where: { userId: user.id },
+      create: { userId: user.id, planId: plan.id, ...period },
+      update: { planId: plan.id, ...period },
+    }),
+  ]);
+  refreshDashboard();
+  return { ok: true, orderId: transaction.orderId };
+}
+
+/** Turun ke paket Free: berlaku langsung, pemakaian jam periode ini tetap dihitung. */
+export async function downgradeToFree(): Promise<ActionResult> {
+  const user = await requireOnboardedCreator();
+  const free = await prisma.plan.findFirst({ where: { priceMonthly: 0, isActive: true }, orderBy: { sortOrder: "asc" } });
+  if (!free) return fail("Paket Free tidak tersedia.");
+
+  await reapStaleSessions(user.id);
+  if (await findActiveSession(user.id)) return fail("Hentikan sesi live yang sedang berjalan terlebih dahulu.");
+
+  const now = new Date();
+  await prisma.subscription.upsert({
+    where: { userId: user.id },
+    create: { userId: user.id, planId: free.id, status: "ACTIVE", billingCycle: "MONTHLY", currentPeriodStart: now, currentPeriodEnd: periodEnd(now, "MONTHLY") },
+    update: { planId: free.id, status: "ACTIVE", billingCycle: "MONTHLY", currentPeriodStart: now, currentPeriodEnd: periodEnd(now, "MONTHLY") },
+  });
+  refreshDashboard();
+  return OK;
+}

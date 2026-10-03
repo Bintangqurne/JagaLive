@@ -1,0 +1,39 @@
+---
+title: Pengaturan filter
+description: Sensitivitas, eskalasi aksi, daftar kata, dan mode simulasi.
+order: 3
+---
+
+## Sensitivitas
+
+Semakin ketat, semakin banyak pesan yang dianggap spam, dengan risiko salah hapus yang juga lebih besar.
+
+| Level | Ambang skor | Cocok untuk |
+| --- | --- | --- |
+| Longgar | 0,85 | Channel dengan banyak istilah game atau finansial yang wajar |
+| Normal | 0,65 | Sebagian besar kreator (disarankan) |
+| Ketat | 0,45 | Channel yang sedang diserang bot |
+
+## Eskalasi aksi
+
+Aksi bergantung pada riwayat pelanggaran user **di sesi live yang sama**. Bawaannya:
+
+1. Pelanggaran pertama: pesan **dihapus**.
+2. Pelanggaran kedua: **timeout** 300 detik.
+3. Pelanggaran ketiga: **ban**.
+
+## Daftar kata
+
+- **Blacklist** menambah kata yang selalu dianggap spam di channelmu.
+- **Whitelist** mengecualikan kata, misalnya `slot inventory` untuk streamer game.
+- **Whitelist user** membuat moderator dan member setia tidak pernah disaring.
+
+## Filter tautan
+
+Aktifkan **blokir semua tautan** jika chat-mu tidak pernah butuh tautan, atau **blokir domain mencurigakan** untuk memblok pemendek tautan dan situs judol yang dikenal.
+
+## Mode simulasi
+
+Dengan mode simulasi, JagaLive hanya **mencatat** apa yang akan ditindak (tanpa menghapus apa pun). Gunakan saat pertama kali mencoba atau setelah mengubah filter.
+
+<Callout>Pesan yang salah dihapus? Buka **Log Moderasi**, tekan **Undo**, lalu **Laporkan salah deteksi** agar kami memperbaiki polanya.</Callout>

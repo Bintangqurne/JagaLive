@@ -1,0 +1,352 @@
+// JagaLive — skema database.
+// URL koneksi diatur di prisma.config.ts (Prisma 7), bukan di sini.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Enum ─────────────────────────────
+
+enum Role {
+  CREATOR
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum ConnectionStatus {
+  PENDING_MOD
+  CONNECTED
+  ERROR
+}
+
+enum Sensitivity {
+  RELAXED
+  NORMAL
+  STRICT
+}
+
+enum WordListType {
+  BLACKLIST
+  WHITELIST
+  /// Nama produk/merek kreator yang dilindungi dari hinaan dan perbandingan.
+  BRAND
+}
+
+enum SessionStatus {
+  ACTIVE
+  ENDED
+}
+
+enum DetectionLayer {
+  KEYWORD
+  REGEX
+  LINK
+  AI
+  REPUTATION
+  /// Aksi manual oleh kreator dari live monitor.
+  MANUAL
+  /// Perlindungan merek: hinaan atau perbandingan terhadap produk kreator.
+  BRAND
+}
+
+enum ModerationAction {
+  FLAG
+  DELETE
+  TIMEOUT
+  BAN
+}
+
+/// Status laporan "salah deteksi" untuk sebuah log.
+enum FpStatus {
+  NONE
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum RuleType {
+  KEYWORD
+  REGEX
+  DOMAIN
+}
+
+/// BLOCK = pola spam; ALLOW = pola yang dikecualikan (hasil approve laporan false positive).
+enum RuleEffect {
+  BLOCK
+  ALLOW
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  CANCELED
+}
+
+enum BillingCycle {
+  MONTHLY
+  YEARLY
+}
+
+enum TransactionStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+// ───────────────────────────── Pengguna & channel ─────────────────────────────
+
+model User {
+  id                    String     @id @default(cuid())
+  name                  String
+  email                 String     @unique
+  image                 String?
+  role                  Role       @default(CREATOR)
+  status                UserStatus @default(ACTIVE)
+  /// Indeks langkah wizard onboarding yang sedang dikerjakan (0-based).
+  onboardingStep        Int        @default(0)
+  onboardingCompletedAt DateTime?
+  createdAt             DateTime   @default(now())
+
+  channels      Channel[]
+  subscription  Subscription?
+  transactions  Transaction[]
+  auditLogs     AdminAuditLog[]
+  createdRules  GlobalRule[]
+
+  @@index([role, status])
+}
+
+model Channel {
+  id                String           @id @default(cuid())
+  userId            String
+  youtubeChannelId  String           @unique
+  title             String
+  thumbnail         String?
+  connectionStatus  ConnectionStatus @default(PENDING_MOD)
+  autoStart         Boolean          @default(true)
+  createdAt         DateTime         @default(now())
+
+  user             User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  settings         ModerationSettings?
+  wordLists        ChannelWordList[]
+  whitelistedUsers WhitelistedUser[]
+  sessions         LiveSession[]
+
+  @@index([userId])
+}
+
+model ModerationSettings {
+  id                     String      @id @default(cuid())
+  channelId              String      @unique
+  sensitivity            Sensitivity @default(NORMAL)
+  /// Bentuk: lihat actionPolicySchema di @jagalive/shared.
+  actionPolicy           Json
+  blockAllLinks          Boolean     @default(false)
+  blockSuspiciousDomains Boolean     @default(true)
+  simulationMode         Boolean     @default(false)
+  /// Perlindungan merek ("anti black campaign"). Nama produk disimpan di ChannelWordList (type BRAND).
+  brandProtection        Boolean     @default(false)
+  brandBlockDisparage    Boolean     @default(true)
+  brandBlockComparison   Boolean     @default(true)
+
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+}
+
+model ChannelWordList {
+  id        String       @id @default(cuid())
+  channelId String
+  word      String
+  type      WordListType
+  createdAt DateTime     @default(now())
+
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([channelId, word, type])
+}
+
+model WhitelistedUser {
+  id             String @id @default(cuid())
+  channelId      String
+  youtubeUserId  String
+  displayName    String
+
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([channelId, youtubeUserId])
+}
+
+// ───────────────────────────── Sesi live & moderasi ─────────────────────────────
+
+model LiveSession {
+  id               String        @id @default(cuid())
+  channelId        String
+  youtubeVideoId   String
+  liveChatId       String
+  title            String?
+  startedAt        DateTime      @default(now())
+  endedAt          DateTime?
+  status           SessionStatus @default(ACTIVE)
+  /// true untuk sesi Live Simulasi (MockProvider).
+  isSimulated      Boolean       @default(false)
+  /// Seed generator chat mock, supaya aliran pesan deterministik.
+  seed             Int           @default(0)
+  /// Jumlah pesan (indeks 0..n-1) yang sudah diproses. Diklaim atomik agar tiap pesan diproses sekali
+  /// walau ada beberapa koneksi/tab pada sesi yang sama.
+  processedUntil   Int           @default(0)
+  /// Terakhir kali sesi aktif diproses; dipakai menutup sesi yang ditinggalkan dan menghitung kuota.
+  lastTickAt       DateTime?
+  /// Nama produk yang dipakai generator chat simulasi (salinan saat sesi dimulai), supaya aliran pesan
+  /// tetap deterministik walau kreator mengubah daftar merek di tengah sesi.
+  brandTerms       String[]      @default([])
+
+  messagesChecked  Int @default(0)
+  /// Pesan yang benar-benar dihapus (aksi DELETE, TIMEOUT, atau BAN).
+  spamDeleted      Int @default(0)
+  usersTimedOut    Int @default(0)
+  usersBanned      Int @default(0)
+
+  channel Channel         @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  logs    ModerationLog[]
+
+  @@index([channelId, startedAt])
+  @@index([status])
+}
+
+model ModerationLog {
+  id                String           @id @default(cuid())
+  sessionId         String
+  youtubeMessageId  String
+  authorId          String
+  authorName        String
+  message           String
+  normalizedMessage String
+  detectionLayer    DetectionLayer
+  matchedRule       String?
+  /// 0–1
+  score             Float
+  action            ModerationAction
+  undone            Boolean          @default(false)
+  fpStatus          FpStatus         @default(NONE)
+  createdAt         DateTime         @default(now())
+
+  session LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  /// Satu pesan hanya tercatat sekali per sesi (idempoten untuk SSE yang tersambung ulang).
+  @@unique([sessionId, youtubeMessageId])
+  @@index([sessionId, createdAt])
+  @@index([authorId])
+  @@index([fpStatus])
+  @@index([createdAt])
+}
+
+// ───────────────────────────── Deteksi (global) ─────────────────────────────
+
+model GlobalRule {
+  id        String     @id @default(cuid())
+  pattern   String
+  type      RuleType
+  effect    RuleEffect @default(BLOCK)
+  /// Bobot sinyal 0–1 pada skor engine.
+  weight    Float      @default(0.7)
+  note      String?
+  isActive  Boolean    @default(true)
+  createdBy String?
+  createdAt DateTime   @default(now())
+
+  creator User? @relation(fields: [createdBy], references: [id], onDelete: SetNull)
+
+  @@unique([pattern, type])
+  @@index([isActive, type])
+}
+
+/// Reputasi spammer lintas channel.
+model SpammerReputation {
+  youtubeUserId  String   @id
+  violationCount Int      @default(0)
+  lastSeenAt     DateTime @default(now())
+}
+
+// ───────────────────────────── Paket & billing ─────────────────────────────
+
+model Plan {
+  id               String  @id @default(cuid())
+  name             String  @unique
+  description      String?
+  /// Rupiah.
+  priceMonthly     Int
+  priceYearly      Int
+  /// null = tanpa batas.
+  liveHoursQuota   Int?
+  maxChannels      Int
+  aiDetection      Boolean @default(false)
+  logRetentionDays Int
+  analytics        Boolean @default(false)
+  sortOrder        Int     @default(0)
+  isActive         Boolean @default(true)
+
+  subscriptions Subscription[]
+  transactions  Transaction[]
+}
+
+model Subscription {
+  id                 String             @id @default(cuid())
+  userId             String             @unique
+  planId             String
+  status             SubscriptionStatus @default(ACTIVE)
+  billingCycle       BillingCycle       @default(MONTHLY)
+  currentPeriodStart DateTime           @default(now())
+  currentPeriodEnd   DateTime
+  liveSecondsUsed    Int                @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan Plan @relation(fields: [planId], references: [id])
+
+  @@index([planId])
+  @@index([status, currentPeriodEnd])
+}
+
+model Transaction {
+  id            String            @id @default(cuid())
+  userId        String
+  planId        String
+  /// Nomor order internal, unik (mis. JL-20261002-AB12).
+  orderId       String            @unique
+  amount        Int
+  billingCycle  BillingCycle
+  status        TransactionStatus @default(PENDING)
+  paymentMethod String?
+  createdAt     DateTime          @default(now())
+  paidAt        DateTime?
+  refundedAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan Plan @relation(fields: [planId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+model AdminAuditLog {
+  id        String   @id @default(cuid())
+  adminId   String
+  action    String
+  target    String
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  admin User @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId, createdAt])
+  @@index([createdAt])
+}

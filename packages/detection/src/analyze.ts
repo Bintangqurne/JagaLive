@@ -1,0 +1,174 @@
+import { SENSITIVITY_THRESHOLDS } from "@jagalive/shared";
+import { detectBrandAttack } from "./brand";
+import { DEFAULT_GLOBAL_RULES } from "./default-rules";
+import { compileKeyword, keywordMatches, type CompiledKeyword } from "./keywords";
+import { domainMatches, extractDomains } from "./links";
+import { normalizeVariants, toVariant, type NormalizedVariant } from "./normalize";
+import { getCompiledRules, phraseToRegex } from "./rules";
+import type { AnalysisContext, AnalysisResult, Signal } from "./types";
+
+const LINK_BASE_STRENGTH = 0.3;
+const OBFUSCATION_STRENGTH = 0.2;
+const CHANNEL_BLACKLIST_STRENGTH = 0.95;
+
+/** Gabungkan kekuatan sinyal: peluang minimal satu sinyal benar (noisy-OR). */
+export function combineScore(signals: readonly Pick<Signal, "strength">[]): number {
+  const none = signals.reduce((acc, s) => acc * (1 - Math.min(Math.max(s.strength, 0), 1)), 1);
+  return Math.round((1 - none) * 1000) / 1000;
+}
+
+function reputationStrength(count: number): number {
+  if (count >= 10) return 0.85;
+  if (count >= 5) return 0.7;
+  if (count >= 3) return 0.55;
+  return count >= 2 ? 0.4 : 0;
+}
+
+interface Found {
+  signal: Signal;
+  /** Varian yang menemukan sinyal ini. */
+  variants: Set<NormalizedVariant["id"]>;
+}
+
+function emptyResult(threshold: number, normalized: string): AnalysisResult {
+  return { isSpam: false, score: 0, layer: null, matchedRule: null, normalized, threshold, signals: [] };
+}
+
+/**
+ * Analisis satu pesan live chat.
+ *
+ * Alur: normalisasi (beberapa varian) → whitelist (user & frasa dipotong dari teks) →
+ * kata kunci + regex + tautan/domain → skor gabungan → bandingkan dengan ambang sensitivitas.
+ * Fungsi ini sinkron dan tanpa efek samping; model ML opsional dipasang lewat `analyzeWithClassifier`.
+ */
+export function analyze(message: string, context: AnalysisContext): AnalysisResult {
+  const threshold = SENSITIVITY_THRESHOLDS[context.sensitivity];
+  const compiled = getCompiledRules(context.rules ?? DEFAULT_GLOBAL_RULES);
+  const blockSuspicious = context.blockSuspiciousDomains !== false;
+
+  const channelKeywords: CompiledKeyword[] = (context.channelBlacklist ?? [])
+    .map((word) => compileKeyword(word, "channel"))
+    .filter((k): k is CompiledKeyword => k !== null);
+  const lexicon =
+    channelKeywords.length === 0 ? compiled.lexicon : new Set([...compiled.lexicon, ...channelKeywords.map((k) => k.sq)]);
+
+  const baseVariants = normalizeVariants(message, lexicon);
+  const display = (baseVariants[1] ?? baseVariants[0])!.text;
+
+  if (!message.trim()) return emptyResult(threshold, "");
+  if (context.authorId && context.whitelistedUserIds?.includes(context.authorId)) {
+    return emptyResult(threshold, display);
+  }
+
+  const channelAllow = (context.channelWhitelist ?? [])
+    .map((phrase) => phraseToRegex(phrase))
+    .filter((re): re is RegExp => re !== null);
+  const allowRegexes = [...compiled.allowRegexes, ...channelAllow];
+
+  const found = new Map<string, Found>();
+  const add = (variantId: NormalizedVariant["id"], signal: Signal) => {
+    const key = `${signal.layer}|${signal.rule}`;
+    const existing = found.get(key);
+    if (existing) {
+      existing.variants.add(variantId);
+      if (signal.strength > existing.signal.strength) existing.signal = signal;
+    } else {
+      found.set(key, { signal, variants: new Set([variantId]) });
+    }
+  };
+
+  let anyLink = false;
+  const perVariantSignals = new Map<NormalizedVariant["id"], Signal[]>();
+
+  for (const base of baseVariants) {
+    // Potong bagian yang dikecualikan (whitelist) sebelum mencocokkan, sehingga
+    // "slot inventory gacor maxwin" tetap tertangkap lewat kata sisanya.
+    let text = base.text;
+    for (const re of allowRegexes) text = text.replace(re, " ");
+    const variant = text === base.text ? base : toVariant(base.id, text.replace(/\s+/g, " ").trim());
+    const local: Signal[] = [];
+    const push = (signal: Signal) => {
+      local.push(signal);
+      add(variant.id, signal);
+    };
+
+    for (const { keyword, weight } of compiled.keywords) {
+      if (keywordMatches(keyword, variant)) push({ layer: "KEYWORD", rule: keyword.pattern, strength: weight });
+    }
+    for (const keyword of channelKeywords) {
+      if (keywordMatches(keyword, variant)) {
+        push({ layer: "KEYWORD", rule: `blacklist channel: ${keyword.pattern}`, strength: CHANNEL_BLACKLIST_STRENGTH });
+      }
+    }
+    for (const { pattern, re, weight } of compiled.regexes) {
+      if (re.test(variant.text)) push({ layer: "REGEX", rule: pattern, strength: weight });
+    }
+
+    const domains = extractDomains(variant.text).filter(
+      (d) => !compiled.allowDomains.some((allowed) => domainMatches(d, allowed)),
+    );
+    if (domains.length > 0) {
+      anyLink = true;
+      if (blockSuspicious) {
+        for (const domain of domains) {
+          for (const rule of compiled.domains) {
+            if (domainMatches(domain, rule.pattern)) {
+              push({ layer: "LINK", rule: `domain: ${rule.pattern}`, strength: rule.weight });
+            }
+          }
+        }
+        push({ layer: "LINK", rule: "tautan terdeteksi", strength: LINK_BASE_STRENGTH });
+      }
+    }
+    if (context.brand) {
+      const hit = detectBrandAttack(variant, context.brand);
+      if (hit) push(hit.signal);
+    }
+    perVariantSignals.set(variant.id, local);
+  }
+
+  if (context.blockAllLinks && anyLink) {
+    add("plain", { layer: "LINK", rule: "semua tautan diblokir", strength: 1 });
+  }
+
+  // Penyamaran: pola yang baru terlihat setelah normalisasi (huruf fancy, leetspeak, "[dot]") adalah sinyal tersendiri.
+  const disguised = [...found.values()].some(
+    ({ variants, signal }) =>
+      signal.strength >= 0.3 && !variants.has("plain") && signal.layer !== "REPUTATION" && signal.layer !== "BRAND",
+  );
+  if (disguised) {
+    add("decoded", { layer: "KEYWORD", rule: "penyamaran terdeteksi setelah normalisasi", strength: OBFUSCATION_STRENGTH });
+  }
+
+  // Reputasi hanya menambah bobot bila pesan sudah punya sinyal lain (bukan menghukum pesan netral).
+  const reputation = reputationStrength(context.authorViolationCount ?? 0);
+  if (reputation > 0 && [...found.values()].some(({ signal }) => signal.strength >= 0.15 && signal.layer !== "BRAND")) {
+    add("plain", {
+      layer: "REPUTATION",
+      rule: `reputasi: ${context.authorViolationCount} pelanggaran lintas channel`,
+      strength: reputation,
+    });
+  }
+
+  const signals = [...found.values()].map((f) => f.signal).sort((a, b) => b.strength - a.strength);
+  const score = combineScore(signals);
+  const top = signals[0] ?? null;
+
+  // Tampilkan teks dari varian yang paling "menjelaskan" skor.
+  let best: { id: NormalizedVariant["id"]; score: number } = { id: "decoded", score: -1 };
+  for (const [id, list] of perVariantSignals) {
+    const variantScore = combineScore(list);
+    if (variantScore > best.score || (variantScore === best.score && id === "decoded")) best = { id, score: variantScore };
+  }
+  const normalized = (baseVariants.find((v) => v.id === best.id) ?? baseVariants[1] ?? baseVariants[0])!.text;
+
+  return {
+    isSpam: score >= threshold,
+    score,
+    layer: top?.layer ?? null,
+    matchedRule: top?.rule ?? null,
+    normalized,
+    threshold,
+    signals,
+  };
+}

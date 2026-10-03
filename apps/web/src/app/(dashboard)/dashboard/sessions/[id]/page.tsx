@@ -1,0 +1,152 @@
+import { ArrowLeft } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { SpamPerMinuteChart } from "@/components/dashboard/charts";
+import { PageHeader } from "@/components/dashboard/page-header";
+import { SessionStatusBadge } from "@/components/dashboard/recent-sessions";
+import { StatsCard } from "@/components/dashboard/stats-card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { requireOnboardedCreator } from "@/lib/auth/dal";
+import { ACTION_LABEL, formatDateTime, formatDurationLong, formatNumber, LAYER_LABEL } from "@/lib/dashboard/format";
+import { getSessionDetail } from "@/lib/dashboard/queries";
+
+export const metadata: Metadata = { title: "Detail Sesi" };
+
+export default async function SessionDetailPage({ params }: PageProps<"/dashboard/sessions/[id]">) {
+  const user = await requireOnboardedCreator();
+  const { id } = await params;
+  const detail = await getSessionDetail(user.id, id);
+  if (!detail) notFound();
+
+  const { session } = detail;
+  const maxPattern = Math.max(1, ...detail.patterns.map((p) => p.count));
+  const maxLayer = Math.max(1, ...detail.layers.map((l) => l.count));
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title={session.title}
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            {formatDateTime(session.startedAt)} · {formatDurationLong(session.durationSeconds)}
+            <SessionStatusBadge session={session} />
+            {session.isSimulated ? <Badge variant="outline">Simulasi</Badge> : null}
+          </span>
+        }
+        actions={
+          <>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/dashboard/sessions">
+                <ArrowLeft />
+                Semua sesi
+              </Link>
+            </Button>
+            <Button asChild size="sm">
+              <Link href={`/dashboard/logs?session=${session.id}`}>Lihat log sesi ini</Link>
+            </Button>
+          </>
+        }
+      />
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatsCard title="Pesan diperiksa" description="Semua pesan chat yang diperiksa pada sesi ini." value={formatNumber(session.messagesChecked)} changePercent={null} hint="Seluruh chat selama sesi" />
+        <StatsCard title="Spam dihapus" description="Pesan yang benar-benar dihapus dan tidak dibatalkan." value={formatNumber(session.spamDeleted)} changePercent={null} hint={`dari ${formatNumber(detail.totalDetected)} pesan terdeteksi`} />
+        <StatsCard title="Di-timeout / di-ban" description="Pengguna yang dijatuhi timeout dan yang di-ban pada sesi ini." value={`${session.usersTimedOut} / ${session.usersBanned}`} changePercent={null} hint="timeout / ban" />
+        <StatsCard title="Laporan salah deteksi" description="Pesan yang kamu laporkan sebagai bukan spam." value={formatNumber(detail.falsePositives)} changePercent={null} hint="dilaporkan dari sesi ini" />
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Spam per {detail.bucketMinutes === 1 ? "menit" : `${detail.bucketMinutes} menit`}</CardTitle>
+          <CardDescription>
+            Lonjakan menandakan serangan bot. {formatNumber(detail.totalDetected)} pesan terdeteksi sepanjang sesi.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {detail.totalDetected > 0 ? (
+            <SpamPerMinuteChart data={detail.buckets} />
+          ) : (
+            <p className="text-muted-foreground py-10 text-center text-sm">Tidak ada spam terdeteksi pada sesi ini.</p>
+          )}
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Pola terbanyak</CardTitle>
+            <CardDescription>Aturan yang paling sering mengenai spam di sesi ini.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {detail.patterns.length === 0 ? (
+              <p className="text-muted-foreground text-sm">Belum ada pola.</p>
+            ) : (
+              detail.patterns.map((p) => (
+                <div key={`${p.layer}-${p.pattern}`} className="space-y-1">
+                  <div className="flex items-center justify-between gap-2 text-sm">
+                    <span className="truncate font-mono text-xs" title={p.pattern}>
+                      {p.pattern}
+                    </span>
+                    <span className="text-muted-foreground shrink-0 tabular-nums">
+                      {LAYER_LABEL[p.layer]} · {p.count}
+                    </span>
+                  </div>
+                  <div className="bg-muted h-1.5 rounded-full">
+                    <div className="bg-primary h-1.5 rounded-full" style={{ width: `${(p.count / maxPattern) * 100}%` }} />
+                  </div>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Penindak & pelaku</CardTitle>
+            <CardDescription>Layer deteksi yang bekerja dan akun yang paling sering melanggar.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="space-y-3">
+              {detail.layers.map((l) => (
+                <div key={l.layer} className="space-y-1">
+                  <div className="flex justify-between text-sm">
+                    <span>{LAYER_LABEL[l.layer]}</span>
+                    <span className="text-muted-foreground tabular-nums">{l.count}</span>
+                  </div>
+                  <div className="bg-muted h-1.5 rounded-full">
+                    <div className="bg-chart-2 h-1.5 rounded-full" style={{ width: `${(l.count / maxLayer) * 100}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+            {detail.offenders.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Akun</TableHead>
+                    <TableHead className="text-right">Pelanggaran</TableHead>
+                    <TableHead>Tindakan terberat</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {detail.offenders.map((o) => (
+                    <TableRow key={o.authorName}>
+                      <TableCell className="font-medium">{o.authorName}</TableCell>
+                      <TableCell className="text-right tabular-nums">{o.count}</TableCell>
+                      <TableCell>{ACTION_LABEL[o.strongest]}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : null}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

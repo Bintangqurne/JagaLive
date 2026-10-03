@@ -1,0 +1,45 @@
+import type { Metadata } from "next";
+
+import { Mdx } from "@/components/mdx";
+
+export const metadata: Metadata = { title: "Kebijakan Privasi" };
+
+const source = `
+*Terakhir diperbarui: Oktober 2026. Dokumen contoh untuk keperluan tugas kuliah.*
+
+## Data yang kami proses
+
+- **Akun**: nama, email, dan foto profil dari akun Google yang kamu gunakan untuk masuk.
+- **Channel**: ID, nama, dan thumbnail channel YouTube yang kamu pilih.
+- **Log moderasi**: hanya pesan live chat yang ditindak atau ditandai, beserta nama tampilan penulis, alasan deteksi, dan waktu.
+- **Pemakaian**: jumlah jam live yang dimoderasi untuk menghitung kuota paket.
+
+## Yang tidak kami lakukan
+
+- Kami **tidak pernah meminta akses untuk mengubah channel kamu**. Izin login hanya baca saja.
+- Kami tidak menyimpan pesan live chat yang tidak ditindak.
+- Kami tidak menjual data ke pihak ketiga.
+
+## Retensi
+
+Log moderasi dihapus otomatis sesuai masa retensi paket: 7 hari (Free), 90 hari (Pro), 365 hari (Business).
+
+## Hak kamu
+
+Kamu dapat memutuskan koneksi channel, menghapus @JagaLiveBot dari daftar moderator, dan meminta penghapusan akun beserta seluruh datanya kapan saja.
+
+## Kontak
+
+Pertanyaan tentang privasi dapat dikirim ke tim JagaLive melalui halaman kontak di dashboard.
+`;
+
+export default function PrivacyPage() {
+  return (
+    <div className="container-marketing section-padding">
+      <article className="mx-auto max-w-3xl">
+        <h1 className="mb-6 text-4xl font-semibold tracking-tight">Kebijakan Privasi</h1>
+        <Mdx source={source} />
+      </article>
+    </div>
+  );
+}

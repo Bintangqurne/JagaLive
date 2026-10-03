@@ -1,0 +1,162 @@
+# JagaLive
+
+SaaS moderator live chat YouTube yang otomatis menghapus spam judi online ("judol"). Bot: **@JagaLiveBot**.
+Dibuat sebagai tugas mata kuliah bisnis, jadi semuanya bisa didemokan **tanpa YouTube, Google, maupun payment gateway sungguhan**: live chat, login, dan pembayaran disimulasikan, sedangkan mesin deteksi, dashboard, dan panel admin bekerja sungguhan di atas database.
+
+## Yang bisa dicoba
+
+| Area | Isi |
+|---|---|
+| Landing (`/`) | Hero, mockup chat sebelum/sesudah, demo interaktif (ketik pesan, mesin deteksi menilai langsung), harga bulanan/tahunan, FAQ |
+| Docs, changelog, harga | `/docs`, `/changelog` (pola judol baru), `/pricing` |
+| Login demo (`/login`) | Pilih akun: kreator Pro, kreator baru (untuk wizard), atau admin |
+| Onboarding | Wizard 4 langkah: pilih channel, tambahkan bot sebagai moderator, atur filter, tes koneksi |
+| Dashboard kreator | Ringkasan, **Live Monitor** (aliran chat simulasi real-time + aksi manual), sesi + detail, log moderasi (filter, Undo/Unban, lapor salah deteksi), filter moderasi, channel & bot, billing (checkout simulasi) |
+| Perlindungan merek | Kreator mengisi nama produk; pesan yang menghina atau membandingkan produk ikut dihapus (anti black campaign). Pujian, pertanyaan, dan negasi ("gak jelek kok") aman. Ada kotak "Coba pesan", dan Live Simulasi memuat kampanye hitam terhadap produk |
+| Panel admin | Ringkasan bisnis (MRR, churn), pengguna, paket (CRUD), transaksi (refund), deteksi (aturan, antrean laporan, uji pesan), status sistem + log audit |
+
+## Skenario demo (±8 menit)
+
+1. **Landing**: scroll ke demo interaktif, tempel `G4C0R maxwin hari ini, wd cepat di s l o t 777` lalu `bro slot inventory gue penuh banget nih` (yang kedua aman).
+2. **Login sebagai Sari** (kreator baru): jalani wizard onboarding sampai dashboard.
+3. **Keluar, login sebagai Raka** (Pro, data lengkap): lihat Ringkasan, lalu **Live Monitor**, tekan *Mulai Live Simulasi*. Spam muncul merah dan dicoret, serangan bot datang mendadak, counter naik. Coba tombol hapus/timeout/ban manual pada pesan, lalu *Berhenti*.
+4. **Log Moderasi**: filter, batalkan satu tindakan, laporkan satu salah deteksi. **Sesi Live → detail**: grafik spam per menit.
+4b. **Perlindungan merek** (Raka sudah punya produk "RakaGear"): di **Filter Moderasi**, coba kartu *Coba pesan* dengan `RakaGear jelek banget` lalu `RakaGear gak jelek kok`. Di Live Monitor, tunggu ±2 menit (setelah serangan spam pertama): gelombang "kampanye hitam" muncul dan dihapus, sementara pujian tetap lolos. Layernya tercatat **Merek** di log.
+5. **Billing**: *Perpanjang periode* atau naik paket, pilih QRIS, bayar (simulasi), lihat tagihan baru.
+6. **Keluar, login sebagai Admin**: Ringkasan Bisnis, **Deteksi → Laporan** (setujui laporan tadi dan buat aturan pengecualian), **Uji pesan**, **Paket**, lalu **Status Sistem → Log audit** (semua aksi tercatat).
+
+## Struktur
+
+```
+apps/web             Next.js 16 (landing, dashboard kreator, admin, API)
+packages/db          Prisma 7 + PostgreSQL: schema, migrasi, seed
+packages/detection   Mesin deteksi judol + unit test (lihat packages/detection/README.md)
+packages/shared      Konstanta paket, schema Zod (kebijakan eskalasi), util kuota dan statistik sesi
+```
+
+Detail `apps/web`:
+
+```
+src/app/(marketing)/(site)/   landing, /pricing, /changelog, /privacy, /terms, /docs
+src/app/(auth)/               /login, /register (ditutup selama demo)
+src/app/(onboarding)/         wizard onboarding
+src/app/(dashboard)/dashboard dashboard kreator
+src/app/(admin)/admin         panel admin
+src/app/api/                  /api/detect (demo landing), /api/live/[id]/stream (SSE), /api/health
+src/components/ui             primitive shadcn/ui (template admin)
+src/components/layout         AppShell: sidebar, header, palet perintah ⌘K
+src/components/marketing      navbar, footer, section landing (template Plasma, isi JagaLive)
+src/components/data-table     tabel data (tanstack table, dari pola template admin)
+src/lib/live                  Live Simulasi: provider, mesin, aksi
+src/lib/dashboard, lib/admin  query, server action, skema form
+src/lib/billing               antarmuka PaymentGateway + SimulatedGateway
+content/docs, content/changelog   konten MDX
+```
+
+## Setup lokal
+
+Prasyarat: Node.js ≥ 22. Tidak perlu Docker maupun akun database; Postgres lokal sudah bawaan proyek.
+
+```bash
+npm install
+cp .env.example .env          # Windows PowerShell: Copy-Item .env.example .env
+npm run db:local              # Terminal 1: Postgres lokal, biarkan berjalan
+npm run db:deploy             # Terminal 2: terapkan migrasi
+npm run db:seed               # isi data demo (aman diulang: mengosongkan lalu mengisi ulang)
+npm run dev                   # http://localhost:3000
+```
+
+`npm run db:seed` juga cara tercepat **mengembalikan data demo ke kondisi awal** sebelum presentasi.
+
+Landing page tetap tampil tanpa database (harga memakai definisi bawaan yang sama dengan seed); login, dashboard, dan admin membutuhkannya.
+
+### Variabel lingkungan (`.env` di root repo)
+
+| Variabel | Fungsi |
+|---|---|
+| `DATABASE_URL` | Koneksi database untuk aplikasi (di Neon: yang pooled, host berisi `-pooler`) |
+| `DIRECT_URL` | Koneksi langsung untuk migrasi dan seed (di Neon: tanpa pooler) |
+| `SESSION_SECRET` | Kunci tanda tangan cookie sesi, ≥ 32 karakter. Boleh kosong saat `npm run dev`; **wajib** di production |
+| `DEMO_MODE` | `true` mengaktifkan login demo dan Live Simulasi |
+| `NEXT_PUBLIC_APP_URL` | URL publik situs (dipakai sitemap, robots, metadata) |
+| `DATABASE_POOL_MAX` | Opsional: ukuran pool koneksi per proses (bawaan 10 lokal, 3 di Vercel) |
+
+Perintah lain: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run db:studio`. Setelah mengubah `packages/db/prisma/schema.prisma`, buat migrasi dengan `npm run db:migrate`.
+
+## Akun demo (hasil seed)
+
+| Peran | Email | Keterangan |
+|---|---|---|
+| Admin | admin@example.com | Panel admin |
+| Kreator | raka@example.com | Paket Pro, sudah onboarding, 15 sesi + ±400 log |
+| Kreator baru | sari@example.com | Paket Free; selalu mulai dari awal tiap kali masuk, untuk mendemokan wizard |
+
+Login demo hanya aktif saat `DEMO_MODE=true`.
+
+## Cara kerja singkat
+
+- **Mesin deteksi** (`packages/detection`): normalisasi teks (huruf mirip, leetspeak, spasi/simbol), aturan kata kunci, regex, dan domain, skor gabungan (noisy-OR), ambang sesuai sensitivitas, whitelist, dan reputasi pelaku. Aturan global dibaca dari tabel `GlobalRule` (dikelola admin, cache 30 detik).
+- **Perlindungan merek** (`packages/detection/src/brand.ts`): layer `BRAND`. Nama produk dan petunjuk (kata hinaan atau perbandingan) harus berada di klausa yang sama; kalimat negasi ("gak jelek") dibiarkan. Pelanggaran hanya dihapus, tanpa eskalasi timeout/ban dan tanpa catatan reputasi.
+- **Live Simulasi**: `MockProvider` membangkitkan chat deterministik (pesan ke-n = f(seed, n)) lewat antarmuka `LiveChatProvider`. Route SSE memproses pesan, tiap pesan diklaim atomik lewat `LiveSession.processedUntil` sehingga dua tab tidak menggandakan log. Kuota jam live dihitung dari durasi sesi.
+- **Auth demo**: cookie sesi bertanda tangan (JWT HS256, HTTP-only). `src/proxy.ts` hanya pemeriksaan cepat; otorisasi sebenarnya di `src/lib/auth/dal.ts`, yang membaca ulang peran dan status akun dari database pada setiap halaman, server action, dan route handler.
+- **Billing**: `PaymentGateway` (antarmuka) dengan `SimulatedGateway`; transaksi dibuat, "dibayar", lalu langganan aktif satu periode penuh dan kuota direset (prabayar).
+- **Audit**: setiap aksi admin tercatat di `AdminAuditLog`.
+
+## Pengujian
+
+```bash
+npm test          # unit test: detection (133), web (48), db (19), shared (15)
+npm run lint && npm run typecheck && npm run build
+```
+
+Selain itu, alur utama sudah diuji end-to-end di browser terhadap build produksi (auth, Live Simulasi, dashboard kreator, panel admin, tampilan mobile).
+
+## Deploy ke Vercel + Neon
+
+1. **Neon**: buat project, salin dua URL: *pooled* (`DATABASE_URL`) dan *direct* (`DIRECT_URL`). Pilih region yang dekat dengan region fungsi Vercel (mis. Singapura).
+2. **Migrasi dan seed** dari komputer lokal, dengan kedua URL Neon di `.env`:
+   ```bash
+   npm run db:deploy
+   npm run db:seed
+   ```
+3. **Vercel**: *Add New → Project*, impor repo ini, lalu atur:
+   - *Root Directory*: `apps/web` (aktifkan *Include source files outside of the Root Directory*).
+   - *Framework*: Next.js. Install otomatis menjalankan `prisma generate` lewat `postinstall` di root.
+   - *Environment Variables*: `DATABASE_URL`, `DIRECT_URL`, `SESSION_SECRET` (acak, ≥ 32 karakter), `DEMO_MODE=true`, `NEXT_PUBLIC_APP_URL` (URL Vercel kamu).
+4. **Cek**: buka `/api/health` (harus `{"ok":true,...}`), lalu jalankan skenario demo di atas.
+
+Catatan latensi: setiap query ke database cloud memakan waktu sebesar jarak ke server database. Dari Indonesia ke Neon `us-east-1` sekitar 280 ms per query, sehingga halaman berat terasa lambat bila aplikasi dijalankan di komputer lokal tetapi database di Neon. Di Vercel, pilih *Function Region* yang sama dengan region Neon (`iad1` untuk `us-east-1`, bawaan Vercel) agar query ke database cepat; hanya perjalanan browser ke server yang jauh. Skrip `db:seed` sudah memakai batas waktu transaksi yang longgar untuk kasus ini.
+
+Catatan produksi:
+- Rute SSE Live Monitor memakai `maxDuration = 60`; koneksi disambung ulang otomatis oleh browser dan melanjutkan dari pesan terakhir.
+- Pembatas laju `/api/detect` bersifat per-instance (di memori); cukup untuk demo.
+- Untuk peluncuran sungguhan: set `DEMO_MODE=false`, ganti login demo dengan OAuth, dan sambungkan `YouTubeProvider` serta payment gateway nyata lewat antarmuka yang sudah ada.
+
+## Pemecahan masalah
+
+| Gejala | Penyebab dan solusi |
+|---|---|
+| Login menampilkan "Database belum terhubung" | Postgres belum jalan: `npm run db:local`, lalu `npm run db:deploy` dan `npm run db:seed` |
+| Login menolak membuat sesi di production | `SESSION_SECRET` belum diisi atau kurang dari 32 karakter |
+| Landing tampil, dashboard error | `DATABASE_URL` salah, atau migrasi belum diterapkan |
+| Data demo berantakan setelah banyak mencoba | `npm run db:seed` untuk mengembalikan kondisi awal |
+| Perubahan skema tidak terbaca | `npm run db:generate` lalu mulai ulang server |
+
+## Template dan tema
+
+Kedua template dipertahankan apa adanya; yang diganti hanya isi (teks, data, gambar):
+
+- **Halaman marketing** memakai komponen, markup, dan token warna asli **Plasma** (`components/marketing/*`, primitive di `components/marketing/ui/`). Token aktif lewat kelas `.surface-marketing` (`src/styles/marketing.css`).
+- **Dashboard dan admin** memakai shell dan token asli **shadcn-admin** (`components/layout/*`, `components/ui/`), termasuk pola kartu statistik, grafik, dan tabel data dari halaman dashboard/users/tasks template.
+- Screenshot aplikasi bawaan Plasma diganti mockup JSX di dalam bingkai yang sama, karena gambarnya memuat konten produk "Plasma".
+
+## Fase pengerjaan
+
+1. ✅ Monorepo, database, seed
+2. ✅ Merge template, landing
+3. ✅ Mesin deteksi + test, demo interaktif
+4. ✅ Auth demo, onboarding
+5. ✅ Live Simulasi
+6. ✅ Dashboard kreator
+7. ✅ Panel admin
+8. ✅ Polishing; deploy ke Vercel + Neon (siap, menunggu URL Neon)

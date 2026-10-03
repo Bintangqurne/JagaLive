@@ -1,0 +1,77 @@
+import {
+  CreditCard,
+  History,
+  LayoutDashboard,
+  Package,
+  PlugZap,
+  Radio,
+  Receipt,
+  ScrollText,
+  Server,
+  ShieldAlert,
+  SlidersHorizontal,
+  Users,
+} from "lucide-react";
+
+import type { NavGroup } from "@/components/layout/types";
+
+export type ShellVariant = "creator" | "admin";
+
+export const creatorNav: NavGroup[] = [
+  {
+    title: "Utama",
+    items: [
+      { title: "Ringkasan", url: "/dashboard", icon: LayoutDashboard },
+      { title: "Live Monitor", url: "/dashboard/live", icon: Radio },
+      { title: "Sesi Live", url: "/dashboard/sessions", icon: History },
+      { title: "Log Moderasi", url: "/dashboard/logs", icon: ScrollText },
+    ],
+  },
+  {
+    title: "Pengaturan",
+    items: [
+      { title: "Filter Moderasi", url: "/dashboard/settings/moderation", icon: SlidersHorizontal },
+      { title: "Channel & Bot", url: "/dashboard/settings/channel", icon: PlugZap },
+      { title: "Billing", url: "/dashboard/billing", icon: CreditCard },
+    ],
+  },
+];
+
+export const adminNav: NavGroup[] = [
+  {
+    title: "Bisnis",
+    items: [
+      { title: "Ringkasan", url: "/admin", icon: LayoutDashboard },
+      { title: "Pengguna", url: "/admin/users", icon: Users },
+      { title: "Paket", url: "/admin/plans", icon: Package },
+      { title: "Transaksi", url: "/admin/transactions", icon: Receipt },
+    ],
+  },
+  {
+    title: "Sistem",
+    items: [
+      { title: "Deteksi", url: "/admin/detection", icon: ShieldAlert },
+      { title: "Status Sistem", url: "/admin/system", icon: Server },
+    ],
+  },
+];
+
+export const navByVariant: Record<ShellVariant, NavGroup[]> = {
+  creator: creatorNav,
+  admin: adminNav,
+};
+
+/** Judul halaman dari path (kecocokan terpanjang). */
+export function titleForPath(variant: ShellVariant, pathname: string, fallback: string): string {
+  let best: { url: string; title: string } | null = null;
+  for (const group of navByVariant[variant]) {
+    for (const item of group.items) {
+      const candidates = item.items ?? [item as { url: string; title: string }];
+      for (const c of candidates) {
+        const matches = pathname === c.url || pathname.startsWith(`${c.url}/`);
+        if (matches && (!best || c.url.length > best.url.length)) best = { url: c.url, title: c.title };
+      }
+    }
+  }
+  return best?.title ?? fallback;
+}

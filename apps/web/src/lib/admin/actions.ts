@@ -1,0 +1,337 @@
+﻿"use server";
+
+import { analyze, validateRule } from "@jagalive/detection";
+import { prisma } from "@jagalive/db";
+import { SENSITIVITIES, type Sensitivity } from "@jagalive/shared";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+
+import { requireAdmin } from "@/lib/auth/dal";
+import { periodEnd } from "@/lib/billing/gateway";
+import { getActiveRules, invalidateRulesCache } from "@/lib/detection/rules-store";
+import { endSession } from "@/lib/live/engine";
+
+import { logAudit } from "./audit";
+import { planFormSchema, ruleFormSchema, testMessageSchema, type PlanFormValues, type RuleFormValues } from "./schemas";
+
+/**
+ * Server action panel admin. Setiap fungsi memeriksa ulang peran ADMIN di server (requireAdmin) dan
+ * mencatat aksinya ke AdminAuditLog.
+ */
+
+export type AdminResult<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+
+const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
+const OK = { ok: true } as const;
+const idSchema = z.string().min(3).max(64);
+
+const refresh = () => revalidatePath("/admin", "layout");
+
+/** Harga dan paket tampil juga di landing (/) dan halaman harga. */
+const refreshPricing = () => {
+  revalidatePath("/pricing");
+  revalidatePath("/");
+};
+
+const isUniqueViolation = (error: unknown) => (error as { code?: string }).code === "P2002";
+
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Pengguna â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+export async function setUserStatus(userId: string, status: "ACTIVE" | "SUSPENDED"): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idSchema.safeParse(userId);
+  if (!id.success || !z.enum(["ACTIVE", "SUSPENDED"]).safeParse(status).success) return fail("Permintaan tidak valid.");
+  if (id.data === admin.id) return fail("Kamu tidak bisa mengubah status akunmu sendiri.");
+
+  const user = await prisma.user.findUnique({ where: { id: id.data }, select: { id: true, role: true, status: true, email: true } });
+  if (!user) return fail("Pengguna tidak ditemukan.");
+  if (user.role === "ADMIN") return fail("Akun admin tidak bisa disuspend dari sini.");
+  if (user.status === status) return fail(status === "SUSPENDED" ? "Pengguna sudah disuspend." : "Pengguna sudah aktif.");
+
+  await prisma.user.update({ where: { id: user.id }, data: { status } });
+  if (status === "SUSPENDED") {
+    // Sesi live yang masih berjalan ikut ditutup supaya pemantauan berhenti dan kuota tercatat.
+    const active = await prisma.liveSession.findMany({ where: { status: "ACTIVE", channel: { userId: user.id } }, select: { id: true } });
+    for (const s of active) await endSession(s.id, new Date());
+  }
+  await logAudit(admin.id, status === "SUSPENDED" ? "user.suspend" : "user.activate", user.id, { email: user.email });
+  refresh();
+  return OK;
+}
+
+export async function changeUserPlan(userId: string, planId: string): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const uid = idSchema.safeParse(userId);
+  const pid = idSchema.safeParse(planId);
+  if (!uid.success || !pid.success) return fail("Permintaan tidak valid.");
+
+  const [user, plan] = await Promise.all([
+    prisma.user.findUnique({ where: { id: uid.data }, select: { id: true, role: true, subscription: { select: { plan: { select: { name: true } } } } } }),
+    prisma.plan.findFirst({ where: { id: pid.data, isActive: true } }),
+  ]);
+  if (!user || user.role !== "CREATOR") return fail("Pengguna tidak ditemukan.");
+  if (!plan) return fail("Paket tidak ditemukan atau tidak aktif.");
+  const from = user.subscription?.plan.name ?? "Free";
+  if (from === plan.name) return fail(`Pengguna sudah memakai paket ${plan.name}.`);
+
+  const now = new Date();
+  const period = { status: "ACTIVE" as const, currentPeriodStart: now, currentPeriodEnd: periodEnd(now, "MONTHLY"), liveSecondsUsed: 0 };
+  await prisma.subscription.upsert({
+    where: { userId: user.id },
+    create: { userId: user.id, planId: plan.id, billingCycle: "MONTHLY", ...period },
+    update: { planId: plan.id, ...period },
+  });
+  await logAudit(admin.id, "user.change-plan", user.id, { from, to: plan.name, note: "Diubah manual oleh admin" });
+  refresh();
+  return OK;
+}
+
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Paket â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+export async function createPlan(input: PlanFormValues): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const parsed = planFormSchema.safeParse(input);
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Data paket tidak valid.");
+  try {
+    const plan = await prisma.plan.create({ data: { ...parsed.data, description: parsed.data.description || null } });
+    await logAudit(admin.id, "plan.create", plan.name, { priceMonthly: plan.priceMonthly });
+  } catch (error) {
+    if (isUniqueViolation(error)) return fail("Sudah ada paket dengan nama itu.");
+    throw error;
+  }
+  refresh();
+  refreshPricing();
+  return OK;
+}
+
+export async function updatePlan(planId: string, input: PlanFormValues): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idSchema.safeParse(planId);
+  const parsed = planFormSchema.safeParse(input);
+  if (!id.success) return fail("Paket tidak ditemukan.");
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Data paket tidak valid.");
+
+  const existing = await prisma.plan.findUnique({ where: { id: id.data } });
+  if (!existing) return fail("Paket tidak ditemukan.");
+  // Paket gratis dibutuhkan sebagai tujuan turun paket, jadi harus tetap gratis dan aktif.
+  if (existing.priceMonthly === 0 && (parsed.data.priceMonthly !== 0 || !parsed.data.isActive)) {
+    return fail("Paket gratis harus tetap gratis dan aktif.");
+  }
+
+  try {
+    const next = await prisma.plan.update({ where: { id: existing.id }, data: { ...parsed.data, description: parsed.data.description || null } });
+    const changes: Record<string, { from: string | number | boolean | null; to: string | number | boolean | null }> = {};
+    for (const key of Object.keys(parsed.data) as (keyof PlanFormValues)[]) {
+      if (existing[key] !== next[key] && !(key === "description" && !existing.description && !next.description)) {
+        changes[key] = { from: existing[key], to: next[key] };
+      }
+    }
+    await logAudit(admin.id, "plan.update", next.name, changes);
+  } catch (error) {
+    if (isUniqueViolation(error)) return fail("Sudah ada paket dengan nama itu.");
+    throw error;
+  }
+  refresh();
+  refreshPricing();
+  return OK;
+}
+
+export async function deletePlan(planId: string): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idSchema.safeParse(planId);
+  if (!id.success) return fail("Paket tidak ditemukan.");
+
+  const plan = await prisma.plan.findUnique({
+    where: { id: id.data },
+    include: { _count: { select: { subscriptions: true, transactions: true } } },
+  });
+  if (!plan) return fail("Paket tidak ditemukan.");
+  if (plan.priceMonthly === 0) return fail("Paket gratis tidak bisa dihapus.");
+  if (plan._count.subscriptions > 0) return fail(`Masih ada ${plan._count.subscriptions} pelanggan di paket ini. Pindahkan dulu atau nonaktifkan paketnya.`);
+  if (plan._count.transactions > 0) return fail("Paket punya riwayat transaksi, jadi tidak bisa dihapus. Nonaktifkan saja.");
+
+  await prisma.plan.delete({ where: { id: plan.id } });
+  await logAudit(admin.id, "plan.delete", plan.name);
+  refresh();
+  refreshPricing();
+  return OK;
+}
+
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Transaksi â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+/** Refund (simulasi). Hanya mengubah status transaksi; paket pengguna diubah terpisah di halaman Pengguna. */
+export async function refundTransaction(transactionId: string, reason: string): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idSchema.safeParse(transactionId);
+  const why = z.string().trim().min(3, "Alasan minimal 3 karakter.").max(200, "Alasan maksimal 200 karakter.").safeParse(reason);
+  if (!id.success) return fail("Transaksi tidak ditemukan.");
+  if (!why.success) return fail(why.error.issues[0]?.message ?? "Alasan tidak valid.");
+
+  const tx = await prisma.transaction.findUnique({ where: { id: id.data } });
+  if (!tx) return fail("Transaksi tidak ditemukan.");
+  if (tx.status !== "PAID") return fail("Hanya transaksi berstatus Lunas yang bisa di-refund.");
+
+  const claimed = await prisma.transaction.updateMany({ where: { id: tx.id, status: "PAID" }, data: { status: "REFUNDED", refundedAt: new Date() } });
+  if (claimed.count === 0) return fail("Transaksi sudah diproses.");
+  await logAudit(admin.id, "transaction.refund", tx.orderId, { amount: tx.amount, reason: why.data });
+  refresh();
+  return OK;
+}
+
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Aturan deteksi â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+export async function createRule(input: RuleFormValues): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const parsed = ruleFormSchema.safeParse(input);
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Aturan tidak valid.");
+  const invalid = validateRule(parsed.data);
+  if (invalid) return fail(invalid);
+
+  try {
+    await prisma.globalRule.create({
+      data: { ...parsed.data, pattern: parsed.data.pattern.trim(), note: parsed.data.note || null, createdBy: admin.id },
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) return fail("Aturan dengan pola dan jenis yang sama sudah ada.");
+    throw error;
+  }
+  await logAudit(admin.id, "rule.create", parsed.data.pattern, { type: parsed.data.type, effect: parsed.data.effect });
+  invalidateRulesCache();
+  refresh();
+  return OK;
+}
+
+export async function updateRule(ruleId: string, input: RuleFormValues): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idSchema.safeParse(ruleId);
+  const parsed = ruleFormSchema.safeParse(input);
+  if (!id.success) return fail("Aturan tidak ditemukan.");
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Aturan tidak valid.");
+  const invalid = validateRule(parsed.data);
+  if (invalid) return fail(invalid);
+
+  const existing = await prisma.globalRule.findUnique({ where: { id: id.data } });
+  if (!existing) return fail("Aturan tidak ditemukan.");
+  try {
+    await prisma.globalRule.update({
+      where: { id: existing.id },
+      data: { ...parsed.data, pattern: parsed.data.pattern.trim(), note: parsed.data.note || null },
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) return fail("Aturan dengan pola dan jenis yang sama sudah ada.");
+    throw error;
+  }
+  await logAudit(admin.id, "rule.update", parsed.data.pattern, { from: existing.pattern, type: parsed.data.type, weight: parsed.data.weight });
+  invalidateRulesCache();
+  refresh();
+  return OK;
+}
+
+export async function setRuleActive(ruleId: string, isActive: boolean): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idSchema.safeParse(ruleId);
+  if (!id.success) return fail("Aturan tidak ditemukan.");
+  const rule = await prisma.globalRule.findUnique({ where: { id: id.data } });
+  if (!rule) return fail("Aturan tidak ditemukan.");
+
+  await prisma.globalRule.update({ where: { id: rule.id }, data: { isActive: !!isActive } });
+  await logAudit(admin.id, isActive ? "rule.enable" : "rule.disable", rule.pattern, { type: rule.type });
+  invalidateRulesCache();
+  refresh();
+  return OK;
+}
+
+export async function deleteRule(ruleId: string): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idSchema.safeParse(ruleId);
+  if (!id.success) return fail("Aturan tidak ditemukan.");
+  const rule = await prisma.globalRule.findUnique({ where: { id: id.data } });
+  if (!rule) return fail("Aturan tidak ditemukan.");
+
+  await prisma.globalRule.delete({ where: { id: rule.id } });
+  await logAudit(admin.id, "rule.delete", rule.pattern, { type: rule.type });
+  invalidateRulesCache();
+  refresh();
+  return OK;
+}
+
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Antrean salah deteksi â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+/**
+ * Setujui laporan (pesan memang wajar). `allowPhrase` opsional: bila diisi, dibuat aturan ALLOW (kata kunci)
+ * agar pesan serupa tidak terjaring lagi.
+ */
+export async function approveFalsePositive(logId: string, allowPhrase: string): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idSchema.safeParse(logId);
+  const phrase = allowPhrase.trim();
+  if (!id.success) return fail("Laporan tidak ditemukan.");
+
+  const log = await prisma.moderationLog.findUnique({ where: { id: id.data } });
+  if (!log || log.fpStatus !== "PENDING") return fail("Laporan tidak ditemukan atau sudah ditinjau.");
+
+  if (phrase) {
+    const rule = { pattern: phrase, type: "KEYWORD" as const };
+    const invalid = validateRule(rule);
+    if (invalid) return fail(invalid);
+    await prisma.globalRule.upsert({
+      where: { pattern_type: { pattern: phrase, type: "KEYWORD" } },
+      create: { ...rule, effect: "ALLOW", weight: 1, note: "Dari laporan salah deteksi", createdBy: admin.id },
+      update: { effect: "ALLOW", isActive: true },
+    });
+    invalidateRulesCache();
+  }
+  await prisma.moderationLog.update({ where: { id: log.id }, data: { fpStatus: "APPROVED" } });
+  await logAudit(admin.id, "fp.approve", phrase || log.message.slice(0, 60), { effect: phrase ? "ALLOW" : "tanpa aturan", logId: log.id });
+  refresh();
+  return OK;
+}
+
+export async function rejectFalsePositive(logId: string): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idSchema.safeParse(logId);
+  if (!id.success) return fail("Laporan tidak ditemukan.");
+  const log = await prisma.moderationLog.findUnique({ where: { id: id.data } });
+  if (!log || log.fpStatus !== "PENDING") return fail("Laporan tidak ditemukan atau sudah ditinjau.");
+
+  await prisma.moderationLog.update({ where: { id: log.id }, data: { fpStatus: "REJECTED" } });
+  await logAudit(admin.id, "fp.reject", log.message.slice(0, 60), { logId: log.id });
+  refresh();
+  return OK;
+}
+
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Uji pesan â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+export interface TestResult {
+  sensitivity: Sensitivity;
+  threshold: number;
+  isSpam: boolean;
+  score: number;
+  layer: string | null;
+  matchedRule: string | null;
+}
+
+/** Jalankan engine dengan aturan aktif pada satu pesan, di ketiga tingkat sensitivitas. */
+export async function testMessage(message: string): Promise<AdminResult<{ normalized: string; results: TestResult[]; signals: { layer: string; rule: string; strength: number }[] }>> {
+  await requireAdmin();
+  const parsed = testMessageSchema.safeParse(message);
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Pesan tidak valid.");
+
+  const rules = await getActiveRules();
+  const runs = SENSITIVITIES.map((sensitivity) => ({ sensitivity, result: analyze(parsed.data, { sensitivity, rules }) }));
+  const normal = runs.find((r) => r.sensitivity === "NORMAL")!.result;
+  return {
+    ok: true,
+    normalized: normal.normalized,
+    signals: normal.signals.slice(0, 8).map(({ layer, rule, strength }) => ({ layer, rule, strength })),
+    results: runs.map(({ sensitivity, result }) => ({
+      sensitivity,
+      threshold: result.threshold,
+      isSpam: result.isSpam,
+      score: result.score,
+      layer: result.layer,
+      matchedRule: result.matchedRule,
+    })),
+  };
+}
+

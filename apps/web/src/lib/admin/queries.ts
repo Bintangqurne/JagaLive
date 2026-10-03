@@ -1,0 +1,296 @@
+import "server-only";
+
+import { prisma } from "@jagalive/db";
+
+import { computeBusinessMetrics } from "./metrics";
+
+/** Query baca untuk panel admin. Hasil berupa data biasa (tanggal sebagai ISO string). */
+
+const DAY_MS = 86_400_000;
+
+// ───────────────────────────── Ringkasan bisnis ─────────────────────────────
+
+export interface MonthPoint {
+  month: string;
+  label: string;
+  revenue: number;
+  transactions: number;
+}
+
+export interface BusinessOverview {
+  mrr: number;
+  arr: number;
+  payingCustomers: number;
+  /** Persen pelanggan berbayar yang batal atau menunggak, dari semua pelanggan berbayar (aktif + batal/menunggak). */
+  churnRate: number;
+  arpu: number;
+  totalCreators: number;
+  newCreators30d: number;
+  revenueByMonth: MonthPoint[];
+  revenueThisMonth: number;
+  planMix: { name: string; users: number }[];
+  platform30d: { sessions: number; messages: number; spam: number };
+  pendingReports: number;
+  recentTransactions: AdminTransactionRow[];
+  recentAudit: AuditRow[];
+}
+
+const MONTH_FMT = new Intl.DateTimeFormat("id-ID", { month: "short", year: "2-digit", timeZone: "Asia/Jakarta" });
+
+export async function getBusinessOverview(now = new Date()): Promise<BusinessOverview> {
+  const since30 = new Date(now.getTime() - 30 * DAY_MS);
+  const since6m = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+
+  const [subs, creators, newCreators, paid, plans, sessions, pendingReports, recentTx, recentAudit] = await Promise.all([
+    prisma.subscription.findMany({ where: { user: { role: "CREATOR" } }, include: { plan: true } }),
+    prisma.user.count({ where: { role: "CREATOR" } }),
+    prisma.user.count({ where: { role: "CREATOR", createdAt: { gte: since30 } } }),
+    prisma.transaction.findMany({
+      where: { status: "PAID", paidAt: { gte: since6m } },
+      select: { amount: true, paidAt: true },
+    }),
+    prisma.plan.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
+    prisma.liveSession.aggregate({
+      where: { startedAt: { gte: since30 } },
+      _count: true,
+      _sum: { messagesChecked: true, spamDeleted: true },
+    }),
+    prisma.moderationLog.count({ where: { fpStatus: "PENDING" } }),
+    getTransactions(5),
+    getAuditLogs(6),
+  ]);
+
+  const metrics = computeBusinessMetrics(
+    subs.map((s) => ({ status: s.status, billingCycle: s.billingCycle, priceMonthly: s.plan.priceMonthly, priceYearly: s.plan.priceYearly })),
+  );
+
+  const months = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1);
+    return { key: `${d.getFullYear()}-${d.getMonth()}`, label: MONTH_FMT.format(d) };
+  });
+  const byMonth = new Map<string, MonthPoint>(
+    months.map((m) => [m.key, { month: m.key, label: m.label, revenue: 0, transactions: 0 }]),
+  );
+  for (const t of paid) {
+    const point = t.paidAt ? byMonth.get(`${t.paidAt.getFullYear()}-${t.paidAt.getMonth()}`) : undefined;
+    if (point) {
+      point.revenue += t.amount;
+      point.transactions++;
+    }
+  }
+  const revenueByMonth = [...byMonth.values()];
+
+  const mix = new Map(plans.map((p) => [p.id, { name: p.name, users: 0 }]));
+  for (const s of subs) {
+    const entry = mix.get(s.planId);
+    if (entry) entry.users++;
+  }
+
+  return {
+    mrr: metrics.mrr,
+    arr: metrics.mrr * 12,
+    payingCustomers: metrics.payingCustomers,
+    churnRate: metrics.churnRate,
+    arpu: metrics.arpu,
+    totalCreators: creators,
+    newCreators30d: newCreators,
+    revenueByMonth,
+    revenueThisMonth: revenueByMonth.at(-1)?.revenue ?? 0,
+    planMix: [...mix.values()],
+    platform30d: { sessions: sessions._count, messages: sessions._sum.messagesChecked ?? 0, spam: sessions._sum.spamDeleted ?? 0 },
+    pendingReports,
+    recentTransactions: recentTx,
+    recentAudit,
+  };
+}
+
+// ───────────────────────────── Pengguna ─────────────────────────────
+
+export interface AdminUserRow {
+  id: string;
+  name: string;
+  email: string;
+  image: string | null;
+  role: "CREATOR" | "ADMIN";
+  status: "ACTIVE" | "SUSPENDED";
+  planName: string;
+  planStatus: string | null;
+  usedSeconds: number;
+  quotaHours: number | null;
+  channelCount: number;
+  sessionCount: number;
+  createdAt: string;
+}
+
+export async function getUsers(): Promise<AdminUserRow[]> {
+  const users = await prisma.user.findMany({
+    orderBy: { createdAt: "desc" },
+    include: {
+      subscription: { include: { plan: true } },
+      channels: { select: { _count: { select: { sessions: true } } } },
+    },
+  });
+  return users.map((u) => ({
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    image: u.image,
+    role: u.role,
+    status: u.status,
+    planName: u.role === "ADMIN" ? "—" : (u.subscription?.plan.name ?? "Free"),
+    planStatus: u.subscription?.status ?? null,
+    usedSeconds: u.subscription?.liveSecondsUsed ?? 0,
+    quotaHours: u.subscription ? u.subscription.plan.liveHoursQuota : 10,
+    channelCount: u.channels.length,
+    sessionCount: u.channels.reduce((n, c) => n + c._count.sessions, 0),
+    createdAt: u.createdAt.toISOString(),
+  }));
+}
+
+export async function getPlanOptions() {
+  return prisma.plan.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true } });
+}
+
+// ───────────────────────────── Paket ─────────────────────────────
+
+export interface AdminPlanRow {
+  id: string;
+  name: string;
+  description: string | null;
+  priceMonthly: number;
+  priceYearly: number;
+  liveHoursQuota: number | null;
+  maxChannels: number;
+  aiDetection: boolean;
+  logRetentionDays: number;
+  analytics: boolean;
+  sortOrder: number;
+  isActive: boolean;
+  subscribers: number;
+}
+
+export async function getPlans(): Promise<AdminPlanRow[]> {
+  const plans = await prisma.plan.findMany({ orderBy: { sortOrder: "asc" }, include: { _count: { select: { subscriptions: true } } } });
+  return plans.map(({ _count, ...p }) => ({ ...p, subscribers: _count.subscriptions }));
+}
+
+// ───────────────────────────── Transaksi ─────────────────────────────
+
+export interface AdminTransactionRow {
+  id: string;
+  orderId: string;
+  createdAt: string;
+  userName: string;
+  userEmail: string;
+  planName: string;
+  cycle: "MONTHLY" | "YEARLY";
+  method: string | null;
+  amount: number;
+  status: "PENDING" | "PAID" | "FAILED" | "REFUNDED";
+}
+
+export async function getTransactions(take = 500): Promise<AdminTransactionRow[]> {
+  const rows = await prisma.transaction.findMany({
+    orderBy: { createdAt: "desc" },
+    take,
+    include: { user: { select: { name: true, email: true } }, plan: { select: { name: true } } },
+  });
+  return rows.map((t) => ({
+    id: t.id,
+    orderId: t.orderId,
+    createdAt: t.createdAt.toISOString(),
+    userName: t.user.name,
+    userEmail: t.user.email,
+    planName: t.plan.name,
+    cycle: t.billingCycle,
+    method: t.paymentMethod,
+    amount: t.amount,
+    status: t.status,
+  }));
+}
+
+// ───────────────────────────── Deteksi ─────────────────────────────
+
+export interface AdminRuleRow {
+  id: string;
+  pattern: string;
+  type: "KEYWORD" | "REGEX" | "DOMAIN";
+  effect: "BLOCK" | "ALLOW";
+  weight: number;
+  note: string | null;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export async function getRules(): Promise<AdminRuleRow[]> {
+  const rules = await prisma.globalRule.findMany({ orderBy: [{ createdAt: "desc" }, { pattern: "asc" }] });
+  return rules.map((r) => ({
+    id: r.id,
+    pattern: r.pattern,
+    type: r.type,
+    effect: r.effect,
+    weight: r.weight,
+    note: r.note,
+    isActive: r.isActive,
+    createdAt: r.createdAt.toISOString(),
+  }));
+}
+
+export interface FalsePositiveRow {
+  id: string;
+  createdAt: string;
+  channelTitle: string;
+  authorName: string;
+  message: string;
+  normalized: string;
+  layer: string;
+  rule: string | null;
+  score: number;
+}
+
+export async function getFalsePositiveQueue(): Promise<FalsePositiveRow[]> {
+  const logs = await prisma.moderationLog.findMany({
+    where: { fpStatus: "PENDING" },
+    orderBy: { createdAt: "desc" },
+    take: 200,
+    include: { session: { select: { channel: { select: { title: true } } } } },
+  });
+  return logs.map((l) => ({
+    id: l.id,
+    createdAt: l.createdAt.toISOString(),
+    channelTitle: l.session.channel.title,
+    authorName: l.authorName,
+    message: l.message,
+    normalized: l.normalizedMessage,
+    layer: l.detectionLayer,
+    rule: l.matchedRule,
+    score: l.score,
+  }));
+}
+
+// ───────────────────────────── Audit ─────────────────────────────
+
+export interface AuditRow {
+  id: string;
+  createdAt: string;
+  adminName: string;
+  action: string;
+  target: string;
+  metadata: unknown;
+}
+
+export async function getAuditLogs(take = 100): Promise<AuditRow[]> {
+  const rows = await prisma.adminAuditLog.findMany({
+    orderBy: { createdAt: "desc" },
+    take,
+    include: { admin: { select: { name: true } } },
+  });
+  return rows.map((a) => ({
+    id: a.id,
+    createdAt: a.createdAt.toISOString(),
+    adminName: a.admin.name,
+    action: a.action,
+    target: a.target,
+    metadata: a.metadata,
+  }));
+}

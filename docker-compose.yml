@@ -1,0 +1,25 @@
+# Opsional: Postgres lokal. Dev/prod default memakai Neon (lihat .env.example).
+# Pakai: docker compose up -d
+# Lalu set di .env:
+#   DATABASE_URL=postgresql://jagalive:jagalive@localhost:5432/jagalive
+#   DIRECT_URL=postgresql://jagalive:jagalive@localhost:5432/jagalive
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: jagalive
+      POSTGRES_PASSWORD: jagalive
+      POSTGRES_DB: jagalive
+    ports:
+      - "5432:5432"
+    volumes:
+      - jagalive-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jagalive"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  jagalive-pg:
