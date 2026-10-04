@@ -1,8 +1,10 @@
-import { Info } from "lucide-react";
+import { Download, Info, Lock } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { LogsTable } from "@/components/dashboard/logs-table";
 import { PageHeader } from "@/components/dashboard/page-header";
+import { Button } from "@/components/ui/button";
 import { requireOnboardedCreator } from "@/lib/auth/dal";
 import { getEntitlements } from "@/lib/billing/entitlements";
 import { formatNumber } from "@/lib/dashboard/format";
@@ -22,6 +24,23 @@ export default async function LogsPage({ searchParams }: PageProps<"/dashboard/l
       <PageHeader
         title="Log Moderasi"
         description="Setiap pesan yang ditindak JagaLive. Batalkan tindakan yang keliru atau laporkan sebagai salah deteksi."
+        actions={
+          entitlements.analytics ? (
+            <Button asChild variant="outline" size="sm">
+              <a href={`/api/logs/export${sessionId ? `?session=${encodeURIComponent(sessionId)}` : ""}`} download data-testid="export-csv">
+                <Download />
+                Ekspor CSV
+              </a>
+            </Button>
+          ) : (
+            <Button asChild variant="outline" size="sm">
+              <Link href="/dashboard/billing" data-testid="export-csv-locked" title="Ekspor CSV tersedia di paket dengan analitik">
+                <Lock />
+                Ekspor CSV (Pro)
+              </Link>
+            </Button>
+          )
+        }
       />
       {truncated ? (
         <p className="text-muted-foreground flex items-center gap-2 text-xs">

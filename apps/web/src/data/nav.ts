@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   CreditCard,
   History,
   LayoutDashboard,
@@ -25,6 +26,7 @@ export const creatorNav: NavGroup[] = [
       { title: "Live Monitor", url: "/dashboard/live", icon: Radio },
       { title: "Sesi Live", url: "/dashboard/sessions", icon: History },
       { title: "Log Moderasi", url: "/dashboard/logs", icon: ScrollText },
+      { title: "Analitik", url: "/dashboard/analytics", icon: BarChart3 },
     ],
   },
   {

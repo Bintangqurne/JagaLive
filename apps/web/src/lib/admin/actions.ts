@@ -1,4 +1,4 @@
-﻿"use server";
+"use server";
 
 import { analyze, validateRule } from "@jagalive/detection";
 import { prisma } from "@jagalive/db";
@@ -281,7 +281,7 @@ export async function approveFalsePositive(logId: string, allowPhrase: string): 
     });
     invalidateRulesCache();
   }
-  await prisma.moderationLog.update({ where: { id: log.id }, data: { fpStatus: "APPROVED" } });
+  await prisma.moderationLog.update({ where: { id: log.id }, data: { fpStatus: "APPROVED", fpReviewedAt: new Date() } });
   await logAudit(admin.id, "fp.approve", phrase || log.message.slice(0, 60), { effect: phrase ? "ALLOW" : "tanpa aturan", logId: log.id });
   refresh();
   return OK;
@@ -294,7 +294,7 @@ export async function rejectFalsePositive(logId: string): Promise<AdminResult> {
   const log = await prisma.moderationLog.findUnique({ where: { id: id.data } });
   if (!log || log.fpStatus !== "PENDING") return fail("Laporan tidak ditemukan atau sudah ditinjau.");
 
-  await prisma.moderationLog.update({ where: { id: log.id }, data: { fpStatus: "REJECTED" } });
+  await prisma.moderationLog.update({ where: { id: log.id }, data: { fpStatus: "REJECTED", fpReviewedAt: new Date() } });
   await logAudit(admin.id, "fp.reject", log.message.slice(0, 60), { logId: log.id });
   refresh();
   return OK;

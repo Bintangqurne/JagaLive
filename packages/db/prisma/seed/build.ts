@@ -492,7 +492,12 @@ function generateSessionLogs(opts: SessionLogOptions): {
         sample,
         startedAt.getTime() + faker.number.int({ min: 3 * MINUTE, max: spanMs - MINUTE }),
         flagOnly ? "FLAG" : "DELETE",
-        { fpStatus, undone: fpStatus === "APPROVED" || (fpStatus === "PENDING" && k === 0) },
+        {
+          fpStatus,
+          undone: fpStatus === "APPROVED" || (fpStatus === "PENDING" && k === 0),
+          // Laporan yang sudah ditinjau admin (untuk notifikasi kreator).
+          ...(fpStatus === "APPROVED" || fpStatus === "REJECTED" ? { fpReviewedAt: new Date(endedAt.getTime() + 30 * MINUTE) } : {}),
+        },
       );
     }
     // Aksi manual kreator

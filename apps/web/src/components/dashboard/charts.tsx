@@ -2,7 +2,14 @@
 
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
-import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
+import {
+  type ChartConfig,
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+} from "@/components/ui/chart";
 
 // Grafik mengikuti pola AreaChart pada visitors-card template shadcn-admin (dashboard-10).
 
@@ -45,6 +52,50 @@ export function SpamPerMinuteChart({ data }: { data: { label: string; detected: 
         <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
         <Bar dataKey="detected" fill="var(--color-detected)" radius={[3, 3, 0, 0]} />
         <Bar dataKey="removed" fill="var(--color-removed)" radius={[3, 3, 0, 0]} />
+      </BarChart>
+    </ChartContainer>
+  );
+}
+
+// Warna semantik per tindakan (selaras dengan lencana di tabel log), bukan token --chart-N yang pada tema bawaan
+// semuanya biru dan sulit dibedakan: hapus = biru, timeout = oranye, ban = merah, ditandai = kuning.
+const actionsConfig = {
+  DELETE: { label: "Dihapus", color: "var(--chart-1)" },
+  TIMEOUT: { label: "Timeout", color: "oklch(0.72 0.17 55)" },
+  BAN: { label: "Ban", color: "var(--destructive)" },
+  FLAG: { label: "Ditandai", color: "oklch(0.83 0.15 90)" },
+} satisfies ChartConfig;
+
+/** Deteksi per hari, ditumpuk menurut tindakan. Celah 2px antar-segmen mengikuti warna kartu. */
+export function ActionsPerDayChart({ data }: { data: { label: string; DELETE: number; TIMEOUT: number; BAN: number; FLAG: number }[] }) {
+  return (
+    <ChartContainer className="h-[280px] w-full" config={actionsConfig}>
+      <BarChart accessibilityLayer data={data} margin={{ left: 4, right: 12 }}>
+        <CartesianGrid vertical={false} />
+        <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} interval="preserveStartEnd" minTickGap={28} />
+        <YAxis tickLine={false} axisLine={false} width={28} allowDecimals={false} />
+        <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
+        <ChartLegend content={<ChartLegendContent />} />
+        {(["DELETE", "TIMEOUT", "BAN", "FLAG"] as const).map((key, index) => (
+          <Bar key={key} dataKey={key} stackId="a" fill={`var(--color-${key})`} stroke="var(--card)" strokeWidth={2} radius={index === 3 ? [3, 3, 0, 0] : 0} />
+        ))}
+      </BarChart>
+    </ChartContainer>
+  );
+}
+
+const hoursConfig = { count: { label: "Deteksi", color: "var(--chart-1)" } } satisfies ChartConfig;
+
+/** Deteksi menurut jam (WIB): menunjukkan jam rawan serangan. Satu seri, jadi tanpa legenda. */
+export function HoursChart({ data }: { data: { label: string; count: number }[] }) {
+  return (
+    <ChartContainer className="h-[240px] w-full" config={hoursConfig}>
+      <BarChart accessibilityLayer data={data} margin={{ left: 4, right: 12 }}>
+        <CartesianGrid vertical={false} />
+        <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} interval={2} />
+        <YAxis tickLine={false} axisLine={false} width={28} allowDecimals={false} />
+        <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
+        <Bar dataKey="count" fill="var(--color-count)" radius={[3, 3, 0, 0]} />
       </BarChart>
     </ChartContainer>
   );

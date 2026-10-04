@@ -12,6 +12,8 @@ Dibuat sebagai tugas mata kuliah bisnis, jadi semuanya bisa didemokan **tanpa Yo
 | Login demo (`/login`) | Pilih akun: kreator Pro, kreator baru (untuk wizard), atau admin |
 | Onboarding | Wizard 4 langkah: pilih channel, tambahkan bot sebagai moderator, atur filter, tes koneksi |
 | Dashboard kreator | Ringkasan, **Live Monitor** (aliran chat simulasi real-time + aksi manual), sesi + detail, log moderasi (filter, Undo/Unban, lapor salah deteksi), filter moderasi, channel & bot, billing (checkout simulasi) |
+| Paket dan kuota | Masa berlaku paket diberlakukan: Free bergulir bulanan dan kuota reset; paket berbayar yang lewat periode menunggak 7 hari lalu turun ke Free; retensi log dan analitik mengikuti paket; notifikasi di lonceng berasal dari kejadian nyata |
+| Deteksi tambahan | Nama akun, banjir pesan kembar, Mode Darurat (sensitivitas naik saat serangan), dan penilai AI sementara (paket Pro). Halaman Analitik dan ekspor CSV untuk paket dengan analitik |
 | Perlindungan merek | Kreator mengisi nama produk; pesan yang menghina atau membandingkan produk ikut dihapus (anti black campaign). Pujian, pertanyaan, dan negasi ("gak jelek kok") aman. Ada kotak "Coba pesan", dan Live Simulasi memuat kampanye hitam terhadap produk |
 | Panel admin | Ringkasan bisnis (MRR, churn), pengguna, paket (CRUD), transaksi (refund), deteksi (aturan, antrean laporan, uji pesan), status sistem + log audit |
 

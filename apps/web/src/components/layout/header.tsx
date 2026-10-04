@@ -46,7 +46,11 @@ export function Header({ area, notifications }: HeaderProps) {
           </kbd>
         </Button>
         <div className="flex shrink-0 items-center gap-2">
-          <HeaderNotifications initial={notifications} />
+          <HeaderNotifications
+            // Kunci mengikuti isi/status baca dari server, sehingga keadaan lokal ikut diperbarui saat navigasi.
+            key={notifications.map((n) => `${n.id}:${n.read ? 1 : 0}`).join("|")}
+            initial={notifications}
+          />
           <HeaderThemeControls className="hidden sm:flex" />
         </div>
       </div>
