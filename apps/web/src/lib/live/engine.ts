@@ -303,36 +303,45 @@ async function processBatch(
     }
   }
 
-  return prisma.$transaction(async (tx) => {
-    // Klaim rentang pesan secara atomik; bila kalah balapan, proses lain sudah menanganinya.
-    const claim = await tx.liveSession.updateMany({
-      where: { id: session.id, status: "ACTIVE", processedUntil: session.processedUntil },
-      data: { processedUntil: nextCursor, lastTickAt: now },
-    });
-    if (claim.count === 0) return 0;
-
-    if (newLogs.length > 0) await tx.moderationLog.createMany({ data: newLogs, skipDuplicates: true });
-    await tx.liveSession.update({
-      where: { id: session.id },
-      data: {
-        messagesChecked: { increment: checked },
-        spamDeleted: { increment: stats.spamDeleted },
-        usersTimedOut: { increment: stats.usersTimedOut },
-        usersBanned: { increment: stats.usersBanned },
-        // Mode Darurat: simpan waktu berakhirnya (null berarti tidak diubah).
-        ...(pipeline.emergencyUntil ? { emergencyUntil: pipeline.emergencyUntil } : {}),
-      },
-    });
-    // Reputasi lintas channel: pelanggaran yang benar-benar menghapus pesan menambah catatan akun itu.
-    for (const [youtubeUserId, count] of removedPerAuthor) {
-      await tx.spammerReputation.upsert({
-        where: { youtubeUserId },
-        create: { youtubeUserId, violationCount: count, lastSeenAt: now },
-        update: { violationCount: { increment: count }, lastSeenAt: now },
+  // Paling banyak TIGA query di dalam transaksi, berapa pun jumlah pesannya. Sebelumnya reputasi di-upsert satu per
+  // akun; pada database berlatensi tinggi (mis. Neon dari region lain) transaksi melewati batas waktu dan seluruh
+  // batch gagal berulang-ulang.
+  return prisma.$transaction(
+    async (tx) => {
+      // Klaim rentang pesan secara atomik sekaligus menaikkan statistik; bila kalah balapan, proses lain sudah menanganinya.
+      const claim = await tx.liveSession.updateMany({
+        where: { id: session.id, status: "ACTIVE", processedUntil: session.processedUntil },
+        data: {
+          processedUntil: nextCursor,
+          lastTickAt: now,
+          messagesChecked: { increment: checked },
+          spamDeleted: { increment: stats.spamDeleted },
+          usersTimedOut: { increment: stats.usersTimedOut },
+          usersBanned: { increment: stats.usersBanned },
+          // Mode Darurat: simpan waktu berakhirnya (tanpa nilai berarti tidak diubah).
+          ...(pipeline.emergencyUntil ? { emergencyUntil: pipeline.emergencyUntil } : {}),
+        },
       });
-    }
-    return checked;
-  });
+      if (claim.count === 0) return 0;
+
+      if (newLogs.length > 0) await tx.moderationLog.createMany({ data: newLogs, skipDuplicates: true });
+
+      // Reputasi lintas channel: pelanggaran yang benar-benar menghapus pesan menambah catatan akun itu (satu query).
+      if (removedPerAuthor.size > 0) {
+        const ids = [...removedPerAuthor.keys()];
+        const counts = [...removedPerAuthor.values()];
+        await tx.$executeRaw`
+          INSERT INTO "SpammerReputation" ("youtubeUserId", "violationCount", "lastSeenAt")
+          SELECT t.id, t.cnt, (now() at time zone 'utc')
+          FROM UNNEST(${ids}::text[], ${counts}::int[]) AS t(id, cnt)
+          ON CONFLICT ("youtubeUserId") DO UPDATE
+            SET "violationCount" = "SpammerReputation"."violationCount" + EXCLUDED."violationCount",
+                "lastSeenAt" = EXCLUDED."lastSeenAt"`;
+      }
+      return checked;
+    },
+    { maxWait: 10_000, timeout: 30_000 },
+  );
 }
 
 // ───────────────────────────── Tampilan feed ─────────────────────────────

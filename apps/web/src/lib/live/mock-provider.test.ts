@@ -67,7 +67,7 @@ describe("MockProvider: waktu", () => {
   it("tidak melebihi batas pesan per poll bila tertinggal lama", async () => {
     const p = make(9, () => new Date(START.getTime() + 3_600_000));
     const result = await p.poll(0);
-    expect(result.messages.length).toBeLessThanOrEqual(500);
+    expect(result.messages.length).toBeLessThanOrEqual(150);
     expect(result.nextCursor).toBe(result.messages.length);
   });
 });

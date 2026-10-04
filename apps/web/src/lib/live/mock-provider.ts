@@ -19,7 +19,8 @@ import type { LiveChatMessage, LiveChatProvider, PollResult } from "./provider";
 /** Jarak rata-rata antar pesan (ms); tiap pesan diberi jitter kecil agar tidak terlalu seragam. */
 export const BASE_INTERVAL_MS = 900;
 const JITTER_MS = 600;
-const MAX_MESSAGES_PER_POLL = 500;
+/** Batch dijaga kecil supaya satu transaksi pemrosesan tetap singkat; tumpukan panjang dikejar bertahap. */
+const MAX_MESSAGES_PER_POLL = 150;
 
 /** "Serangan" bot: tiap ATTACK_PERIOD pesan, pesan ke-[ATTACK_START, ATTACK_END) didominasi spam. */
 export const ATTACK_PERIOD = 260;
