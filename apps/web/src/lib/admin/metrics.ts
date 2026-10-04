@@ -20,17 +20,21 @@ export interface BusinessMetrics {
   arpu: number;
 }
 
-/** MRR, jumlah pelanggan berbayar aktif, churn, dan ARPU. Paket gratis tidak dihitung. */
-export function computeBusinessMetrics(subscriptions: readonly SubscriptionLike[]): BusinessMetrics {
+/**
+ * MRR, jumlah pelanggan berbayar aktif, churn, dan ARPU. Paket gratis tidak dihitung.
+ * `lapsedRecently`: pelanggan yang dalam 30 hari terakhir sudah turun ke Free (batal, tidak membayar,
+ * atau menurunkan paket). Mereka tidak lagi berstatus berbayar, jadi dihitung terpisah sebagai churn.
+ */
+export function computeBusinessMetrics(subscriptions: readonly SubscriptionLike[], lapsedRecently = 0): BusinessMetrics {
   const paying = subscriptions.filter((s) => s.priceMonthly > 0);
   const active = paying.filter((s) => s.status === "ACTIVE" || s.status === "TRIAL");
-  const lost = paying.filter((s) => s.status === "CANCELED" || s.status === "PAST_DUE");
+  const lost = paying.filter((s) => s.status === "CANCELED" || s.status === "PAST_DUE").length + lapsedRecently;
   const mrr = active.reduce((sum, s) => sum + monthlyValue(s), 0);
-  const denominator = active.length + lost.length;
+  const denominator = active.length + lost;
   return {
     mrr,
     payingCustomers: active.length,
-    churnRate: denominator === 0 ? 0 : Math.round((lost.length / denominator) * 1000) / 10,
+    churnRate: denominator === 0 ? 0 : Math.round((lost / denominator) * 1000) / 10,
     arpu: active.length === 0 ? 0 : Math.round(mrr / active.length),
   };
 }

@@ -4,17 +4,25 @@ import Link from "next/link";
 import { ChannelPanel } from "@/components/dashboard/channel-panel";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { requireOnboardedCreator } from "@/lib/auth/dal";
+import { getEntitlements } from "@/lib/billing/entitlements";
 import { getChannel } from "@/lib/dashboard/queries";
 
 export const metadata: Metadata = { title: "Channel & Bot" };
 
 export default async function ChannelPage() {
   const user = await requireOnboardedCreator();
-  const channel = await getChannel(user.id);
+  const [channel, entitlements] = await Promise.all([getChannel(user.id), getEntitlements(user.id)]);
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Channel & Bot" description="Status koneksi bot moderator di channel YouTube-mu." />
+      <PageHeader
+        title="Channel & Bot"
+        description={
+          <span data-testid="channel-limit">
+            Status koneksi bot moderator di channel YouTube-mu. Paket {entitlements.planName}: 1 dari {entitlements.maxChannels} channel terpakai.
+          </span>
+        }
+      />
       {channel ? (
         <ChannelPanel
           channel={{

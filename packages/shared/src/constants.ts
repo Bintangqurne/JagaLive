@@ -20,6 +20,8 @@ export const DETECTION_LAYERS = [
   "MANUAL",
   /** Perlindungan merek: hinaan atau perbandingan terhadap produk kreator. */
   "BRAND",
+  /** Banjir: teks yang sama dari banyak akun dalam waktu singkat. */
+  "FLOOD",
 ] as const;
 export type DetectionLayer = (typeof DETECTION_LAYERS)[number];
 

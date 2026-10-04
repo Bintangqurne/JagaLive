@@ -10,6 +10,8 @@ import type { AnalysisContext, AnalysisResult, Signal } from "./types";
 const LINK_BASE_STRENGTH = 0.3;
 const OBFUSCATION_STRENGTH = 0.2;
 const CHANNEL_BLACKLIST_STRENGTH = 0.95;
+/** Sinyal dari nama akun sedikit lebih lemah daripada sinyal yang sama pada isi pesan. */
+const NAME_STRENGTH_FACTOR = 0.9;
 
 /** Gabungkan kekuatan sinyal: peluang minimal satu sinyal benar (noisy-OR). */
 export function combineScore(signals: readonly Pick<Signal, "strength">[]): number {
@@ -125,6 +127,30 @@ export function analyze(message: string, context: AnalysisContext): AnalysisResu
       if (hit) push(hit.signal);
     }
     perVariantSignals.set(variant.id, local);
+  }
+
+  // Nama akun: bot judol sering memakai nama promosi ("GACOR_88_OFFICIAL") sambil mengirim pesan yang tampak biasa.
+  if (context.authorName?.trim()) {
+    for (const nameVariant of normalizeVariants(context.authorName, lexicon)) {
+      const push = (layer: Signal["layer"], rule: string, strength: number) =>
+        add(nameVariant.id, { layer, rule: `nama akun: ${rule}`, strength: Math.round(strength * NAME_STRENGTH_FACTOR * 1000) / 1000 });
+      for (const { keyword, weight } of compiled.keywords) {
+        if (keywordMatches(keyword, nameVariant)) push("KEYWORD", keyword.pattern, weight);
+      }
+      for (const keyword of channelKeywords) {
+        if (keywordMatches(keyword, nameVariant)) push("KEYWORD", `blacklist channel: ${keyword.pattern}`, CHANNEL_BLACKLIST_STRENGTH);
+      }
+      for (const { pattern, re, weight } of compiled.regexes) {
+        if (re.test(nameVariant.text)) push("REGEX", pattern, weight);
+      }
+      if (blockSuspicious) {
+        for (const domain of extractDomains(nameVariant.text)) {
+          for (const rule of compiled.domains) {
+            if (domainMatches(domain, rule.pattern)) push("LINK", `domain: ${rule.pattern}`, rule.weight);
+          }
+        }
+      }
+    }
   }
 
   if (context.blockAllLinks && anyLink) {

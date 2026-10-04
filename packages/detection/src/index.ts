@@ -1,7 +1,13 @@
 export { analyze, combineScore } from "./analyze";
-export { analyzeWithClassifier } from "./classifier";
+export { analyzeWithClassifier, classifyResult } from "./classifier";
+export type { ClassifierOptions } from "./classifier";
 export { DEFAULT_GLOBAL_RULES } from "./default-rules";
 export { normalizeVariants, foldUnicode, MAX_MESSAGE_LENGTH } from "./normalize";
 export { validateRule } from "./rules";
 export { BRAND_COMPARISON_STRENGTH, BRAND_DISPARAGE_STRENGTH } from "./brand";
+export { DEFAULT_FLOOD_OPTIONS, FloodTracker, floodKey } from "./flood";
+export type { FloodMessage, FloodOptions } from "./flood";
+export { EMERGENCY_DURATION_MS, EMERGENCY_TRIGGER, EMERGENCY_WINDOW_MS, EmergencyMonitor } from "./emergency";
+export { heuristicClassifier, MIN_FEATURE_GROUPS } from "./heuristic-classifier";
+export { withExtraSignals } from "./merge";
 export type { AnalysisContext, AnalysisResult, BrandOptions, Classifier, Rule, RuleType, Signal } from "./types";

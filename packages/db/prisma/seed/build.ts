@@ -117,6 +117,8 @@ interface FillerSpec {
   /** Jumlah transaksi PAID historis (termasuk periode berjalan). */
   paidCount: number;
   extraTx?: ("FAILED" | "PENDING" | "REFUNDED")[];
+  /** Sudah turun ke Free (berhenti/tak membayar) sekian hari lalu; transaksi historis tetap memakai `plan`. */
+  lapsedDaysAgo?: number;
 }
 
 const FILLERS: FillerSpec[] = [
@@ -124,7 +126,7 @@ const FILLERS: FillerSpec[] = [
   { plan: "Pro", status: "ACTIVE", cycle: "YEARLY", periodStartedDaysAgo: 100, joinedDaysAgo: 100, paidCount: 1 },
   { plan: "Pro", status: "ACTIVE", cycle: "MONTHLY", periodStartedDaysAgo: 4, joinedDaysAgo: 40, paidCount: 2, extraTx: ["PENDING"] },
   { plan: "Pro", status: "PAST_DUE", cycle: "MONTHLY", periodStartedDaysAgo: 35, joinedDaysAgo: 95, paidCount: 3, extraTx: ["FAILED"], connection: "ERROR" },
-  { plan: "Pro", status: "CANCELED", cycle: "MONTHLY", periodStartedDaysAgo: 50, joinedDaysAgo: 120, paidCount: 2, extraTx: ["REFUNDED"] },
+  { plan: "Pro", status: "ACTIVE", cycle: "MONTHLY", periodStartedDaysAgo: 18, joinedDaysAgo: 120, paidCount: 2, extraTx: ["REFUNDED"], lapsedDaysAgo: 18 },
   { plan: "Business", status: "ACTIVE", cycle: "YEARLY", periodStartedDaysAgo: 60, joinedDaysAgo: 60, paidCount: 1 },
   { plan: "Business", status: "ACTIVE", cycle: "MONTHLY", periodStartedDaysAgo: 14, joinedDaysAgo: 85, paidCount: 3 },
   { plan: "Free", status: "ACTIVE", cycle: "MONTHLY", periodStartedDaysAgo: 20, joinedDaysAgo: 70, paidCount: 0 },
@@ -273,6 +275,8 @@ function buildDemoCreator(data: SeedData, now: Date): void {
     brandProtection: true,
     brandBlockDisparage: true,
     brandBlockComparison: true,
+    // Mode Darurat menyala di channel Raka supaya terlihat di demo Live Simulasi.
+    emergencyMode: true,
   });
   data.wordLists.push(
     ...(
@@ -596,13 +600,16 @@ function buildFiller(data: SeedData, spec: FillerSpec, n: number, now: Date): vo
   data.subscriptions.push({
     id: `sub_f${key}`,
     userId,
-    planId: planId(spec.plan),
+    planId: planId(spec.lapsedDaysAgo !== undefined ? "Free" : spec.plan),
     status: spec.status,
-    billingCycle: spec.cycle,
+    billingCycle: spec.lapsedDaysAgo !== undefined ? "MONTHLY" : spec.cycle,
     currentPeriodStart: periodStart,
     currentPeriodEnd:
       spec.status === "TRIAL" ? ahead(periodStart, 7 * DAY) : ahead(periodStart, cycleDays * DAY),
     liveSecondsUsed,
+    ...(spec.lapsedDaysAgo !== undefined
+      ? { lapsedAt: ago(now, spec.lapsedDaysAgo * DAY), lapsedFromPlan: spec.plan }
+      : {}),
   });
 
   // Transaksi PAID historis, mundur per periode dari periode berjalan

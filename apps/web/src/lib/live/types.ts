@@ -35,6 +35,10 @@ export interface LiveStats {
   /** Sisa kuota jam live dalam detik; null = tanpa batas. */
   remainingSeconds: number | null;
   status: "ACTIVE" | "ENDED";
+  /** Mode Darurat sedang aktif (sensitivitas dinaikkan sementara karena lonjakan spam). */
+  emergencyActive: boolean;
+  /** Sisa detik Mode Darurat; 0 bila tidak aktif. */
+  emergencySecondsLeft: number;
 }
 
 export type EndReason = "manual" | "quota" | "stale";

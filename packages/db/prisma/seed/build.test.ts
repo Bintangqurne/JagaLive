@@ -146,9 +146,28 @@ describe("seed data", () => {
     expect(data.transactions.length).toBeGreaterThanOrEqual(18);
   });
 
-  it("subscription mencakup status TRIAL, PAST_DUE, dan CANCELED", () => {
-    for (const status of ["TRIAL", "ACTIVE", "PAST_DUE", "CANCELED"]) {
+  it("subscription mencakup status TRIAL, ACTIVE, dan PAST_DUE (masih dalam masa tenggang)", () => {
+    for (const status of ["TRIAL", "ACTIVE", "PAST_DUE"]) {
       expect(data.subscriptions.some((s) => s.status === status), status).toBe(true);
     }
+    const graceMs = 7 * 86_400_000;
+    for (const s of data.subscriptions.filter((x) => x.status === "PAST_DUE")) {
+      const end = (s.currentPeriodEnd as Date).getTime();
+      expect(end).toBeLessThan(NOW.getTime());
+      expect(NOW.getTime() - end).toBeLessThan(graceMs);
+    }
+  });
+
+  it("langganan yang sudah lapse ke Free tercatat (lapsedAt + lapsedFromPlan) dan tidak ada yang kedaluwarsa tanpa status", () => {
+    const lapsed = data.subscriptions.filter((s) => s.lapsedAt);
+    expect(lapsed.length).toBeGreaterThanOrEqual(1);
+    const freeId = data.plans.find((p) => p.name === "Free")!.id;
+    for (const s of lapsed) {
+      expect(s.planId).toBe(freeId);
+      expect(s.lapsedFromPlan).toBeTruthy();
+    }
+    // Tak ada langganan aktif yang periodenya sudah lewat (akan diubah saat pertama kali dibuka).
+    const stale = data.subscriptions.filter((s) => s.status === "ACTIVE" && (s.currentPeriodEnd as Date).getTime() <= NOW.getTime());
+    expect(stale.map((s) => s.id)).toEqual([]);
   });
 });

@@ -44,6 +44,8 @@ export interface AnalysisContext {
   /** ID user YouTube yang tidak pernah disaring. */
   whitelistedUserIds?: readonly string[];
   authorId?: string;
+  /** Nama tampilan akun. Bila diisi, nama ikut diperiksa dengan aturan yang sama (sinyal berlabel "nama akun: …"). */
+  authorName?: string;
   /** Jumlah pelanggaran akun ini lintas channel (SpammerReputation). */
   authorViolationCount?: number;
   blockAllLinks?: boolean;

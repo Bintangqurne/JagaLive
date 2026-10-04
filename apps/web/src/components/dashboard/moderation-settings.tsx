@@ -165,6 +165,43 @@ export function SettingsForm({ defaultValues }: { defaultValues: SettingsFormVal
               )}
             />
 
+            <div className="grid gap-3 md:grid-cols-3" data-testid="detection-settings">
+              {(
+                [
+                  {
+                    name: "checkAuthorNames",
+                    title: "Periksa nama akun",
+                    description: 'Akun bernama promosi judol (mis. "DEWA MAXWIN") ditindak walau isi pesannya tampak biasa.',
+                  },
+                  {
+                    name: "floodProtection",
+                    title: "Perlindungan banjir",
+                    description: "Teks yang sama dari banyak akun dalam waktu singkat dianggap serangan bot.",
+                  },
+                  {
+                    name: "emergencyMode",
+                    title: "Mode Darurat",
+                    description: "Saat spam melonjak, sensitivitas otomatis naik ke Ketat selama serangan, lalu kembali normal.",
+                  },
+                ] as const
+              ).map((item) => (
+                <Controller
+                  key={item.name}
+                  control={form.control}
+                  name={item.name}
+                  render={({ field }) => (
+                    <Field orientation="horizontal" className="rounded-2xl border p-4">
+                      <Switch id={item.name} checked={field.value} onCheckedChange={field.onChange} />
+                      <FieldContent>
+                        <FieldLabel htmlFor={item.name}>{item.title}</FieldLabel>
+                        <FieldDescription>{item.description}</FieldDescription>
+                      </FieldContent>
+                    </Field>
+                  )}
+                />
+              ))}
+            </div>
+
             <div className="flex flex-col gap-3 rounded-2xl border p-4" data-testid="brand-settings">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="size-4" aria-hidden="true" />

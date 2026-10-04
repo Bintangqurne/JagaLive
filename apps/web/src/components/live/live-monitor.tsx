@@ -1,7 +1,7 @@
 "use client";
 
 import { IconInfoCircle } from "@tabler/icons-react";
-import { Ban, ChevronsDown, Clock, MessageSquare, Radio, ShieldCheck, Square, Timer, Trash2, UserX, type LucideIcon } from "lucide-react";
+import { Ban, ChevronsDown, Clock, MessageSquare, Radio, ShieldAlert, ShieldCheck, Square, Timer, Trash2, UserX, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
@@ -324,6 +324,20 @@ export function LiveMonitor({
           <Button type="button" size="sm" onClick={() => router.refresh()}>
             Lihat ringkasan
           </Button>
+        </div>
+      ) : null}
+
+      {live && stats.emergencyActive ? (
+        <div
+          role="status"
+          data-testid="emergency-banner"
+          className="border-destructive/40 bg-destructive/10 flex items-start gap-3 rounded-xl border px-4 py-3 text-sm"
+        >
+          <ShieldAlert className="text-destructive mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>
+            <strong>Mode Darurat aktif.</strong> Lonjakan spam terdeteksi, jadi sensitivitas dinaikkan ke Ketat sementara
+            (sisa ±{formatDuration(stats.emergencySecondsLeft)} setelah serangan reda).
+          </span>
         </div>
       ) : null}
 

@@ -278,7 +278,7 @@ export async function checkout(input: CheckoutValues): Promise<ActionResult<{ or
   }
 
   const now = new Date();
-  const period = { status: "ACTIVE" as const, billingCycle: cycle, currentPeriodStart: now, currentPeriodEnd: periodEnd(now, cycle), liveSecondsUsed: 0 };
+  const period = { status: "ACTIVE" as const, billingCycle: cycle, currentPeriodStart: now, currentPeriodEnd: periodEnd(now, cycle), liveSecondsUsed: 0, lapsedAt: null, lapsedFromPlan: null };
   await prisma.$transaction([
     prisma.transaction.update({ where: { id: transaction.id }, data: { status: "PAID", paidAt: now } }),
     prisma.subscription.upsert({
@@ -301,10 +301,13 @@ export async function downgradeToFree(): Promise<ActionResult> {
   if (await findActiveSession(user.id)) return fail("Hentikan sesi live yang sedang berjalan terlebih dahulu.");
 
   const now = new Date();
+  const current = await prisma.subscription.findUnique({ where: { userId: user.id }, select: { plan: { select: { priceMonthly: true } } } });
+  // Berhenti berlangganan dari paket berbayar dihitung churn (lapsedAt), tetapi bukan "lapse otomatis" (lapsedFromPlan kosong).
+  const churn = current && current.plan.priceMonthly > 0 ? { lapsedAt: now, lapsedFromPlan: null } : {};
   await prisma.subscription.upsert({
     where: { userId: user.id },
     create: { userId: user.id, planId: free.id, status: "ACTIVE", billingCycle: "MONTHLY", currentPeriodStart: now, currentPeriodEnd: periodEnd(now, "MONTHLY") },
-    update: { planId: free.id, status: "ACTIVE", billingCycle: "MONTHLY", currentPeriodStart: now, currentPeriodEnd: periodEnd(now, "MONTHLY") },
+    update: { planId: free.id, status: "ACTIVE", billingCycle: "MONTHLY", currentPeriodStart: now, currentPeriodEnd: periodEnd(now, "MONTHLY"), ...churn },
   });
   refreshDashboard();
   return OK;

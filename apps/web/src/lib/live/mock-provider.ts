@@ -1,3 +1,4 @@
+import { FLOOD_ACCOUNTS, FLOOD_TEXTS, GRAY_MESSAGES, NAME_SPAM_ACCOUNTS } from "./mock-extra-data";
 import {
   BRAND_ATTACKER_NAMES,
   BRAND_COMPARISON,
@@ -38,6 +39,29 @@ const BRAND_SHARE_NORMAL = 0.03;
 const BRAND_SHARE_CAMPAIGN = 0.45;
 
 export type BrandKind = "disparage" | "comparison" | "safe";
+
+/**
+ * Jenis pesan tambahan di luar spam judol biasa dan serangan merek:
+ * - flood : jendela [FLOOD_START, FLOOD_END) memuat gelombang teks identik dari banyak akun (sebelum serangan spam).
+ * - name  : akun bernama promosi judol dengan isi pesan wajar.
+ * - gray  : pesan abu-abu yang hanya tertangkap penilai AI.
+ */
+export const FLOOD_START = 15;
+export const FLOOD_END = 45;
+const FLOOD_WAVE_LENGTH = 15;
+const FLOOD_SHARE = 0.7;
+const NAME_SHARE = 0.025;
+const GRAY_SHARE = 0.025;
+export type ExtraKind = "flood" | "name" | "gray";
+
+/** Ekor kecil agar kalimat wajar yang sama tidak sering muncul identik (chat sungguhan jarang kembar persis). */
+const TAILS = ["", " wkwk", " ya kak", " nih", " bang", " dong", " sih", " banget", " hehe", " gan", " kak", " 😂", " 🔥", " 🙏"];
+function varied(text: string, seed: number, index: number): string {
+  const rng = mulberry32(mixSeed(seed, index, 7));
+  const tail = rng() < 0.15 ? "" : pick(rng, TAILS);
+  const lead = rng() < 0.25 ? pick(rng, ["btw ", "eh ", "oiya ", "wah ", "hmm ", "kak "]) : "";
+  return `${lead}${text}${tail}`;
+}
 
 export interface MockProviderOptions {
   seed: number;
@@ -105,10 +129,23 @@ export class MockProvider implements LiveChatProvider {
     return rng() < (MockProvider.isAttack(index) ? SPAM_SHARE_ATTACK : SPAM_SHARE_NORMAL);
   }
 
-  groundTruth(index: number): "spam" | "brand" | "normal" {
+  /** Jenis pesan tambahan (banjir / nama akun / abu-abu) di nomor ini, atau null. */
+  extraKindAt(index: number): ExtraKind | null {
+    if (this.isSpamAt(index) || this.brandKindAt(index) !== null) return null;
+    const rng = mulberry32(mixSeed(this.seed, index, 5));
+    const phase = index % ATTACK_PERIOD;
+    if (phase >= FLOOD_START && phase < FLOOD_END && rng() < FLOOD_SHARE) return "flood";
+    const roll = rng();
+    if (roll < NAME_SHARE) return "name";
+    if (roll < NAME_SHARE + GRAY_SHARE) return "gray";
+    return null;
+  }
+
+  groundTruth(index: number): "spam" | "brand" | "flood" | "name" | "gray" | "normal" {
     if (this.isSpamAt(index)) return "spam";
-    const kind = this.brandKindAt(index);
-    return kind === "disparage" || kind === "comparison" ? "brand" : "normal";
+    const brand = this.brandKindAt(index);
+    if (brand === "disparage" || brand === "comparison") return "brand";
+    return this.extraKindAt(index) ?? "normal";
   }
 
   messageAt(index: number): LiveChatMessage {
@@ -138,6 +175,23 @@ export class MockProvider implements LiveChatProvider {
       return { id, index, authorId: `UCsimbrand${attacker}`, authorName: BRAND_ATTACKER_NAMES[attacker]!, text, publishedAt };
     }
 
+    const extra = this.extraKindAt(index);
+    if (extra) {
+      const erng = mulberry32(mixSeed(this.seed, index, 6));
+      if (extra === "flood") {
+        // Satu teks per gelombang; akun bergantian supaya akun yang sama tidak berturut-turut.
+        const wave = Math.floor((index % ATTACK_PERIOD - FLOOD_START) / FLOOD_WAVE_LENGTH) + 2 * Math.floor(index / ATTACK_PERIOD);
+        const account = (index * 5 + wave * 3) % FLOOD_ACCOUNTS.length;
+        return { id, index, authorId: `UCsimflood${account}`, authorName: FLOOD_ACCOUNTS[account]!, text: FLOOD_TEXTS[wave % FLOOD_TEXTS.length]!, publishedAt };
+      }
+      if (extra === "name") {
+        const account = int(erng, 0, NAME_SPAM_ACCOUNTS.length - 1);
+        return { id, index, authorId: `UCsimname${account}`, authorName: NAME_SPAM_ACCOUNTS[account]!, text: varied(pick(erng, NORMAL_MESSAGES), this.seed, index), publishedAt };
+      }
+      const viewer = int(erng, 0, NORMAL_NAMES.length - 1);
+      return { id, index, authorId: `UCsimviewer${viewer}`, authorName: NORMAL_NAMES[viewer]!, text: pick(erng, GRAY_MESSAGES), publishedAt };
+    }
+
     const slot = int(rng, 0, NORMAL_NAMES.length - 1);
     const suffix = rng() < 0.15 ? ` ${pick(rng, ["🔥", "😂", "👍", "🙏", "💜"])}` : "";
     return {
@@ -145,7 +199,7 @@ export class MockProvider implements LiveChatProvider {
       index,
       authorId: `UCsimviewer${slot}`,
       authorName: NORMAL_NAMES[slot]!,
-      text: `${pick(rng, NORMAL_MESSAGES)}${suffix}`,
+      text: `${varied(pick(rng, NORMAL_MESSAGES), this.seed, index)}${suffix}`,
       publishedAt,
     };
   }

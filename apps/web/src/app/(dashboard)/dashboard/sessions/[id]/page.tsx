@@ -11,7 +11,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { LockedCard } from "@/components/dashboard/locked-card";
 import { requireOnboardedCreator } from "@/lib/auth/dal";
+import { getEntitlements } from "@/lib/billing/entitlements";
 import { ACTION_LABEL, formatDateTime, formatDurationLong, formatNumber, LAYER_LABEL } from "@/lib/dashboard/format";
 import { getSessionDetail } from "@/lib/dashboard/queries";
 
@@ -20,7 +22,8 @@ export const metadata: Metadata = { title: "Detail Sesi" };
 export default async function SessionDetailPage({ params }: PageProps<"/dashboard/sessions/[id]">) {
   const user = await requireOnboardedCreator();
   const { id } = await params;
-  const detail = await getSessionDetail(user.id, id);
+  const entitlements = await getEntitlements(user.id);
+  const detail = await getSessionDetail(user.id, id, entitlements.retentionCutoff);
   if (!detail) notFound();
 
   const { session } = detail;
@@ -60,6 +63,21 @@ export default async function SessionDetailPage({ params }: PageProps<"/dashboar
         <StatsCard title="Laporan salah deteksi" description="Pesan yang kamu laporkan sebagai bukan spam." value={formatNumber(detail.falsePositives)} changePercent={null} hint="dilaporkan dari sesi ini" />
       </div>
 
+      {detail.hiddenByRetention > 0 ? (
+        <p className="text-muted-foreground text-xs" data-testid="retention-note">
+          {formatNumber(detail.hiddenByRetention)} log sesi ini sudah melewati masa simpan {entitlements.logRetentionDays} hari paket{" "}
+          {entitlements.planName} dan tidak ditampilkan.
+        </p>
+      ) : null}
+
+      {!entitlements.analytics ? (
+        <LockedCard
+          title="Analitik sesi"
+          description="Grafik spam per menit, pola terbanyak, dan pelaku teratas."
+          planName={entitlements.planName}
+        />
+      ) : (
+        <>
       <Card>
         <CardHeader>
           <CardTitle className="text-lg">Spam per {detail.bucketMinutes === 1 ? "menit" : `${detail.bucketMinutes} menit`}</CardTitle>
@@ -147,6 +165,8 @@ export default async function SessionDetailPage({ params }: PageProps<"/dashboar
           </CardContent>
         </Card>
       </div>
+        </>
+      )}
     </div>
   );
 }

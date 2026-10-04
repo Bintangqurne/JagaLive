@@ -56,6 +56,8 @@ enum DetectionLayer {
   MANUAL
   /// Perlindungan merek: hinaan atau perbandingan terhadap produk kreator.
   BRAND
+  /// Banjir: teks yang sama dari banyak akun dalam waktu singkat.
+  FLOOD
 }
 
 enum ModerationAction {
@@ -116,6 +118,8 @@ model User {
   /// Indeks langkah wizard onboarding yang sedang dikerjakan (0-based).
   onboardingStep        Int        @default(0)
   onboardingCompletedAt DateTime?
+  /// Notifikasi yang lebih lama dari ini dianggap sudah dibaca.
+  notificationsSeenAt   DateTime?
   createdAt             DateTime   @default(now())
 
   channels      Channel[]
@@ -159,6 +163,12 @@ model ModerationSettings {
   brandProtection        Boolean     @default(false)
   brandBlockDisparage    Boolean     @default(true)
   brandBlockComparison   Boolean     @default(true)
+  /// Nama akun ikut diperiksa (mis. "GACOR_88_OFFICIAL" yang mengirim "halo kak").
+  checkAuthorNames       Boolean     @default(true)
+  /// Teks yang sama dari banyak akun dalam waktu singkat dianggap serangan.
+  floodProtection        Boolean     @default(true)
+  /// Saat laju spam melonjak, sensitivitas otomatis naik ke Ketat sementara.
+  emergencyMode          Boolean     @default(false)
 
   channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
 }
@@ -209,6 +219,8 @@ model LiveSession {
   /// Nama produk yang dipakai generator chat simulasi (salinan saat sesi dimulai), supaya aliran pesan
   /// tetap deterministik walau kreator mengubah daftar merek di tengah sesi.
   brandTerms       String[]      @default([])
+  /// Mode Darurat aktif sampai waktu ini (null = tidak aktif).
+  emergencyUntil   DateTime?
 
   messagesChecked  Int @default(0)
   /// Pesan yang benar-benar dihapus (aksi DELETE, TIMEOUT, atau BAN).
@@ -238,6 +250,8 @@ model ModerationLog {
   action            ModerationAction
   undone            Boolean          @default(false)
   fpStatus          FpStatus         @default(NONE)
+  /// Kapan admin meninjau laporan salah deteksi (dipakai untuk notifikasi kreator).
+  fpReviewedAt      DateTime?
   createdAt         DateTime         @default(now())
 
   session LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
@@ -308,6 +322,10 @@ model Subscription {
   currentPeriodStart DateTime           @default(now())
   currentPeriodEnd   DateTime
   liveSecondsUsed    Int                @default(0)
+  /// Kapan langganan berbayar lapse (turun ke Free); dasar perhitungan churn.
+  lapsedAt           DateTime?
+  /// Nama paket sebelum lapse, untuk notifikasi.
+  lapsedFromPlan     String?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   plan Plan @relation(fields: [planId], references: [id])

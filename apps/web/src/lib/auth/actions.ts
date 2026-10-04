@@ -6,6 +6,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { renewDemoCreatorIfNeeded } from "@/lib/billing/subscription";
+
 import { homePathFor } from "./dal";
 import { encryptSession, SESSION_COOKIE, sessionCookieOptions } from "./session-core";
 
@@ -26,6 +28,8 @@ async function createDemoSession(account: z.infer<typeof loginSchema>["account"]
   try {
     const demo = DEMO_ACCOUNTS[account];
     if (account === "newCreator") await resetDemoNewCreator(demo.id);
+    // Akun demo Pro tetap Pro walau seed sudah berminggu-minggu (diperpanjang lewat pembayaran simulasi).
+    if (account === "creator") await renewDemoCreatorIfNeeded(demo.id);
     user = await prisma.user.findUnique({ where: { email: demo.email } });
   } catch (error) {
     console.error("[auth] database tidak dapat diakses saat login demo:", error);

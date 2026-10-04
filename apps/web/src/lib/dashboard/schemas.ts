@@ -14,6 +14,10 @@ export const settingsFormSchema = z.object({
   blockAllLinks: z.boolean(),
   blockSuspiciousDomains: z.boolean(),
   simulationMode: z.boolean(),
+  /** Periksa nama akun, banjir pesan kembar, dan Mode Darurat. */
+  checkAuthorNames: z.boolean(),
+  floodProtection: z.boolean(),
+  emergencyMode: z.boolean(),
   /** Perlindungan merek: hapus hinaan/perbandingan terhadap produk kreator. */
   brandProtection: z.boolean(),
   brandBlockDisparage: z.boolean(),

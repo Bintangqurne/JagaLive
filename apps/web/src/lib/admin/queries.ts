@@ -2,6 +2,8 @@ import "server-only";
 
 import { prisma } from "@jagalive/db";
 
+import { syncExpiredSubscriptions } from "@/lib/billing/subscription";
+
 import { computeBusinessMetrics } from "./metrics";
 
 /** Query baca untuk panel admin. Hasil berupa data biasa (tanggal sebagai ISO string). */
@@ -38,6 +40,7 @@ export interface BusinessOverview {
 const MONTH_FMT = new Intl.DateTimeFormat("id-ID", { month: "short", year: "2-digit", timeZone: "Asia/Jakarta" });
 
 export async function getBusinessOverview(now = new Date()): Promise<BusinessOverview> {
+  await syncExpiredSubscriptions(now);
   const since30 = new Date(now.getTime() - 30 * DAY_MS);
   const since6m = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
@@ -60,8 +63,10 @@ export async function getBusinessOverview(now = new Date()): Promise<BusinessOve
     getAuditLogs(6),
   ]);
 
+  const lapsedRecently = subs.filter((s) => s.lapsedAt !== null && s.lapsedAt >= since30 && s.plan.priceMonthly === 0).length;
   const metrics = computeBusinessMetrics(
     subs.map((s) => ({ status: s.status, billingCycle: s.billingCycle, priceMonthly: s.plan.priceMonthly, priceYearly: s.plan.priceYearly })),
+    lapsedRecently,
   );
 
   const months = Array.from({ length: 6 }, (_, i) => {
@@ -123,6 +128,7 @@ export interface AdminUserRow {
 }
 
 export async function getUsers(): Promise<AdminUserRow[]> {
+  await syncExpiredSubscriptions();
   const users = await prisma.user.findMany({
     orderBy: { createdAt: "desc" },
     include: {

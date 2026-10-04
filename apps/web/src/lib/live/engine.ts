@@ -1,6 +1,6 @@
 import "server-only";
 
-import { analyze, type BrandOptions } from "@jagalive/detection";
+import { analyze, EMERGENCY_WINDOW_MS, type BrandOptions } from "@jagalive/detection";
 import { prisma, type Prisma } from "@jagalive/db";
 import {
   actionPolicySchema,
@@ -13,9 +13,11 @@ import {
   type ModerationAction,
 } from "@jagalive/shared";
 
+import { syncSubscription, syncSubscriptionNow } from "@/lib/billing/subscription";
 import { getActiveRules } from "@/lib/detection/rules-store";
 
 import { parseSimMessageId } from "./ids";
+import { MessagePipeline } from "./pipeline";
 import { MockProvider } from "./mock-provider";
 import type { EndReason, FeedItem, FeedVerdict, LiveStats } from "./types";
 
@@ -29,6 +31,9 @@ import type { EndReason, FeedItem, FeedVerdict, LiveStats } from "./types";
 /** Sesi aktif tanpa detak lebih lama dari ini dianggap ditinggalkan dan ditutup. */
 export const STALE_AFTER_MS = 120_000;
 const FREE_PLAN_HOURS = PLAN_DEFINITIONS[0]!.liveHoursQuota;
+
+/** Berapa pesan sebelum batch yang diputar ulang untuk melanjutkan jendela waktu deteksi banjir (≈ 70 detik). */
+const FLOOD_WARMUP_MESSAGES = 80;
 
 const SEVERITY: Record<ModerationAction, number> = { FLAG: 0, DELETE: 1, TIMEOUT: 2, BAN: 3 };
 
@@ -70,6 +75,7 @@ function quotaOf(session: SessionWithContext): { totalSeconds: number | null; us
 
 /** Sisa kuota (detik) bagi pengguna untuk sesi BARU. null = tanpa batas. */
 export async function remainingQuotaForUser(userId: string): Promise<number | null> {
+  await syncSubscription(userId);
   const subscription = await prisma.subscription.findUnique({
     where: { userId },
     select: { liveSecondsUsed: true, plan: { select: { liveHoursQuota: true } } },
@@ -136,8 +142,16 @@ export type AdvanceOutcome = { state: "active" | "ended" | "missing"; processed:
  * dalam sesi) → tulis ModerationLog + statistik. Aman dipanggil bersamaan dari banyak koneksi.
  */
 export async function advanceSession(sessionId: string, now = new Date()): Promise<AdvanceOutcome> {
-  const session = await prisma.liveSession.findUnique({ where: { id: sessionId }, include: sessionInclude });
+  let session = await prisma.liveSession.findUnique({ where: { id: sessionId }, include: sessionInclude });
   if (!session) return { state: "missing", processed: 0 };
+  // Periode langganan lewat di tengah sesi: perbarui (kuota direset / paket turun), lalu baca ulang.
+  const subscription = session.channel.user.subscription;
+  if (subscription && subscription.currentPeriodEnd.getTime() <= now.getTime()) {
+    if ((await syncSubscriptionNow(session.channel.user.id, now)) !== "none") {
+      session = await prisma.liveSession.findUnique({ where: { id: sessionId }, include: sessionInclude });
+      if (!session) return { state: "missing", processed: 0 };
+    }
+  }
   if (session.status === "ENDED") return { state: "ended", processed: 0 };
 
   // Kuota: pesan diproses sampai batas kuota, lalu sesi ditutup.
@@ -156,7 +170,7 @@ export async function advanceSession(sessionId: string, now = new Date()): Promi
   const { messages, nextCursor } = await provider.poll(session.processedUntil);
 
   let processed = 0;
-  if (messages.length > 0) processed = await processBatch(session, messages, nextCursor, now);
+  if (messages.length > 0) processed = await processBatch(session, messages, nextCursor, now, provider);
   else await prisma.liveSession.updateMany({ where: { id: sessionId, status: "ACTIVE" }, data: { lastTickAt: now } });
 
   if (quotaExhausted) {
@@ -171,6 +185,7 @@ async function processBatch(
   messages: Awaited<ReturnType<MockProvider["poll"]>>["messages"],
   nextCursor: number,
   now: Date,
+  provider: MockProvider,
 ): Promise<number> {
   const settings = session.channel.settings;
   const policy = actionPolicySchema.safeParse(settings?.actionPolicy).data ?? DEFAULT_ACTION_POLICY;
@@ -191,7 +206,7 @@ async function processBatch(
   // Riwayat pelanggaran dan ban per penulis di sesi ini (dari log yang sudah ada).
   const existing = await prisma.moderationLog.findMany({
     where: { sessionId: session.id },
-    select: { authorId: true, action: true, undone: true, detectionLayer: true, youtubeMessageId: true },
+    select: { authorId: true, action: true, undone: true, detectionLayer: true, youtubeMessageId: true, createdAt: true },
   });
   const violations = new Map<string, number>();
   const bannedAt = new Map<string, number>();
@@ -215,6 +230,31 @@ async function processBatch(
     ]),
   );
 
+  // Perangkai penilaian: nama akun, banjir, AI (paket Pro), dan Mode Darurat. Jendela waktu banjir dan hitungan
+  // lonjakan dilanjutkan dari pesan/log sebelum batch ini, sehingga hasilnya sama walau batch dipecah berbeda.
+  const firstIndex = messages[0]?.index ?? session.processedUntil;
+  const lastDetectionAt = messages[0] ? messages[0].publishedAt.getTime() : now.getTime();
+  const pipeline = new MessagePipeline({
+    context,
+    checkAuthorNames: settings?.checkAuthorNames ?? true,
+    floodProtection: settings?.floodProtection ?? true,
+    emergencyMode: settings?.emergencyMode ?? false,
+    aiDetection: session.channel.user.subscription?.plan.aiDetection ?? false,
+    emergencyUntil: session.emergencyUntil?.getTime() ?? null,
+    recentDetections: existing
+      .filter((log) => log.detectionLayer !== "MANUAL" && log.createdAt.getTime() >= lastDetectionAt - EMERGENCY_WINDOW_MS)
+      .map((log) => log.createdAt.getTime()),
+  });
+  const warmFrom = Math.max(0, firstIndex - FLOOD_WARMUP_MESSAGES);
+  pipeline.warm(
+    Array.from({ length: firstIndex - warmFrom }, (_, i) => provider.messageAt(warmFrom + i)).map((m) => ({
+      authorId: m.authorId,
+      authorName: m.authorName,
+      text: m.text,
+      at: m.publishedAt.getTime(),
+    })),
+  );
+
   let checked = 0;
   const newLogs: Prisma.ModerationLogCreateManyInput[] = [];
   for (const message of messages) {
@@ -223,11 +263,10 @@ async function processBatch(
     if (ban !== undefined && ban < message.index) continue;
 
     checked++;
-    const result = analyze(message.text, {
-      ...context,
-      authorId: message.authorId,
-      authorViolationCount: reputation.get(message.authorId) ?? 0,
-    });
+    const result = await pipeline.evaluate(
+      { authorId: message.authorId, authorName: message.authorName, text: message.text, at: message.publishedAt.getTime() },
+      reputation.get(message.authorId) ?? 0,
+    );
     if (!result.isSpam || !result.layer) continue;
 
     let action: ModerationAction;
@@ -280,6 +319,8 @@ async function processBatch(
         spamDeleted: { increment: stats.spamDeleted },
         usersTimedOut: { increment: stats.usersTimedOut },
         usersBanned: { increment: stats.usersBanned },
+        // Mode Darurat: simpan waktu berakhirnya (null berarti tidak diubah).
+        ...(pipeline.emergencyUntil ? { emergencyUntil: pipeline.emergencyUntil } : {}),
       },
     });
     // Reputasi lintas channel: pelanggaran yang benar-benar menghapus pesan menambah catatan akun itu.
@@ -367,6 +408,12 @@ export async function buildFeedItems(
   return items;
 }
 
+/** Status Mode Darurat untuk ditampilkan di Live Monitor. */
+function emergencyState(until: Date | null, status: "ACTIVE" | "ENDED", now: Date): Pick<LiveStats, "emergencyActive" | "emergencySecondsLeft"> {
+  const left = until && status === "ACTIVE" ? Math.max(0, Math.ceil((until.getTime() - now.getTime()) / 1000)) : 0;
+  return { emergencyActive: left > 0, emergencySecondsLeft: left };
+}
+
 export async function getLiveStats(sessionId: string, now = new Date()): Promise<LiveStats | null> {
   const session = await prisma.liveSession.findUnique({ where: { id: sessionId }, include: sessionInclude });
   if (!session) return null;
@@ -385,6 +432,7 @@ export async function getLiveStats(sessionId: string, now = new Date()): Promise
     elapsedSeconds,
     remainingSeconds,
     status: session.status,
+    ...emergencyState(session.emergencyUntil, session.status, now),
   };
 }
 

@@ -38,6 +38,13 @@ describe("computeBusinessMetrics", () => {
     expect(m.mrr).toBe(198_000); // yang batal/menunggak tidak ikut MRR
   });
 
+  it("pelanggan yang baru turun ke Free (lapse) ikut dihitung sebagai churn", () => {
+    const m = computeBusinessMetrics([sub({}), sub({}), sub({}), sub(free)], 1);
+    expect(m.payingCustomers).toBe(3);
+    expect(m.churnRate).toBe(25); // 1 dari (3 aktif + 1 lapse)
+    expect(computeBusinessMetrics([], 2).churnRate).toBe(100);
+  });
+
   it("churn dibulatkan satu desimal", () => {
     const m = computeBusinessMetrics([sub({}), sub({}), sub({ status: "CANCELED" })]);
     expect(m.churnRate).toBe(33.3);

@@ -75,7 +75,7 @@ export async function changeUserPlan(userId: string, planId: string): Promise<Ad
   if (from === plan.name) return fail(`Pengguna sudah memakai paket ${plan.name}.`);
 
   const now = new Date();
-  const period = { status: "ACTIVE" as const, currentPeriodStart: now, currentPeriodEnd: periodEnd(now, "MONTHLY"), liveSecondsUsed: 0 };
+  const period = { status: "ACTIVE" as const, currentPeriodStart: now, currentPeriodEnd: periodEnd(now, "MONTHLY"), liveSecondsUsed: 0, lapsedAt: null, lapsedFromPlan: null };
   await prisma.subscription.upsert({
     where: { userId: user.id },
     create: { userId: user.id, planId: plan.id, billingCycle: "MONTHLY", ...period },

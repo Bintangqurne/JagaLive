@@ -49,5 +49,6 @@ export const LAYER_LABEL = {
   REPUTATION: "Reputasi",
   MANUAL: "Manual",
   BRAND: "Merek",
+  FLOOD: "Banjir",
 } as const;
 export const FP_LABEL = { NONE: "—", PENDING: "Menunggu ditinjau", APPROVED: "Disetujui", REJECTED: "Ditolak" } as const;

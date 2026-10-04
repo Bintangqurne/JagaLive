@@ -30,7 +30,7 @@ export default async function AdminOverviewPage() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatsCard title="MRR" description="Pendapatan berulang bulanan: jumlah harga bulanan semua pelanggan berbayar aktif (paket tahunan dibagi 12)." value={formatRupiah(o.mrr)} changePercent={null} hint={`ARR ${formatRupiah(o.arr)}`} />
         <StatsCard title="Pelanggan berbayar" description="Pelanggan di paket berbayar dengan status aktif atau trial." value={formatNumber(o.payingCustomers)} changePercent={null} hint={`ARPU ${formatRupiah(o.arpu)}/bulan`} />
-        <StatsCard title="Churn" description="Pelanggan berbayar yang batal atau menunggak, dibagi semua pelanggan berbayar (aktif + batal/menunggak)." value={`${o.churnRate.toLocaleString("id-ID")}%`} changePercent={null} hint="batal atau menunggak" />
+        <StatsCard title="Churn" description="Pelanggan berbayar yang batal, menunggak, atau turun ke Free dalam 30 hari terakhir, dibagi semua pelanggan berbayar (aktif + yang hilang)." value={`${o.churnRate.toLocaleString("id-ID")}%`} changePercent={null} hint="batal atau menunggak" />
         <StatsCard title="Kreator" description="Jumlah akun kreator terdaftar." value={formatNumber(o.totalCreators)} changePercent={null} hint={`+${o.newCreators30d} dalam 30 hari`} />
       </div>
 

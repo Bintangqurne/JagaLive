@@ -4,6 +4,8 @@ import { prisma } from "@jagalive/db";
 import { PLAN_DEFINITIONS, quotaSeconds, type DetectionLayer, type ModerationAction } from "@jagalive/shared";
 import { cache } from "react";
 
+import { syncSubscription } from "@/lib/billing/subscription";
+
 import { dayKey, formatShortDate } from "./format";
 
 /** Query baca untuk dashboard kreator. Semua hasil berupa data biasa (tanggal sebagai ISO string). */
@@ -27,6 +29,8 @@ export interface QuotaInfo {
 }
 
 export const getQuota = cache(async (userId: string): Promise<QuotaInfo> => {
+  // Pastikan periode yang sudah lewat diperbarui (kuota direset / paket menunggak) sebelum dibaca.
+  await syncSubscription(userId);
   const subscription = await prisma.subscription.findUnique({ where: { userId }, include: { plan: true } });
   const plan = subscription?.plan ?? FREE_PLAN;
   return {
@@ -195,17 +199,26 @@ export interface SessionDetail {
   offenders: { authorName: string; count: number; strongest: ModerationAction }[];
   totalDetected: number;
   falsePositives: number;
+  /** Log sesi ini yang disembunyikan karena melewati masa simpan paket. */
+  hiddenByRetention: number;
 }
 
 const SEVERITY: Record<ModerationAction, number> = { FLAG: 0, DELETE: 1, TIMEOUT: 2, BAN: 3 };
 
-export async function getSessionDetail(userId: string, sessionId: string): Promise<SessionDetail | null> {
+export async function getSessionDetail(
+  userId: string,
+  sessionId: string,
+  retentionCutoff: Date,
+): Promise<SessionDetail | null> {
   const session = await prisma.liveSession.findFirst({ where: { id: sessionId, channel: { userId } } });
   if (!session) return null;
-  const logs = await prisma.moderationLog.findMany({
-    where: { sessionId },
-    select: { authorName: true, detectionLayer: true, matchedRule: true, action: true, undone: true, createdAt: true, fpStatus: true },
-  });
+  const [logs, hiddenByRetention] = await Promise.all([
+    prisma.moderationLog.findMany({
+      where: { sessionId, createdAt: { gte: retentionCutoff } },
+      select: { authorName: true, detectionLayer: true, matchedRule: true, action: true, undone: true, createdAt: true, fpStatus: true },
+    }),
+    prisma.moderationLog.count({ where: { sessionId, createdAt: { lt: retentionCutoff } } }),
+  ]);
 
   const summary = toSummary(session);
   const minutes = Math.max(1, Math.ceil(summary.durationSeconds / 60));
@@ -253,6 +266,7 @@ export async function getSessionDetail(userId: string, sessionId: string): Promi
       .slice(0, 5),
     totalDetected: logs.length,
     falsePositives: logs.filter((l) => l.fpStatus !== "NONE").length,
+    hiddenByRetention,
   };
 }
 
@@ -275,15 +289,24 @@ export interface LogRow {
 
 export const LOG_LIMIT = 1000;
 
-export async function getLogs(userId: string, sessionId?: string): Promise<{ rows: LogRow[]; truncated: boolean }> {
-  const logs = await prisma.moderationLog.findMany({
-    where: { session: { channel: { userId } }, ...(sessionId ? { sessionId } : {}) },
-    orderBy: { createdAt: "desc" },
-    take: LOG_LIMIT + 1,
-    include: { session: { select: { title: true, startedAt: true } } },
-  });
+export async function getLogs(
+  userId: string,
+  retentionCutoff: Date,
+  sessionId?: string,
+): Promise<{ rows: LogRow[]; truncated: boolean; hiddenByRetention: number }> {
+  const owned = { session: { channel: { userId } }, ...(sessionId ? { sessionId } : {}) };
+  const [logs, hiddenByRetention] = await Promise.all([
+    prisma.moderationLog.findMany({
+      where: { ...owned, createdAt: { gte: retentionCutoff } },
+      orderBy: { createdAt: "desc" },
+      take: LOG_LIMIT + 1,
+      include: { session: { select: { title: true, startedAt: true } } },
+    }),
+    prisma.moderationLog.count({ where: { ...owned, createdAt: { lt: retentionCutoff } } }),
+  ]);
   return {
     truncated: logs.length > LOG_LIMIT,
+    hiddenByRetention,
     rows: logs.slice(0, LOG_LIMIT).map((l) => ({
       id: l.id,
       createdAt: l.createdAt.toISOString(),

@@ -1,7 +1,8 @@
 import { analyze } from "@jagalive/detection";
 import { describe, expect, it } from "vitest";
 
-import { ATTACK_END, ATTACK_START, ATTACK_PERIOD, BASE_INTERVAL_MS, CAMPAIGN_END, CAMPAIGN_START, MockProvider } from "./mock-provider";
+import { ATTACK_END, ATTACK_START, ATTACK_PERIOD, BASE_INTERVAL_MS, CAMPAIGN_END, CAMPAIGN_START, FLOOD_END, FLOOD_START, MockProvider } from "./mock-provider";
+import { MessagePipeline } from "./pipeline";
 
 const START = new Date("2026-10-02T10:00:00.000Z");
 const make = (seed: number, now?: () => Date) => new MockProvider({ seed, startedAt: START, now });
@@ -103,10 +104,11 @@ describe("MockProvider vs engine deteksi (NORMAL)", () => {
     for (let i = 0; i < 1500; i++) {
       const m = p.messageAt(i);
       const flagged = analyze(m.text, { sensitivity: "NORMAL" }).isSpam;
-      if (p.groundTruth(i) === "spam") {
+      const truth = p.groundTruth(i);
+      if (truth === "spam") {
         results.spam.total++;
         if (flagged) results.spam.caught++;
-      } else {
+      } else if (truth === "normal") {
         results.normal.total++;
         if (flagged) results.normal.flagged++;
       }
@@ -196,5 +198,103 @@ describe("MockProvider: kampanye hitam terhadap produk", () => {
     expect(tally.safe.total).toBeGreaterThan(30);
     expect(tally.safe.flagged).toBe(0);
     expect(tally.normal.flagged / tally.normal.total).toBeLessThanOrEqual(0.01);
+  });
+});
+describe("MockProvider: banjir, nama akun, dan pesan abu-abu (lewat pipeline)", () => {
+  const BASE = { sensitivity: "NORMAL" as const };
+  const run = async (seed: number, over: Partial<ConstructorParameters<typeof MessagePipeline>[0]>, count = 1500) => {
+    const provider = make(seed);
+    const pipeline = new MessagePipeline({
+      context: BASE,
+      checkAuthorNames: true,
+      floodProtection: true,
+      emergencyMode: false,
+      aiDetection: false,
+      ...over,
+    });
+    const tally: Record<string, { total: number; flagged: number }> = {};
+    for (let i = 0; i < count; i++) {
+      const m = provider.messageAt(i);
+      const result = await pipeline.evaluate({ authorId: m.authorId, authorName: m.authorName, text: m.text, at: m.publishedAt.getTime() });
+      const truth = provider.groundTruth(i);
+      tally[truth] ??= { total: 0, flagged: 0 };
+      tally[truth].total++;
+      if (result.isSpam) tally[truth].flagged++;
+    }
+    return tally;
+  };
+  const rate = (t?: { total: number; flagged: number }) => (t && t.total > 0 ? t.flagged / t.total : 0);
+
+  it("jendela banjir muncul sebelum serangan spam pertama dan dalam setengah menit pertama", () => {
+    const p = make(31);
+    expect(p.offsetMs(FLOOD_START)).toBeLessThan(30_000);
+    expect(FLOOD_END).toBeLessThanOrEqual(ATTACK_START);
+    let flood = 0;
+    for (let i = FLOOD_START; i < FLOOD_END; i++) if (p.groundTruth(i) === "flood") flood++;
+    expect(flood).toBeGreaterThanOrEqual(12);
+  });
+
+  it("gelombang banjir: teks identik dari banyak akun berbeda", () => {
+    const p = make(31);
+    const texts = new Map<string, Set<string>>();
+    for (let i = FLOOD_START; i < FLOOD_END; i++) {
+      if (p.groundTruth(i) !== "flood") continue;
+      const m = p.messageAt(i);
+      texts.set(m.text, (texts.get(m.text) ?? new Set()).add(m.authorId));
+    }
+    expect(texts.size).toBeLessThanOrEqual(3);
+    expect(Math.max(...[...texts.values()].map((s) => s.size))).toBeGreaterThanOrEqual(5);
+  });
+
+  it("nama akun: tertangkap bila diaktifkan, lolos bila dimatikan", async () => {
+    const on = await run(41, { checkAuthorNames: true });
+    const off = await run(41, { checkAuthorNames: false });
+    expect(on.name!.total).toBeGreaterThan(15);
+    expect(rate(on.name)).toBe(1);
+    expect(rate(off.name)).toBe(0);
+  });
+
+  it("banjir: sebagian besar tertangkap (3 pesan awal tiap gelombang lolos) dan tidak ada bila dimatikan", async () => {
+    const on = await run(41, { floodProtection: true }, 400);
+    const off = await run(41, { floodProtection: false }, 400);
+    expect(on.flood!.total).toBeGreaterThan(10);
+    expect(rate(on.flood)).toBeGreaterThanOrEqual(0.5);
+    expect(rate(off.flood)).toBe(0);
+  });
+
+  it("pesan abu-abu: hanya tertangkap paket dengan deteksi AI", async () => {
+    const free = await run(51, { aiDetection: false });
+    const pro = await run(51, { aiDetection: true });
+    expect(pro.gray!.total).toBeGreaterThan(15);
+    expect(rate(free.gray)).toBe(0);
+    expect(rate(pro.gray)).toBeGreaterThanOrEqual(0.9);
+  });
+
+  it("chat wajar tetap hampir tidak pernah terjaring, di Free maupun Pro (≤ 1%)", async () => {
+    for (const aiDetection of [false, true]) {
+      for (const seed of [61, 62, 63]) {
+        const tally = await run(seed, { aiDetection });
+        expect(rate(tally.normal), `seed ${seed} ai=${aiDetection}`).toBeLessThanOrEqual(0.01);
+      }
+    }
+  });
+
+  it("serangan spam tetap tertangkap ≥ 90% dengan semua lapisan aktif", async () => {
+    const tally = await run(71, { aiDetection: true, emergencyMode: true });
+    expect(rate(tally.spam)).toBeGreaterThanOrEqual(0.9);
+  });
+
+  it("Mode Darurat memicu saat serangan spam dan tidak bila dimatikan", async () => {
+    const run2 = async (emergencyMode: boolean) => {
+      const provider = make(81);
+      const pipeline = new MessagePipeline({ context: BASE, checkAuthorNames: true, floodProtection: true, emergencyMode, aiDetection: false });
+      for (let i = 0; i < ATTACK_END + 20; i++) {
+        const m = provider.messageAt(i);
+        await pipeline.evaluate({ authorId: m.authorId, authorName: m.authorName, text: m.text, at: m.publishedAt.getTime() });
+      }
+      return pipeline.emergencyUntil;
+    };
+    expect(await run2(true)).not.toBeNull();
+    expect(await run2(false)).toBeNull();
   });
 });
