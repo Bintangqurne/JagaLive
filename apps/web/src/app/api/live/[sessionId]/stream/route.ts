@@ -22,6 +22,8 @@ export async function GET(request: Request, { params }: RouteContext<"/api/live/
 
   const session = await loadOwnedSession(sessionId, user.id);
   if (!session) return new Response("Sesi tidak ditemukan", { status: 404 });
+  // Feed ini dibangkitkan dari seed Live Simulasi; sesi YouTube sungguhan dipantau worker dan dilihat di detail sesi.
+  if (!session.isSimulated) return new Response("Sesi YouTube tidak memakai aliran simulasi", { status: 409 });
 
   // Lanjutkan dari pesan terakhir yang sudah diterima klien (Last-Event-ID atau ?after=).
   const resumeFrom = request.headers.get("last-event-id") ?? new URL(request.url).searchParams.get("after");

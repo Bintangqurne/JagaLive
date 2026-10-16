@@ -16,7 +16,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   // Paket internal berupa sumber TypeScript (tanpa langkah build).
-  transpilePackages: ["@jagalive/db", "@jagalive/detection", "@jagalive/shared"],
+  transpilePackages: ["@jagalive/db", "@jagalive/detection", "@jagalive/engine","@jagalive/shared"],
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

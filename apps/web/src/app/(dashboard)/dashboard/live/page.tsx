@@ -1,7 +1,9 @@
 import { prisma } from "@jagalive/db";
 import { AlertTriangle, Play, Radio } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 
+import { AutoRefresh } from "@/components/dashboard/auto-refresh";
 import { LiveMonitor } from "@/components/live/live-monitor";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -59,12 +61,17 @@ export default async function LivePage({ searchParams }: PageProps<"/dashboard/l
     }
   }
 
-  const [last, remaining] = await Promise.all([
+  const [last, remaining, youtube] = await Promise.all([
     prisma.liveSession.findFirst({
       where: { isSimulated: true, status: "ENDED", channel: { userId: user.id } },
       orderBy: { endedAt: "desc" },
     }),
     remainingQuotaForUser(user.id),
+    // Siaran YouTube sungguhan yang sedang dipantau worker (apps/worker).
+    prisma.liveSession.findFirst({
+      where: { isSimulated: false, status: "ACTIVE", channel: { userId: user.id } },
+      orderBy: { startedAt: "desc" },
+    }),
   ]);
   const demoEnabled = process.env.DEMO_MODE === "true";
 
@@ -77,13 +84,46 @@ export default async function LivePage({ searchParams }: PageProps<"/dashboard/l
         </div>
       ) : null}
 
+      {youtube ? (
+        <Card data-testid="youtube-session">
+          <AutoRefresh />
+          <CardHeader className="pt-4 pb-2">
+            <CardTitle className="flex items-center gap-2 text-sm font-medium">
+              <span className="size-2 animate-pulse rounded-full bg-red-500" aria-hidden="true" />
+              Worker sedang memantau siaran YouTube: {youtube.title ?? youtube.youtubeVideoId}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-4 py-4 sm:grid-cols-2 lg:grid-cols-5">
+            {[
+              {
+                label: "Berjalan",
+                value: formatDuration(Math.max(0, ((youtube.lastTickAt ?? youtube.startedAt).getTime() - youtube.startedAt.getTime()) / 1000)),
+              },
+              { label: "Pesan diperiksa", value: youtube.messagesChecked.toLocaleString("id-ID") },
+              { label: "Spam dihapus", value: youtube.spamDeleted.toLocaleString("id-ID") },
+              { label: "Di-timeout / di-ban", value: `${youtube.usersTimedOut} / ${youtube.usersBanned}` },
+            ].map((stat) => (
+              <div key={stat.label}>
+                <p className="text-muted-foreground text-xs">{stat.label}</p>
+                <p className="text-lg font-semibold tabular-nums">{stat.value}</p>
+              </div>
+            ))}
+            <div className="flex items-center">
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/dashboard/sessions/${youtube.id}`}>Lihat detail sesi</Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
       <Card className="border-dashed">
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <Radio />
             </EmptyMedia>
-            <EmptyTitle>Belum ada live yang dipantau</EmptyTitle>
+            <EmptyTitle>{youtube ? "Coba juga Live Simulasi" : "Belum ada live yang dipantau"}</EmptyTitle>
             <EmptyDescription>
               Saat kamu live di YouTube, JagaLive memantau chat otomatis. Untuk mencobanya tanpa live sungguhan, mulai
               Live Simulasi: aliran chat palsu berisi obrolan wajar dan spam judol yang disamarkan, termasuk serangan bot

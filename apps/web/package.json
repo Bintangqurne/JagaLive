@@ -14,6 +14,7 @@
     "@hookform/resolvers": "^5.2.2",
     "@jagalive/db": "*",
     "@jagalive/detection": "*",
+    "@jagalive/engine": "*",
     "@jagalive/shared": "*",
     "@tabler/icons-react": "^3.41.1",
     "@tailwindcss/typography": "^0.5.19",

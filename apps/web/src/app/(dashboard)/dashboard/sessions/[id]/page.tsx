@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { AutoRefresh } from "@/components/dashboard/auto-refresh";
 import { SpamPerMinuteChart } from "@/components/dashboard/charts";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { SessionStatusBadge } from "@/components/dashboard/recent-sessions";
@@ -38,7 +39,7 @@ export default async function SessionDetailPage({ params }: PageProps<"/dashboar
           <span className="flex flex-wrap items-center gap-2">
             {formatDateTime(session.startedAt)} · {formatDurationLong(session.durationSeconds)}
             <SessionStatusBadge session={session} />
-            {session.isSimulated ? <Badge variant="outline">Simulasi</Badge> : null}
+            {session.isSimulated ? <Badge variant="outline">Simulasi</Badge> : <Badge variant="outline">YouTube</Badge>}
           </span>
         }
         actions={
@@ -62,6 +63,59 @@ export default async function SessionDetailPage({ params }: PageProps<"/dashboar
         <StatsCard title="Di-timeout / di-ban" description="Pengguna yang dijatuhi timeout dan yang di-ban pada sesi ini." value={`${session.usersTimedOut} / ${session.usersBanned}`} changePercent={null} hint="timeout / ban" />
         <StatsCard title="Laporan salah deteksi" description="Pesan yang kamu laporkan sebagai bukan spam." value={formatNumber(detail.falsePositives)} changePercent={null} hint="dilaporkan dari sesi ini" />
       </div>
+
+      {detail.youtube ? (
+        <Card data-testid="youtube-actions">
+          {session.status === "ACTIVE" ? <AutoRefresh /> : null}
+          <CardHeader>
+            <CardTitle className="text-lg">Tindakan di YouTube</CardTitle>
+            <CardDescription>
+              Sesi ini dipantau worker pada siaran{" "}
+              <a href={`https://youtu.be/${detail.youtube.videoId}`} target="_blank" rel="noreferrer" className="underline">
+                youtu.be/{detail.youtube.videoId}
+              </a>
+              . {session.status === "ACTIVE" ? "Halaman ini diperbarui otomatis tiap 5 detik." : null}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-4">
+              {[
+                { label: "Dijalankan", value: detail.youtube.applied },
+                { label: "Gagal", value: detail.youtube.failed },
+                { label: "Hanya dicatat", value: detail.youtube.skipped },
+                { label: "Menunggu dikirim", value: detail.youtube.pending },
+              ].map((stat) => (
+                <div key={stat.label}>
+                  <p className="text-muted-foreground text-xs">{stat.label}</p>
+                  <p className="text-lg font-semibold tabular-nums">{formatNumber(stat.value)}</p>
+                </div>
+              ))}
+            </div>
+            {detail.youtube.failures.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Akun</TableHead>
+                    <TableHead>Pesan</TableHead>
+                    <TableHead>Alasan gagal</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {detail.youtube.failures.map((f, i) => (
+                    <TableRow key={i}>
+                      <TableCell className="font-medium">{f.authorName}</TableCell>
+                      <TableCell className="max-w-[260px] truncate" title={f.message}>
+                        {f.message}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground text-xs">{f.error}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
 
       {detail.hiddenByRetention > 0 ? (
         <p className="text-muted-foreground text-xs" data-testid="retention-note">

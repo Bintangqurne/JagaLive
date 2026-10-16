@@ -172,6 +172,13 @@ export function LogsTable({ rows, initialSessionId }: { rows: LogRow[]; initialS
               {ACTION_LABEL[row.original.action]}
             </Badge>
             {row.original.undone ? <Badge variant="outline">Dibatalkan</Badge> : null}
+            {row.original.actionStatus === "APPLIED" ? <Badge variant="outline">Dijalankan di YouTube</Badge> : null}
+            {row.original.actionStatus === "FAILED" ? (
+              <Badge variant="outline" className="border-destructive/50 text-destructive" title={row.original.actionError ?? undefined}>
+                Gagal di YouTube
+              </Badge>
+            ) : null}
+            {row.original.actionStatus === "PENDING" ? <Badge variant="outline">Menunggu dikirim</Badge> : null}
             {row.original.fpStatus === "PENDING" ? <Badge variant="outline">Dilaporkan</Badge> : null}
             {row.original.fpStatus === "APPROVED" ? <Badge variant="outline">Laporan disetujui</Badge> : null}
             {row.original.fpStatus === "REJECTED" ? <Badge variant="outline">Laporan ditolak</Badge> : null}
@@ -292,7 +299,9 @@ export function LogsTable({ rows, initialSessionId }: { rows: LogRow[]; initialS
           pending?.kind === "report"
             ? `Pesan dari ${pending.row.authorName} akan dianggap bukan spam. Tindakannya dibatalkan dan laporan masuk antrean tinjauan admin untuk memperbaiki aturan deteksi.`
             : pending
-              ? `Tindakan "${ACTION_LABEL[pending.row.action]}" terhadap ${pending.row.authorName} dibatalkan. Pada YouTube sungguhan, ban atau timeout juga dicabut.`
+              ? pending.row.actionStatus === "SIMULATED"
+                ? `Tindakan "${ACTION_LABEL[pending.row.action]}" terhadap ${pending.row.authorName} dibatalkan. Pada YouTube sungguhan, ban atau timeout juga dicabut.`
+                : `Tindakan "${ACTION_LABEL[pending.row.action]}" terhadap ${pending.row.authorName} dibatalkan di catatan JagaLive. Versi worker ini belum mencabut ban/timeout di YouTube secara otomatis: cabut lewat YouTube Studio bila perlu.`
               : ""
         }
         confirmText={pending?.kind === "report" ? "Laporkan" : pending?.row.action === "BAN" ? "Unban" : "Batalkan tindakan"}

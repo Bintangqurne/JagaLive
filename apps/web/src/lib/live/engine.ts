@@ -1,25 +1,26 @@
 import "server-only";
 
-import { analyze, EMERGENCY_WINDOW_MS, type BrandOptions } from "@jagalive/detection";
-import { prisma, type Prisma } from "@jagalive/db";
+import { analyze } from "@jagalive/detection";
+import { prisma } from "@jagalive/db";
 import {
-  actionPolicySchema,
-  computeSessionStats,
-  DEFAULT_ACTION_POLICY,
-  PLAN_DEFINITIONS,
-  quotaSeconds,
-  resolveAction,
-  type DetectionLayer,
-  type ModerationAction,
-} from "@jagalive/shared";
+  commitBatch,
+  endSession,
+  moderateBatch,
+  moderationConfigOf,
+  quotaOf,
+  sessionInclude,
+  summarizeHistory,
+  type SessionWithContext,
+} from "@jagalive/engine";
+import { computeSessionStats, PLAN_DEFINITIONS, quotaSeconds, type DetectionLayer, type ModerationAction } from "@jagalive/shared";
 
 import { syncSubscription, syncSubscriptionNow } from "@/lib/billing/subscription";
-import { getActiveRules } from "@/lib/detection/rules-store";
 
 import { parseSimMessageId } from "./ids";
-import { MessagePipeline } from "./pipeline";
 import { MockProvider } from "./mock-provider";
 import type { EndReason, FeedItem, FeedVerdict, LiveStats } from "./types";
+
+export { brandOptionsOf, endSession } from "@jagalive/engine";
 
 /**
  * Mesin Live Simulasi. Seluruh pemrosesan berjalan di dalam proses Next.js (tanpa worker):
@@ -37,41 +38,7 @@ const FLOOD_WARMUP_MESSAGES = 80;
 
 const SEVERITY: Record<ModerationAction, number> = { FLAG: 0, DELETE: 1, TIMEOUT: 2, BAN: 3 };
 
-const sessionInclude = {
-  channel: {
-    include: {
-      settings: true,
-      wordLists: true,
-      whitelistedUsers: true,
-      user: { select: { id: true, subscription: { include: { plan: true } } } },
-    },
-  },
-} satisfies Prisma.LiveSessionInclude;
-
-type SessionWithContext = Prisma.LiveSessionGetPayload<{ include: typeof sessionInclude }>;
-
-/** Pengaturan perlindungan merek channel ini, atau undefined bila nonaktif / belum ada nama produk. */
-export function brandOptionsOf(session: {
-  channel: {
-    settings: { brandProtection: boolean; brandBlockDisparage: boolean; brandBlockComparison: boolean } | null;
-    wordLists: { type: string; word: string }[];
-  };
-}): BrandOptions | undefined {
-  const settings = session.channel.settings;
-  if (!settings?.brandProtection) return undefined;
-  const terms = session.channel.wordLists.filter((w) => w.type === "BRAND").map((w) => w.word);
-  if (terms.length === 0) return undefined;
-  return { terms, disparage: settings.brandBlockDisparage, comparison: settings.brandBlockComparison };
-}
-
 // ───────────────────────────── Kuota ─────────────────────────────
-
-/** Kuota (detik) dan pemakaian dari sesi yang sudah selesai. null = tanpa batas. */
-function quotaOf(session: SessionWithContext): { totalSeconds: number | null; usedBeforeSeconds: number } {
-  const subscription = session.channel.user.subscription;
-  const hours = subscription ? subscription.plan.liveHoursQuota : FREE_PLAN_HOURS;
-  return { totalSeconds: quotaSeconds(hours ?? null), usedBeforeSeconds: subscription?.liveSecondsUsed ?? 0 };
-}
 
 /** Sisa kuota (detik) bagi pengguna untuk sesi BARU. null = tanpa batas. */
 export async function remainingQuotaForUser(userId: string): Promise<number | null> {
@@ -85,28 +52,6 @@ export async function remainingQuotaForUser(userId: string): Promise<number | nu
 }
 
 // ───────────────────────────── Siklus sesi ─────────────────────────────
-
-/** Tutup sesi (sekali saja) dan tambahkan durasinya ke pemakaian kuota. */
-export async function endSession(sessionId: string, endedAt: Date): Promise<boolean> {
-  return prisma.$transaction(async (tx) => {
-    const session = await tx.liveSession.findUnique({
-      where: { id: sessionId },
-      select: { startedAt: true, channel: { select: { userId: true } } },
-    });
-    if (!session) return false;
-    const closed = await tx.liveSession.updateMany({
-      where: { id: sessionId, status: "ACTIVE" },
-      data: { status: "ENDED", endedAt },
-    });
-    if (closed.count === 0) return false; // sudah ditutup oleh proses lain
-    const seconds = Math.max(0, Math.floor((endedAt.getTime() - session.startedAt.getTime()) / 1000));
-    await tx.subscription.updateMany({
-      where: { userId: session.channel.userId },
-      data: { liveSecondsUsed: { increment: seconds } },
-    });
-    return true;
-  });
-}
 
 /** Tutup sesi aktif milik pengguna yang ditinggalkan (tab ditutup tanpa menekan Berhenti). */
 export async function reapStaleSessions(userId: string, now = new Date()): Promise<number> {
@@ -153,6 +98,8 @@ export async function advanceSession(sessionId: string, now = new Date()): Promi
     }
   }
   if (session.status === "ENDED") return { state: "ended", processed: 0 };
+  // Sesi YouTube sungguhan diproses oleh worker (apps/worker), bukan oleh generator chat simulasi.
+  if (!session.isSimulated) return { state: "active", processed: 0 };
 
   // Kuota: pesan diproses sampai batas kuota, lalu sesi ditutup.
   const quota = quotaOf(session);
@@ -187,40 +134,15 @@ async function processBatch(
   now: Date,
   provider: MockProvider,
 ): Promise<number> {
-  const settings = session.channel.settings;
-  const policy = actionPolicySchema.safeParse(settings?.actionPolicy).data ?? DEFAULT_ACTION_POLICY;
-  const simulationMode = settings?.simulationMode ?? false;
-  const context = {
-    // Aturan global dari database (dikelola admin); bila kosong dipakai aturan bawaan paket.
-    rules: await getActiveRules(),
-    sensitivity: settings?.sensitivity ?? ("NORMAL" as const),
-    blockAllLinks: settings?.blockAllLinks ?? false,
-    blockSuspiciousDomains: settings?.blockSuspiciousDomains ?? true,
-    channelBlacklist: session.channel.wordLists.filter((w) => w.type === "BLACKLIST").map((w) => w.word),
-    channelWhitelist: session.channel.wordLists.filter((w) => w.type === "WHITELIST").map((w) => w.word),
-    whitelistedUserIds: session.channel.whitelistedUsers.map((u) => u.youtubeUserId),
-    // Perlindungan merek: hanya aktif bila kreator menyalakannya dan sudah mengisi nama produk.
-    brand: brandOptionsOf(session),
-  };
-
-  // Riwayat pelanggaran dan ban per penulis di sesi ini (dari log yang sudah ada).
+  // Riwayat pelanggaran, ban, dan deteksi terbaru di sesi ini (dari log yang sudah ada).
   const existing = await prisma.moderationLog.findMany({
     where: { sessionId: session.id },
     select: { authorId: true, action: true, undone: true, detectionLayer: true, youtubeMessageId: true, createdAt: true },
   });
-  const violations = new Map<string, number>();
-  const bannedAt = new Map<string, number>();
-  for (const log of existing) {
-    if (log.undone) continue;
-    // Aksi manual dan pelanggaran merek tidak menaikkan eskalasi hapus → timeout → ban.
-    if (log.detectionLayer !== "MANUAL" && log.detectionLayer !== "BRAND") {
-      violations.set(log.authorId, (violations.get(log.authorId) ?? 0) + 1);
-    }
-    if (log.action === "BAN") {
-      const index = parseSimMessageId(log.youtubeMessageId)?.index;
-      if (index !== undefined) bannedAt.set(log.authorId, Math.min(bannedAt.get(log.authorId) ?? Infinity, index));
-    }
-  }
+  const history = summarizeHistory(existing, {
+    indexOf: (id) => parseSimMessageId(id)?.index,
+    since: messages[0] ? messages[0].publishedAt.getTime() : now.getTime(),
+  });
 
   const authorIds = [...new Set(messages.map((m) => m.authorId))];
   const reputation = new Map(
@@ -230,118 +152,19 @@ async function processBatch(
     ]),
   );
 
-  // Perangkai penilaian: nama akun, banjir, AI (paket Pro), dan Mode Darurat. Jendela waktu banjir dan hitungan
-  // lonjakan dilanjutkan dari pesan/log sebelum batch ini, sehingga hasilnya sama walau batch dipecah berbeda.
+  // Jendela waktu banjir dilanjutkan dari pesan sebelum batch ini (dibangkitkan ulang dari seed), sehingga hasilnya
+  // sama walau batch dipecah berbeda.
   const firstIndex = messages[0]?.index ?? session.processedUntil;
-  const lastDetectionAt = messages[0] ? messages[0].publishedAt.getTime() : now.getTime();
-  const pipeline = new MessagePipeline({
-    context,
-    checkAuthorNames: settings?.checkAuthorNames ?? true,
-    floodProtection: settings?.floodProtection ?? true,
-    emergencyMode: settings?.emergencyMode ?? false,
-    aiDetection: session.channel.user.subscription?.plan.aiDetection ?? false,
-    emergencyUntil: session.emergencyUntil?.getTime() ?? null,
-    recentDetections: existing
-      .filter((log) => log.detectionLayer !== "MANUAL" && log.createdAt.getTime() >= lastDetectionAt - EMERGENCY_WINDOW_MS)
-      .map((log) => log.createdAt.getTime()),
-  });
   const warmFrom = Math.max(0, firstIndex - FLOOD_WARMUP_MESSAGES);
-  pipeline.warm(
-    Array.from({ length: firstIndex - warmFrom }, (_, i) => provider.messageAt(warmFrom + i)).map((m) => ({
-      authorId: m.authorId,
-      authorName: m.authorName,
-      text: m.text,
-      at: m.publishedAt.getTime(),
-    })),
-  );
+  const warmup = Array.from({ length: firstIndex - warmFrom }, (_, i) => provider.messageAt(warmFrom + i)).map((m) => ({
+    authorId: m.authorId,
+    authorName: m.authorName,
+    text: m.text,
+    at: m.publishedAt.getTime(),
+  }));
 
-  let checked = 0;
-  const newLogs: Prisma.ModerationLogCreateManyInput[] = [];
-  for (const message of messages) {
-    // Akun yang sudah di-ban tidak bisa mengirim pesan lagi.
-    const ban = bannedAt.get(message.authorId);
-    if (ban !== undefined && ban < message.index) continue;
-
-    checked++;
-    const result = await pipeline.evaluate(
-      { authorId: message.authorId, authorName: message.authorName, text: message.text, at: message.publishedAt.getTime() },
-      reputation.get(message.authorId) ?? 0,
-    );
-    if (!result.isSpam || !result.layer) continue;
-
-    let action: ModerationAction;
-    if (result.layer === "BRAND") {
-      // Kritik/perbandingan terhadap produk cukup dihapus: tanpa eskalasi timeout/ban dan tanpa catatan reputasi spammer.
-      action = simulationMode ? "FLAG" : "DELETE";
-    } else {
-      const violationNumber = (violations.get(message.authorId) ?? 0) + 1;
-      violations.set(message.authorId, violationNumber);
-      action = resolveAction(policy, violationNumber, simulationMode).action;
-      if (action === "BAN") bannedAt.set(message.authorId, message.index);
-    }
-
-    newLogs.push({
-      sessionId: session.id,
-      youtubeMessageId: message.id,
-      authorId: message.authorId,
-      authorName: message.authorName,
-      message: message.text,
-      normalizedMessage: result.normalized,
-      detectionLayer: result.layer,
-      matchedRule: result.matchedRule,
-      score: result.score,
-      action,
-      createdAt: message.publishedAt,
-    });
-  }
-
-  const stats = computeSessionStats(newLogs.map((l) => ({ action: l.action as ModerationAction, undone: false })));
-  const removedPerAuthor = new Map<string, number>();
-  for (const log of newLogs) {
-    if (log.action !== "FLAG" && log.detectionLayer !== "BRAND") {
-      removedPerAuthor.set(log.authorId, (removedPerAuthor.get(log.authorId) ?? 0) + 1);
-    }
-  }
-
-  // Paling banyak TIGA query di dalam transaksi, berapa pun jumlah pesannya. Sebelumnya reputasi di-upsert satu per
-  // akun; pada database berlatensi tinggi (mis. Neon dari region lain) transaksi melewati batas waktu dan seluruh
-  // batch gagal berulang-ulang.
-  return prisma.$transaction(
-    async (tx) => {
-      // Klaim rentang pesan secara atomik sekaligus menaikkan statistik; bila kalah balapan, proses lain sudah menanganinya.
-      const claim = await tx.liveSession.updateMany({
-        where: { id: session.id, status: "ACTIVE", processedUntil: session.processedUntil },
-        data: {
-          processedUntil: nextCursor,
-          lastTickAt: now,
-          messagesChecked: { increment: checked },
-          spamDeleted: { increment: stats.spamDeleted },
-          usersTimedOut: { increment: stats.usersTimedOut },
-          usersBanned: { increment: stats.usersBanned },
-          // Mode Darurat: simpan waktu berakhirnya (tanpa nilai berarti tidak diubah).
-          ...(pipeline.emergencyUntil ? { emergencyUntil: pipeline.emergencyUntil } : {}),
-        },
-      });
-      if (claim.count === 0) return 0;
-
-      if (newLogs.length > 0) await tx.moderationLog.createMany({ data: newLogs, skipDuplicates: true });
-
-      // Reputasi lintas channel: pelanggaran yang benar-benar menghapus pesan menambah catatan akun itu (satu query).
-      if (removedPerAuthor.size > 0) {
-        const ids = [...removedPerAuthor.keys()];
-        const counts = [...removedPerAuthor.values()];
-        await tx.$executeRaw`
-          INSERT INTO "SpammerReputation" ("youtubeUserId", "violationCount", "lastSeenAt")
-          SELECT t.id, t.cnt, (now() at time zone 'utc')
-          FROM UNNEST(${ids}::text[], ${counts}::int[]) AS t(id, cnt)
-          ON CONFLICT ("youtubeUserId") DO UPDATE
-            SET "violationCount" = "SpammerReputation"."violationCount" + EXCLUDED."violationCount",
-                "lastSeenAt" = EXCLUDED."lastSeenAt"`;
-      }
-      return checked;
-    },
-    { maxWait: 10_000, timeout: 30_000 },
-  );
+  const output = await moderateBatch({ ...(await moderationConfigOf(session)), history, reputation, warmup, messages });
+  return commitBatch({ sessionId: session.id, expectedCursor: session.processedUntil, nextCursor, now, output });
 }
 
 // ───────────────────────────── Tampilan feed ─────────────────────────────

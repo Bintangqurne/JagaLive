@@ -45,3 +45,11 @@ next-env.d.ts
 
 # prisma generated client
 packages/db/src/generated/
+
+# model judol (ml/judol): berkas besar, disalin manual
+ml/judol/model/
+ml/judol/.venv/
+__pycache__/
+
+# worker: token OAuth dan catatan kuota YouTube (rahasia)
+apps/worker/.secrets/

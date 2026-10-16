@@ -38,6 +38,22 @@ describe("banjir", () => {
     expect(results.slice(3).every((r) => r.isSpam && r.layer === "FLOOD")).toBe(true);
   });
 
+  it("kalimat kembar penonton asli tanpa ciri promosi tidak ditandai", async () => {
+    for (const text of ["selamat ulang tahun bang semoga sehat selalu", "halo bang dari bandung hadir", "GG GG GG GG GG GG GG GG GG"]) {
+      const pipeline = new MessagePipeline(config());
+      for (let i = 0; i < 12; i++) expect((await pipeline.evaluate(msg(i, text))).isSpam, text).toBe(false);
+    }
+  });
+
+  it("kembar dengan ciri promosi (tautan, kontak, ajakan, uang) tetap ditandai", async () => {
+    for (const text of ["mampir ke bit.ly/hadiahlive ya teman teman", "info lebih lanjut wa admin kami ya kak", "cek profil aku ada info penting buat kalian"]) {
+      const pipeline = new MessagePipeline(config());
+      const results = [];
+      for (let i = 0; i < 6; i++) results.push(await pipeline.evaluate(msg(i, text)));
+      expect(results[5]!.isSpam, text).toBe(true);
+    }
+  });
+
   it("dimatikan: tidak pernah ditandai", async () => {
     const pipeline = new MessagePipeline(config({ floodProtection: false }));
     for (let i = 0; i < 8; i++) expect((await pipeline.evaluate(msg(i, TEXT))).isSpam).toBe(false);

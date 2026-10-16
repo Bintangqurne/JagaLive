@@ -67,6 +67,18 @@ enum ModerationAction {
   BAN
 }
 
+/// Apakah tindakan benar-benar dijalankan di YouTube (hanya bermakna untuk sesi worker).
+enum ActionStatus {
+  /// Sesi Live Simulasi: tidak ada pesan sungguhan yang ditindak.
+  SIMULATED
+  /// Tercatat, belum dikirim ke YouTube (worker mengirimnya sesudah log tersimpan).
+  PENDING
+  APPLIED
+  FAILED
+  /// Tidak dikirim: aksi FLAG, mode simulasi, atau worker berjalan dengan --dry-run.
+  SKIPPED
+}
+
 /// Status laporan "salah deteksi" untuk sebuah log.
 enum FpStatus {
   NONE
@@ -221,6 +233,9 @@ model LiveSession {
   brandTerms       String[]      @default([])
   /// Mode Darurat aktif sampai waktu ini (null = tidak aktif).
   emergencyUntil   DateTime?
+  /// Sesi worker: nextPageToken terakhir dari liveChatMessages.list, supaya worker yang dinyalakan ulang
+  /// melanjutkan tanpa memproses ulang pesan lama.
+  pageToken        String?
 
   messagesChecked  Int @default(0)
   /// Pesan yang benar-benar dihapus (aksi DELETE, TIMEOUT, atau BAN).
@@ -248,6 +263,9 @@ model ModerationLog {
   /// 0–1
   score             Float
   action            ModerationAction
+  actionStatus      ActionStatus     @default(SIMULATED)
+  /// Pesan galat dari YouTube bila tindakan gagal.
+  actionError       String?
   undone            Boolean          @default(false)
   fpStatus          FpStatus         @default(NONE)
   /// Kapan admin meninjau laporan salah deteksi (dipakai untuk notifikasi kreator).

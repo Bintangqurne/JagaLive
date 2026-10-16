@@ -201,6 +201,15 @@ export interface SessionDetail {
   falsePositives: number;
   /** Log sesi ini yang disembunyikan karena melewati masa simpan paket. */
   hiddenByRetention: number;
+  /** Sesi YouTube sungguhan (worker): hasil pengiriman tindakan ke YouTube. null untuk Live Simulasi. */
+  youtube: {
+    videoId: string;
+    applied: number;
+    failed: number;
+    skipped: number;
+    pending: number;
+    failures: { authorName: string; message: string; error: string }[];
+  } | null;
 }
 
 const SEVERITY: Record<ModerationAction, number> = { FLAG: 0, DELETE: 1, TIMEOUT: 2, BAN: 3 };
@@ -215,7 +224,18 @@ export async function getSessionDetail(
   const [logs, hiddenByRetention] = await Promise.all([
     prisma.moderationLog.findMany({
       where: { sessionId, createdAt: { gte: retentionCutoff } },
-      select: { authorName: true, detectionLayer: true, matchedRule: true, action: true, undone: true, createdAt: true, fpStatus: true },
+      select: {
+        authorName: true,
+        message: true,
+        detectionLayer: true,
+        matchedRule: true,
+        action: true,
+        undone: true,
+        createdAt: true,
+        fpStatus: true,
+        actionStatus: true,
+        actionError: true,
+      },
     }),
     prisma.moderationLog.count({ where: { sessionId, createdAt: { lt: retentionCutoff } } }),
   ]);
@@ -267,6 +287,19 @@ export async function getSessionDetail(
     totalDetected: logs.length,
     falsePositives: logs.filter((l) => l.fpStatus !== "NONE").length,
     hiddenByRetention,
+    youtube: session.isSimulated
+      ? null
+      : {
+          videoId: session.youtubeVideoId,
+          applied: logs.filter((l) => l.actionStatus === "APPLIED").length,
+          failed: logs.filter((l) => l.actionStatus === "FAILED").length,
+          skipped: logs.filter((l) => l.actionStatus === "SKIPPED").length,
+          pending: logs.filter((l) => l.actionStatus === "PENDING").length,
+          failures: logs
+            .filter((l) => l.actionStatus === "FAILED")
+            .slice(-5)
+            .map((l) => ({ authorName: l.authorName, message: l.message, error: l.actionError ?? "Tanpa keterangan" })),
+        },
   };
 }
 
@@ -285,6 +318,9 @@ export interface LogRow {
   action: ModerationAction;
   undone: boolean;
   fpStatus: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
+  /** Hasil pengiriman tindakan ke YouTube (sesi worker); SIMULATED untuk Live Simulasi. */
+  actionStatus: "SIMULATED" | "PENDING" | "APPLIED" | "FAILED" | "SKIPPED";
+  actionError: string | null;
 }
 
 export const LOG_LIMIT = 1000;
@@ -320,6 +356,8 @@ export async function getLogs(
       action: l.action,
       undone: l.undone,
       fpStatus: l.fpStatus,
+      actionStatus: l.actionStatus,
+      actionError: l.actionError,
     })),
   };
 }

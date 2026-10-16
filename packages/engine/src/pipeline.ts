@@ -3,6 +3,7 @@ import {
   classifyResult,
   EmergencyMonitor,
   FloodTracker,
+  hasPromoCue,
   heuristicClassifier,
   withExtraSignals,
   type AnalysisContext,
@@ -78,7 +79,9 @@ export class MessagePipeline {
 
     if (config.floodProtection && !this.isWhitelisted(message.authorId)) {
       const signal = this.flood.observe({ authorId: message.authorId, text: message.text, at: message.at });
-      if (signal) result = withExtraSignals(result, [signal]);
+      // Kembar saja belum cukup: penonton asli juga kompak ("selamat ulang tahun bang"). Banjir hanya ditindak bila
+      // teksnya sudah punya sinyal aturan atau ciri promosi (ajakan, kontak, iming-iming uang, tautan).
+      if (signal && (result.signals.length > 0 || hasPromoCue(result.normalized))) result = withExtraSignals(result, [signal]);
     }
 
     if (config.aiDetection && !this.isWhitelisted(message.authorId)) {

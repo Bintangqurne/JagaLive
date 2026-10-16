@@ -1,0 +1,25 @@
+{
+  "name": "@jagalive/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./pipeline": "./src/pipeline.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests",
+    "lint": "eslint --config ../eslint.config.mjs ."
+  },
+  "dependencies": {
+    "@jagalive/db": "*",
+    "@jagalive/detection": "*",
+    "@jagalive/shared": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "typescript": "^5",
+    "vitest": "^5.0.3"
+  }
+}

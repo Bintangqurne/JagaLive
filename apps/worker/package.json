@@ -1,0 +1,26 @@
+{
+  "name": "@jagalive/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "auth": "tsx src/auth.ts",
+    "fake-youtube": "tsx src/fake/server.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests",
+    "lint": "eslint --config ../../packages/eslint.config.mjs ."
+  },
+  "dependencies": {
+    "@jagalive/db": "*",
+    "@jagalive/detection": "*",
+    "@jagalive/engine": "*",
+    "@jagalive/shared": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "tsx": "^4.23.15",
+    "typescript": "^5",
+    "vitest": "^5.0.3"
+  }
+}

@@ -16,6 +16,7 @@ Dibuat sebagai tugas mata kuliah bisnis, jadi semuanya bisa didemokan **tanpa Yo
 | Deteksi tambahan | Nama akun, banjir pesan kembar, Mode Darurat (sensitivitas naik saat serangan), dan penilai AI sementara (paket Pro). Halaman Analitik dan ekspor CSV untuk paket dengan analitik |
 | Perlindungan merek | Kreator mengisi nama produk; pesan yang menghina atau membandingkan produk ikut dihapus (anti black campaign). Pujian, pertanyaan, dan negasi ("gak jelek kok") aman. Ada kotak "Coba pesan", dan Live Simulasi memuat kampanye hitam terhadap produk |
 | Panel admin | Ringkasan bisnis (MRR, churn), pengguna, paket (CRUD), transaksi (refund), deteksi (aturan, antrean laporan, uji pesan), status sistem + log audit |
+| Worker YouTube (lokal) | `apps/worker`: memoderasi live chat YouTube **sungguhan** dari komputer sendiri (hapus, timeout, ban lewat YouTube Data API), memakai mesin dan pengaturan yang sama. Hasilnya muncul di Live Monitor, Sesi Live, dan Log Moderasi. Panduan: [apps/worker/README.md](apps/worker/README.md) |
 
 ## Skenario demo (±8 menit)
 
@@ -31,8 +32,10 @@ Dibuat sebagai tugas mata kuliah bisnis, jadi semuanya bisa didemokan **tanpa Yo
 
 ```
 apps/web             Next.js 16 (landing, dashboard kreator, admin, API)
+apps/worker          Worker live chat YouTube sungguhan (Node, dijalankan lokal) + server YouTube palsu untuk uji
 packages/db          Prisma 7 + PostgreSQL: schema, migrasi, seed
 packages/detection   Mesin deteksi judol + unit test (lihat packages/detection/README.md)
+packages/engine      Inti moderasi bersama web dan worker: perangkai deteksi per pesan, eskalasi, penulisan log atomik
 packages/shared      Konstanta paket, schema Zod (kebijakan eskalasi), util kuota dan statistik sesi
 ```
 
@@ -82,6 +85,7 @@ Landing page tetap tampil tanpa database (harga memakai definisi bawaan yang sam
 | `DEMO_MODE` | `true` mengaktifkan login demo dan Live Simulasi |
 | `NEXT_PUBLIC_APP_URL` | URL publik situs (dipakai sitemap, robots, metadata) |
 | `DATABASE_POOL_MAX` | Opsional: ukuran pool koneksi per proses (bawaan 10 lokal, 3 di Vercel) |
+| `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` | Hanya untuk worker: klien OAuth "Desktop app" dari Google Cloud (lihat `apps/worker/README.md`) |
 
 Perintah lain: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run db:studio`. Setelah mengubah `packages/db/prisma/schema.prisma`, buat migrasi dengan `npm run db:migrate`.
 
@@ -100,6 +104,8 @@ Login demo hanya aktif saat `DEMO_MODE=true`.
 - **Mesin deteksi** (`packages/detection`): normalisasi teks (huruf mirip, leetspeak, spasi/simbol), aturan kata kunci, regex, dan domain, skor gabungan (noisy-OR), ambang sesuai sensitivitas, whitelist, dan reputasi pelaku. Aturan global dibaca dari tabel `GlobalRule` (dikelola admin, cache 30 detik).
 - **Perlindungan merek** (`packages/detection/src/brand.ts`): layer `BRAND`. Nama produk dan petunjuk (kata hinaan atau perbandingan) harus berada di klausa yang sama; kalimat negasi ("gak jelek") dibiarkan. Pelanggaran hanya dihapus, tanpa eskalasi timeout/ban dan tanpa catatan reputasi.
 - **Live Simulasi**: `MockProvider` membangkitkan chat deterministik (pesan ke-n = f(seed, n)) lewat antarmuka `LiveChatProvider`. Route SSE memproses pesan, tiap pesan diklaim atomik lewat `LiveSession.processedUntil` sehingga dua tab tidak menggandakan log. Kuota jam live dihitung dari durasi sesi.
+- **Worker YouTube**: memakai inti yang sama (`packages/engine`) dengan Live Simulasi. Log ditulis dulu (status *Menunggu dikirim*), baru tindakan dikirim ke YouTube, dan hasilnya (*Dijalankan*/*Gagal*/*Hanya dicatat*) disimpan per log. `nextPageToken` disimpan di sesi supaya worker yang dinyalakan ulang melanjutkan tanpa memproses ulang.
+- **Deteksi banjir**: teks kembar dari banyak akun baru ditindak bila juga punya ciri promosi (ajakan, kontak, iming-iming uang, tautan) atau sinyal aturan, supaya penonton asli yang kompak ("selamat ulang tahun bang") tidak ikut terhapus.
 - **Auth demo**: cookie sesi bertanda tangan (JWT HS256, HTTP-only). `src/proxy.ts` hanya pemeriksaan cepat; otorisasi sebenarnya di `src/lib/auth/dal.ts`, yang membaca ulang peran dan status akun dari database pada setiap halaman, server action, dan route handler.
 - **Billing**: `PaymentGateway` (antarmuka) dengan `SimulatedGateway`; transaksi dibuat, "dibayar", lalu langganan aktif satu periode penuh dan kuota direset (prabayar).
 - **Audit**: setiap aksi admin tercatat di `AdminAuditLog`.
@@ -107,7 +113,7 @@ Login demo hanya aktif saat `DEMO_MODE=true`.
 ## Pengujian
 
 ```bash
-npm test          # unit test: detection (133), web (48), db (19), shared (15)
+npm test          # unit test: detection (211), web (83), engine (18), shared (26), db (21), worker (5)
 npm run lint && npm run typecheck && npm run build
 ```
 
@@ -132,7 +138,7 @@ Catatan latensi: setiap query ke database cloud memakan waktu sebesar jarak ke s
 Catatan produksi:
 - Rute SSE Live Monitor memakai `maxDuration = 60`; koneksi disambung ulang otomatis oleh browser dan melanjutkan dari pesan terakhir.
 - Pembatas laju `/api/detect` bersifat per-instance (di memori); cukup untuk demo.
-- Untuk peluncuran sungguhan: set `DEMO_MODE=false`, ganti login demo dengan OAuth, dan sambungkan `YouTubeProvider` serta payment gateway nyata lewat antarmuka yang sudah ada.
+- Untuk peluncuran sungguhan: set `DEMO_MODE=false`, ganti login demo dengan OAuth, jalankan worker (`apps/worker`) sebagai layanan terpisah dengan token per channel, dan sambungkan payment gateway nyata lewat antarmuka yang sudah ada.
 
 ## Pemecahan masalah
 
@@ -161,4 +167,6 @@ Kedua template dipertahankan apa adanya; yang diganti hanya isi (teks, data, gam
 5. ✅ Live Simulasi
 6. ✅ Dashboard kreator
 7. ✅ Panel admin
-8. ✅ Polishing; deploy ke Vercel + Neon (siap, menunggu URL Neon)
+8. ✅ Polishing; deploy ke Vercel + Neon
+9. ✅ Masa paket, hak paket, deteksi tambahan, notifikasi, analitik
+10. ✅ Worker YouTube lokal (uji dengan siaran sungguhan)

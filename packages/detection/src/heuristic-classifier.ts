@@ -28,6 +28,18 @@ const FEATURES: { name: string; re: RegExp; strength: number }[] = [
   { name: "desakan", re: /(?<![a-z0-9])(?:hari\s+ini|sekarang|terbatas|buruan|segera|khusus)(?![a-z0-9])/, strength: 0.15 },
 ];
 
+const PROMO_CUES = new Set(["ajakan", "kontak", "uang"]);
+const LINK = /https?:\/\/|www\.|(?<![a-z0-9])[a-z0-9-]{2,}\.(?:com|net|org|xyz|site|online|top|vip|io|me|id|cc|link|club)(?![a-z0-9])/;
+
+/**
+ * Apakah teks memuat setidaknya satu ciri promosi (ajakan bertindak, kontak, iming-iming uang, atau tautan).
+ * Dipakai sebagai syarat deteksi banjir: penonton asli juga sering kompak mengetik kalimat yang sama
+ * ("selamat ulang tahun bang"), dan itu tidak boleh ditindak hanya karena kembar.
+ */
+export function hasPromoCue(normalized: string): boolean {
+  return LINK.test(normalized) || FEATURES.some((feature) => PROMO_CUES.has(feature.name) && feature.re.test(normalized));
+}
+
 /** Jumlah kelompok ciri minimum agar penilai memberi peluang > 0. */
 export const MIN_FEATURE_GROUPS = 3;
 

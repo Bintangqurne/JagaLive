@@ -2,7 +2,7 @@ import { analyze } from "@jagalive/detection";
 import { describe, expect, it } from "vitest";
 
 import { ATTACK_END, ATTACK_START, ATTACK_PERIOD, BASE_INTERVAL_MS, CAMPAIGN_END, CAMPAIGN_START, FLOOD_END, FLOOD_START, MockProvider } from "./mock-provider";
-import { MessagePipeline } from "./pipeline";
+import { MessagePipeline } from "@jagalive/engine/pipeline";
 
 const START = new Date("2026-10-02T10:00:00.000Z");
 const make = (seed: number, now?: () => Date) => new MockProvider({ seed, startedAt: START, now });
