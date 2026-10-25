@@ -15,8 +15,15 @@ const PORT = Number(process.env.FAKE_PORT ?? 8790);
 const TOTAL = Number(process.env.FAKE_TOTAL ?? 120);
 const INTERVAL_MS = Number(process.env.FAKE_MESSAGE_MS ?? 250);
 const POLL_MS = Number(process.env.FAKE_POLL_MS ?? 1000);
-const CHAT_ID = "fake-live-chat";
+/** Seperti di YouTube, tiap siaran punya liveChatId sendiri; menyalakan ulang server = siaran baru. */
+const CHAT_ID = process.env.FAKE_CHAT_ID ?? `fake-live-chat-${Date.now().toString(36)}`;
 const VIDEO_ID = "fakeVideo01";
+/** Siaran tetap tercantum "live" setelah chat selesai, seperti jeda di YouTube sungguhan. */
+const LINGER = process.env.FAKE_LINGER === "1";
+/** Rentang detik sejak server menyala saat stream "offline" (mis. "5-9"). Chat tetap berjalan. */
+const OFFLINE = /^(\d+)-(\d+)$/.exec(process.env.FAKE_OFFLINE ?? "");
+/** Pada pembacaan chat ke-N, jawab 401 lalu gagalkan satu penyegaran token berikutnya (galat sementara). */
+const REAUTH_AT = Number(process.env.FAKE_REAUTH_AT ?? 0);
 
 type Author = { channelId: string; displayName: string; isChatOwner?: boolean; isChatModerator?: boolean };
 const viewer = (n: number): Author => ({ channelId: `UC_viewer_${n}`, displayName: `Penonton ${n}` });
@@ -69,6 +76,7 @@ const state = {
 const tokens = new Set<string>();
 let unauthorizedOnce = true;
 let unavailableOnce = true;
+let failNextRefresh = false;
 let listCalls = 0;
 
 /** Apakah penulis sedang di-ban/timeout pada waktu t (pesannya tidak muncul). */
@@ -143,6 +151,10 @@ const server = createServer(async (req, res) => {
     if (form.get("grant_type") === "refresh_token" && form.get("refresh_token") !== "fake-refresh") {
       return json(res, 400, { error: "invalid_grant", error_description: "refresh token dicabut" });
     }
+    if (form.get("grant_type") === "refresh_token" && failNextRefresh) {
+      failNextRefresh = false;
+      return json(res, 503, { error: "temporarily_unavailable" });
+    }
     return json(res, 200, {
       access_token: issueToken(),
       expires_in: 3600,
@@ -172,11 +184,11 @@ const server = createServer(async (req, res) => {
   if (method === "GET channels") return json(res, 200, { items: [{ id: "UC_owner", snippet: { title: "Channel Uji JagaLive" } }] });
   if (method === "GET liveBroadcasts") {
     return json(res, 200, {
-      items: state.ended ? [] : [{ id: VIDEO_ID, snippet: { title: "Siaran uji (palsu)", liveChatId: CHAT_ID, channelId: "UC_owner" } }],
+      items: state.ended && !LINGER ? [] : [{ id: VIDEO_ID, snippet: { title: "Siaran uji (palsu)", liveChatId: CHAT_ID, channelId: "UC_owner" } }],
     });
   }
   if (method === "GET videos") {
-    const live = url.searchParams.get("id") === VIDEO_ID && !state.ended;
+    const live = url.searchParams.get("id") === VIDEO_ID && (!state.ended || LINGER);
     return json(res, 200, {
       items: [{ id: VIDEO_ID, snippet: { title: "Siaran uji (palsu)", channelId: "UC_owner" }, liveStreamingDetails: live ? { activeLiveChatId: CHAT_ID } : {} }],
     });
@@ -189,9 +201,15 @@ const server = createServer(async (req, res) => {
       unavailableOnce = false;
       return apiError(res, 503, "backendError", "Backend Error");
     }
+    if (REAUTH_AT > 0 && listCalls === REAUTH_AT) {
+      failNextRefresh = true;
+      return apiError(res, 401, "authError", "Invalid Credentials");
+    }
     const from = Number(url.searchParams.get("pageToken") ?? 0);
     const { items, next, finished } = messagesFrom(Number.isFinite(from) ? from : 0, Date.now());
     state.served += items.length;
+    const elapsedSeconds = (Date.now() - startedAt) / 1000;
+    const offline = OFFLINE !== null && elapsedSeconds >= Number(OFFLINE[1]) && elapsedSeconds < Number(OFFLINE[2]);
     if (finished) {
       state.ended = true;
       items.push({
@@ -200,7 +218,12 @@ const server = createServer(async (req, res) => {
         snippet: { type: "chatEndedEvent", liveChatId: CHAT_ID, publishedAt: new Date().toISOString() },
       } as never);
     }
-    return json(res, 200, { items, nextPageToken: String(next), pollingIntervalMillis: POLL_MS, ...(finished ? { offlineAt: new Date().toISOString() } : {}) });
+    return json(res, 200, {
+      items,
+      nextPageToken: String(next),
+      pollingIntervalMillis: POLL_MS,
+      ...(finished || offline ? { offlineAt: new Date().toISOString() } : {}),
+    });
   }
   if (method === "DELETE liveChat/messages") {
     const id = url.searchParams.get("id") ?? "";

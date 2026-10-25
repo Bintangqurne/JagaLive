@@ -72,8 +72,13 @@ process.on("SIGINT", onSignal);
 process.on("SIGTERM", onSignal);
 
 try {
-  const channel = await client.myChannel();
-  console.log(channel ? `Akun YouTube: ${channel.title} (${channel.id})` : "Akun YouTube ini belum punya channel.");
+  const channel = await client.myChannel().catch((error: unknown) => {
+    if (error instanceof TokenError && error.revoked) throw error;
+    // Galat sementara di awal tidak menghentikan worker; loop di bawah mencoba lagi sendiri.
+    console.warn(`Belum bisa membaca info channel (${error instanceof Error ? error.message : String(error)}); worker tetap berjalan.`);
+    return undefined;
+  });
+  if (channel !== undefined) console.log(channel ? `Akun YouTube: ${channel.title} (${channel.id})` : "Akun YouTube ini belum punya channel.");
   console.log(`Kuota API terpakai hari ini (perkiraan worker): ${quota.usedToday}/${budget} unit`);
   await worker.run();
 } catch (error) {

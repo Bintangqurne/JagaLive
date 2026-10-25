@@ -1,8 +1,9 @@
 "use server";
 
-import { analyze, validateRule } from "@jagalive/detection";
+import { analyze, ruleImpact, ruleImpactError, validateRule, type Rule } from "@jagalive/detection";
 import { prisma } from "@jagalive/db";
-import { SENSITIVITIES, type Sensitivity } from "@jagalive/shared";
+import { effectiveRules, regexPerformanceIssue } from "@jagalive/engine";
+import { DEMO_ACCOUNTS, SENSITIVITIES, type Sensitivity } from "@jagalive/shared";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -35,13 +36,44 @@ const refreshPricing = () => {
 
 const isUniqueViolation = (error: unknown) => (error as { code?: string }).code === "P2002";
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Pengguna â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+/**
+ * Saat mode demo, siapa pun bisa masuk sebagai admin. Akun demo dilindungi dari suspend dan ganti paket supaya
+ * login demo tetap berfungsi untuk semua pengunjung; aksi yang sama tetap bisa dicoba pada akun kreator lain.
+ */
+const DEMO_USER_IDS = new Set<string>(Object.values(DEMO_ACCOUNTS).map((account) => account.id));
+const isProtectedDemoUser = (userId: string) => process.env.DEMO_MODE === "true" && DEMO_USER_IDS.has(userId);
+const DEMO_PROTECTED = "Akun demo dilindungi selama mode demo supaya tetap bisa dipakai semua pengunjung. Coba pada akun kreator lain.";
+
+/**
+ * Pemeriksaan sebelum aturan global disimpan atau diaktifkan: regex tidak boleh lambat, dan aturan tidak boleh
+ * terlalu luas (meloloskan banyak contoh spam atau menjaring banyak contoh pesan wajar). `replacingId` adalah
+ * aturan yang sedang diubah, sehingga versi lamanya tidak ikut dihitung.
+ */
+async function checkRuleChange(candidate: Rule & { isActive: boolean }, replacingId?: string): Promise<string | null> {
+  const pattern = candidate.pattern.trim();
+  if (candidate.type === "REGEX") {
+    const slow = regexPerformanceIssue(pattern);
+    if (slow) return slow;
+  }
+  if (!candidate.isActive) return null;
+  const rows = await prisma.globalRule.findMany({
+    where: { isActive: true },
+    select: { id: true, pattern: true, type: true, effect: true, weight: true, note: true },
+    orderBy: { createdAt: "asc" },
+  });
+  const next = { pattern, type: candidate.type, effect: candidate.effect ?? "BLOCK", weight: candidate.weight, note: null };
+  const others = rows.filter((row) => row.id !== replacingId);
+  return ruleImpactError(ruleImpact(effectiveRules(rows), effectiveRules([...others, next])));
+}
+
+// ───────────────────────────── Pengguna ─────────────────────────────
 
 export async function setUserStatus(userId: string, status: "ACTIVE" | "SUSPENDED"): Promise<AdminResult> {
   const admin = await requireAdmin();
   const id = idSchema.safeParse(userId);
   if (!id.success || !z.enum(["ACTIVE", "SUSPENDED"]).safeParse(status).success) return fail("Permintaan tidak valid.");
   if (id.data === admin.id) return fail("Kamu tidak bisa mengubah status akunmu sendiri.");
+  if (isProtectedDemoUser(id.data)) return fail(DEMO_PROTECTED);
 
   const user = await prisma.user.findUnique({ where: { id: id.data }, select: { id: true, role: true, status: true, email: true } });
   if (!user) return fail("Pengguna tidak ditemukan.");
@@ -64,6 +96,7 @@ export async function changeUserPlan(userId: string, planId: string): Promise<Ad
   const uid = idSchema.safeParse(userId);
   const pid = idSchema.safeParse(planId);
   if (!uid.success || !pid.success) return fail("Permintaan tidak valid.");
+  if (isProtectedDemoUser(uid.data)) return fail(DEMO_PROTECTED);
 
   const [user, plan] = await Promise.all([
     prisma.user.findUnique({ where: { id: uid.data }, select: { id: true, role: true, subscription: { select: { plan: { select: { name: true } } } } } }),
@@ -86,7 +119,7 @@ export async function changeUserPlan(userId: string, planId: string): Promise<Ad
   return OK;
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Paket â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ───────────────────────────── Paket ─────────────────────────────
 
 export async function createPlan(input: PlanFormValues): Promise<AdminResult> {
   const admin = await requireAdmin();
@@ -157,7 +190,7 @@ export async function deletePlan(planId: string): Promise<AdminResult> {
   return OK;
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Transaksi â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ───────────────────────────── Transaksi ─────────────────────────────
 
 /** Refund (simulasi). Hanya mengubah status transaksi; paket pengguna diubah terpisah di halaman Pengguna. */
 export async function refundTransaction(transactionId: string, reason: string): Promise<AdminResult> {
@@ -178,13 +211,13 @@ export async function refundTransaction(transactionId: string, reason: string): 
   return OK;
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Aturan deteksi â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ───────────────────────────── Aturan deteksi ─────────────────────────────
 
 export async function createRule(input: RuleFormValues): Promise<AdminResult> {
   const admin = await requireAdmin();
   const parsed = ruleFormSchema.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Aturan tidak valid.");
-  const invalid = validateRule(parsed.data);
+  const invalid = validateRule(parsed.data) ?? (await checkRuleChange(parsed.data));
   if (invalid) return fail(invalid);
 
   try {
@@ -207,11 +240,13 @@ export async function updateRule(ruleId: string, input: RuleFormValues): Promise
   const parsed = ruleFormSchema.safeParse(input);
   if (!id.success) return fail("Aturan tidak ditemukan.");
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Aturan tidak valid.");
-  const invalid = validateRule(parsed.data);
-  if (invalid) return fail(invalid);
+  const syntax = validateRule(parsed.data);
+  if (syntax) return fail(syntax);
 
   const existing = await prisma.globalRule.findUnique({ where: { id: id.data } });
   if (!existing) return fail("Aturan tidak ditemukan.");
+  const tooBroad = await checkRuleChange(parsed.data, existing.id);
+  if (tooBroad) return fail(tooBroad);
   try {
     await prisma.globalRule.update({
       where: { id: existing.id },
@@ -233,6 +268,11 @@ export async function setRuleActive(ruleId: string, isActive: boolean): Promise<
   if (!id.success) return fail("Aturan tidak ditemukan.");
   const rule = await prisma.globalRule.findUnique({ where: { id: id.data } });
   if (!rule) return fail("Aturan tidak ditemukan.");
+  if (isActive && !rule.isActive) {
+    const candidate = { pattern: rule.pattern, type: rule.type, effect: rule.effect, weight: rule.weight, isActive: true };
+    const invalid = validateRule(candidate) ?? (await checkRuleChange(candidate, rule.id));
+    if (invalid) return fail(invalid);
+  }
 
   await prisma.globalRule.update({ where: { id: rule.id }, data: { isActive: !!isActive } });
   await logAudit(admin.id, isActive ? "rule.enable" : "rule.disable", rule.pattern, { type: rule.type });
@@ -255,7 +295,7 @@ export async function deleteRule(ruleId: string): Promise<AdminResult> {
   return OK;
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Antrean salah deteksi â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ───────────────────────────── Antrean salah deteksi ─────────────────────────────
 
 /**
  * Setujui laporan (pesan memang wajar). `allowPhrase` opsional: bila diisi, dibuat aturan ALLOW (kata kunci)
@@ -272,7 +312,9 @@ export async function approveFalsePositive(logId: string, allowPhrase: string): 
 
   if (phrase) {
     const rule = { pattern: phrase, type: "KEYWORD" as const };
-    const invalid = validateRule(rule);
+    const existingRule = await prisma.globalRule.findUnique({ where: { pattern_type: rule }, select: { id: true } });
+    const invalid =
+      validateRule(rule) ?? (await checkRuleChange({ ...rule, effect: "ALLOW", weight: 1, isActive: true }, existingRule?.id));
     if (invalid) return fail(invalid);
     await prisma.globalRule.upsert({
       where: { pattern_type: { pattern: phrase, type: "KEYWORD" } },
@@ -300,7 +342,7 @@ export async function rejectFalsePositive(logId: string): Promise<AdminResult> {
   return OK;
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Uji pesan â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ───────────────────────────── Uji pesan ─────────────────────────────
 
 export interface TestResult {
   sensitivity: Sensitivity;

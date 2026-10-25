@@ -65,12 +65,18 @@ export async function exchangeCode(
 }
 
 async function postToken(config: GoogleConfig, fields: Record<string, string>, fetchImpl: typeof fetch): Promise<TokenResponse> {
-  const response = await fetchImpl(config.tokenUrl, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ client_id: config.clientId, client_secret: config.clientSecret, ...fields }),
-    signal: AbortSignal.timeout(20_000),
-  });
+  let response: Response;
+  try {
+    response = await fetchImpl(config.tokenUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ client_id: config.clientId, client_secret: config.clientSecret, ...fields }),
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch (error) {
+    // Jaringan putus sesaat bukan berarti akses dicabut: worker akan mencoba lagi.
+    throw new TokenError(`Gagal menghubungi server token Google: ${(error as Error).message}`, false);
+  }
   const body = (await response.json().catch(() => ({}))) as TokenResponse;
   if (!response.ok || !body.access_token) {
     const reason = body.error_description ?? body.error ?? `HTTP ${response.status}`;

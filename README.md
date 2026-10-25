@@ -109,11 +109,12 @@ Login demo hanya aktif saat `DEMO_MODE=true`.
 - **Auth demo**: cookie sesi bertanda tangan (JWT HS256, HTTP-only). `src/proxy.ts` hanya pemeriksaan cepat; otorisasi sebenarnya di `src/lib/auth/dal.ts`, yang membaca ulang peran dan status akun dari database pada setiap halaman, server action, dan route handler.
 - **Billing**: `PaymentGateway` (antarmuka) dengan `SimulatedGateway`; transaksi dibuat, "dibayar", lalu langganan aktif satu periode penuh dan kuota direset (prabayar).
 - **Audit**: setiap aksi admin tercatat di `AdminAuditLog`.
+- **Pengaman panel admin di mode demo** (siapa pun bisa masuk sebagai admin): akun demo (Admin, Raka, Sari) tidak bisa disuspend atau diganti paketnya. Aturan global diperiksa sebelum disimpan: regex yang bisa membuat sistem macet ditolak (pola bersarang seperti `(a+)+` ditolak langsung, sisanya diuji pada pesan 1.000 karakter di dalam `node:vm` berbatas waktu), dan aturan yang terlalu luas ditolak bila meloloskan ≥ 2 contoh spam atau menjaring ≥ 2 contoh pesan wajar dari korpus uji (`packages/detection/src/rule-impact.ts`).
 
 ## Pengujian
 
 ```bash
-npm test          # unit test: detection (211), web (83), engine (18), shared (26), db (21), worker (5)
+npm test          # unit test: detection (238), web (83), engine (22), shared (26), db (21), worker (5)
 npm run lint && npm run typecheck && npm run build
 ```
 
@@ -149,6 +150,7 @@ Catatan produksi:
 | Landing tampil, dashboard error | `DATABASE_URL` salah, atau migrasi belum diterapkan |
 | Data demo berantakan setelah banyak mencoba | `npm run db:seed` untuk mengembalikan kondisi awal |
 | Perubahan skema tidak terbaca | `npm run db:generate` lalu mulai ulang server |
+| Database tiba-tiba tidak bisa dihubungi (`P1001`/`ECONNRESET`) setelah `npm install` | `npm install` dijalankan saat `npm run db:local` masih menyala, sehingga berkas Postgres bawaan gagal diganti. Hentikan `db:local` (Ctrl+C), jalankan `npm install` lagi, lalu nyalakan `db:local`. Data di `.local/pg-data` tidak hilang |
 
 ## Template dan tema
 

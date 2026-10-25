@@ -31,6 +31,88 @@ export interface CompiledRules {
   lexicon: Set<string>;
 }
 
+/** Pengulang regex pada posisi `at`: panjangnya dan apakah ia bisa mengulang lebih dari sekali. */
+function quantifierAt(pattern: string, at: number): { length: number; repeats: boolean } | null {
+  const char = pattern[at];
+  const lazy = pattern[at + 1] === "?" ? 1 : 0;
+  if (char === "*" || char === "+") return { length: 1 + lazy, repeats: true };
+  if (char === "?") return { length: 1 + lazy, repeats: false };
+  if (char !== "{") return null;
+  const match = /^\{(\d+)(,(\d*))?\}\??/.exec(pattern.slice(at));
+  if (!match) return null; // "{" biasa, bukan pengulang
+  const max = match[2] === undefined ? Number(match[1]) : match[3] === "" ? Infinity : Number(match[3]);
+  return { length: match[0].length, repeats: max > 1 };
+}
+
+/**
+ * Pemeriksaan statis pola yang bisa membuat mesin regex "macet" (backtracking eksponensial) pada pesan tertentu:
+ * kelompok yang diulang (`+`, `*`, `{n,}`) padahal di dalamnya ada pengulang atau alternatif lain, misalnya
+ * `(a+)+`, `(\w+\s?)*`, `(a|aa)+`; serta backreference (`\1`). Satu aturan seperti itu cukup untuk membuat
+ * setiap pemeriksaan pesan menggantung, jadi ditolak sejak disimpan.
+ */
+export function regexSafetyIssue(pattern: string): string | null {
+  const stack = [{ quantified: false, alternation: false }];
+  let i = 0;
+  while (i < pattern.length) {
+    const char = pattern[i];
+    if (char === "(") {
+      stack.push({ quantified: false, alternation: false });
+      i++;
+      if (pattern[i] === "?") {
+        i++;
+        if (pattern[i] === "<" && pattern[i + 1] !== "=" && pattern[i + 1] !== "!") {
+          const close = pattern.indexOf(">", i); // (?<nama>
+          i = close === -1 ? pattern.length : close + 1;
+        } else {
+          i += pattern[i] === "<" ? 2 : 1; // (?<= (?<! atau (?: (?= (?!
+        }
+      }
+      continue;
+    }
+    if (char === ")") {
+      const group = stack.length > 1 ? stack.pop()! : { quantified: false, alternation: false };
+      const parent = stack[stack.length - 1]!;
+      i++;
+      const quantifier = quantifierAt(pattern, i);
+      if (quantifier) {
+        if (quantifier.repeats && (group.quantified || group.alternation)) {
+          return "Regex berisiko membuat sistem macet: kelompok yang diulang berisi pengulang atau pilihan lain, misalnya (a+)+ atau (a|aa)+. Tulis ulang tanpa pengulangan bersarang, mis. [ab]+ sebagai ganti (a|b)+.";
+        }
+        parent.quantified = true;
+        i += quantifier.length;
+      }
+      if (group.quantified) parent.quantified = true;
+      if (group.alternation) parent.alternation = true;
+      continue;
+    }
+    if (char === "|") {
+      stack[stack.length - 1]!.alternation = true;
+      i++;
+      continue;
+    }
+    if (char === "\\") {
+      const next = pattern[i + 1] ?? "";
+      if (/[1-9]/.test(next) || next === "k") return "Regex tidak boleh memakai backreference (\\1, \\k<nama>).";
+      i += 2;
+    } else if (char === "[") {
+      i++;
+      if (pattern[i] === "^") i++;
+      if (pattern[i] === "]") i++; // "]" pertama di dalam kelas adalah huruf biasa
+      while (i < pattern.length && pattern[i] !== "]") i += pattern[i] === "\\" ? 2 : 1;
+      i++;
+    } else {
+      i++;
+    }
+    // Pengulang setelah satu atom (huruf, escape, atau kelas karakter).
+    const quantifier = quantifierAt(pattern, i);
+    if (quantifier) {
+      stack[stack.length - 1]!.quantified = true;
+      i += quantifier.length;
+    }
+  }
+  return null;
+}
+
 /** Periksa sebuah aturan; mengembalikan pesan kesalahan atau null bila valid. */
 export function validateRule(rule: Pick<Rule, "pattern" | "type">): string | null {
   const pattern = rule.pattern.trim();
@@ -42,6 +124,8 @@ export function validateRule(rule: Pick<Rule, "pattern" | "type">): string | nul
     } catch (error) {
       return `Regex tidak valid: ${(error as Error).message}`;
     }
+    const unsafe = regexSafetyIssue(pattern);
+    if (unsafe) return unsafe;
   }
   if (rule.type === "KEYWORD" && !compileKeyword(pattern, "global")) return "Kata kunci minimal 2 karakter huruf/angka.";
   if (rule.type === "DOMAIN" && !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(pattern)) return "Domain tidak valid (contoh: bit.ly).";

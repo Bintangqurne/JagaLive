@@ -21,7 +21,8 @@ src/fake/server.ts    server YouTube PALSU untuk menguji tanpa akun Google
 5. Hasil deteksi **dicatat dulu** dengan status *Menunggu dikirim*, baru tindakannya dikirim ke YouTube. Hasilnya per log: *Dijalankan*, *Gagal* (beserta alasannya), atau *Hanya dicatat* (aksi tandai, mode simulasi di Filter Moderasi, atau `--dry-run`).
 6. Kebijakan eskalasi sama dengan simulasi: hapus → timeout → ban. Timeout dan ban juga menghapus pesannya. Bila akun yang sama akan di-ban di halaman yang sama, timeout dilewati supaya hemat kuota.
 7. `nextPageToken` disimpan di sesi. Bila worker mati mendadak lalu dinyalakan lagi, sesi yang sama dilanjutkan tanpa memproses ulang pesan lama, dan tindakan yang belum terkirim dicoba lagi.
-8. Sesi ditutup saat siaran selesai, saat kuota jam live paket habis, saat anggaran kuota API habis, atau saat kamu menekan Ctrl+C. Durasinya masuk ke pemakaian kuota paket seperti sesi simulasi.
+8. Sesi ditutup saat chat siaran berakhir, saat stream offline lebih dari 5 menit (putus sebentar, mis. OBS dimulai ulang, tidak menutup sesi), saat kuota jam live paket habis, saat anggaran kuota API habis, atau saat kamu menekan Ctrl+C. Durasinya masuk ke pemakaian kuota paket seperti sesi simulasi. Setelah siaran selesai, worker menunggu siaran berikutnya (kecuali dengan `--once`) dan tidak membuka ulang chat yang sudah berakhir walau YouTube masih menandainya live sesaat.
+9. Galat sementara (jaringan, server YouTube atau Google, database) dicoba lagi dengan jeda yang makin panjang, sampai 1 menit. Worker hanya berhenti sendiri bila akses YouTube dicabut atau kuota habis.
 
 ## 1. Siapkan Google Cloud (sekali saja, ±15 menit)
 
@@ -97,7 +98,7 @@ Membaca chat tiap 5 detik memakai ±3.600 unit per jam, jadi kuota harian cukup 
 
 ## Uji tanpa akun Google (server palsu)
 
-Server palsu meniru API yang dipakai worker, lengkap dengan perilaku yang penting diuji: akun yang di-ban berhenti mengirim pesan, satu akun yang pesannya tidak bisa dihapus, satu galat 503 sesaat, satu jawaban 401 (memaksa penyegaran token), dan chat yang berakhir sendiri.
+Server palsu meniru API yang dipakai worker, lengkap dengan perilaku yang penting diuji: akun yang di-ban berhenti mengirim pesan, satu akun yang pesannya tidak bisa dihapus, satu galat 503 sesaat, satu jawaban 401 (memaksa penyegaran token), dan chat yang berakhir sendiri. Skenario tambahan lewat variabel lingkungan: `FAKE_OFFLINE=5-9` (stream offline pada detik ke-5 sampai ke-9), `FAKE_LINGER=1` (siaran masih tercantum live setelah chat berakhir), `FAKE_REAUTH_AT=5` (penyegaran token gagal sesaat), `FAKE_TOTAL` (jumlah pesan).
 
 ```bash
 npm run fake-youtube -w apps/worker     # terminal 1 (port 8790)

@@ -102,7 +102,7 @@ function ytChannelId(): string {
   return `UC${faker.string.alphanumeric({ length: 22 })}`;
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Filler kreator (untuk tabel admin) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ───────────────────────────── Filler kreator (untuk tabel admin) ─────────────────────────────
 
 interface FillerSpec {
   plan: "Free" | "Pro" | "Business";
@@ -152,7 +152,7 @@ const SESSION_TITLES = [
   "Main Game Indie Hidden Gem",
 ] as const;
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Builder utama â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ───────────────────────────── Builder utama ─────────────────────────────
 
 export function buildSeedData(now: Date = new Date()): SeedData {
   faker.seed(20_261_002);
@@ -231,10 +231,10 @@ export function buildSeedData(now: Date = new Date()): SeedData {
     liveSecondsUsed: 0,
   });
 
-  // â”€â”€ Kreator demo utama: Raka (Pro, sudah onboarding) â”€â”€
+  // ── Kreator demo utama: Raka (Pro, sudah onboarding) ──
   buildDemoCreator(data, now);
 
-  // â”€â”€ Filler kreator â”€â”€
+  // ── Filler kreator ──
   FILLERS.forEach((spec, i) => buildFiller(data, spec, i + 1, now));
 
   // Reputasi spammer lintas channel
@@ -246,7 +246,7 @@ export function buildSeedData(now: Date = new Date()): SeedData {
   return data;
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Raka â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ───────────────────────────── Raka ─────────────────────────────
 
 const RAKA_PERIOD_START_DAYS_AGO = 12;
 
@@ -381,7 +381,7 @@ function buildRakaSessions(
   return sessions;
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Generator log â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ───────────────────────────── Generator log ─────────────────────────────
 
 interface SpammerPersona {
   id: string;
@@ -416,7 +416,7 @@ function generateSessionLogs(opts: SessionLogOptions): {
   const violations = new Map<string, number>();
   const lastEventAt = new Map<string, number>();
 
-  // Serangan: semua kejadian rapat dalam jendela 4â€“6 menit; sesi biasa menyebar.
+  // Serangan: semua kejadian rapat dalam jendela 4–6 menit; sesi biasa menyebar.
   const attackStart = startedAt.getTime() + Math.floor(spanMs * faker.number.float({ min: 0.25, max: 0.7 }));
   const attackWindow = faker.number.int({ min: 4, max: 6 }) * MINUTE;
 
@@ -526,7 +526,7 @@ function generateSessionLogs(opts: SessionLogOptions): {
   return { logs };
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Filler â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ───────────────────────────── Filler ─────────────────────────────
 
 function buildFiller(data: SeedData, spec: FillerSpec, n: number, now: Date): void {
   const key = String(n).padStart(2, "0");
@@ -670,7 +670,7 @@ function paidTx(
   };
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Reputasi & audit â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ───────────────────────────── Reputasi & audit ─────────────────────────────
 
 function buildReputations(data: SeedData): void {
   const perAuthor = new Map<string, { count: number; last: Date }>();
