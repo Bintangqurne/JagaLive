@@ -1,14 +1,21 @@
-import { Info } from 'lucide-react';
+import { Check } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 
-import { Button } from '@/components/marketing/ui/button';
-import { Input } from '@/components/marketing/ui/input';
+import { GoogleButton } from '@/components/auth/google-button';
+import { getAuthState, homePathFor } from '@/lib/auth/dal';
+import { googleConfig } from '@/lib/auth/google';
 
 export const metadata: Metadata = { title: 'Daftar' };
 
-// Pendaftaran sengaja ditutup selama masih demo; form tampil sebagai gambaran alur ke depan.
-export default function RegisterPage() {
+const BENEFITS = ['Gratis 10 jam live per bulan (paket Free)', 'Tanpa kartu kredit', 'Hubungkan channel YouTube-mu di langkah berikutnya'];
+
+// Pendaftaran memakai akun Google: tanpa password baru, dan akun yang sama nanti dipakai menghubungkan channel YouTube.
+export default async function RegisterPage() {
+  const { user } = await getAuthState().catch(() => ({ user: null }));
+  if (user) redirect(homePathFor(user));
+
   return (
     <>
       <div className="space-y-1">
@@ -17,21 +24,16 @@ export default function RegisterPage() {
       </div>
 
       <div className="mt-6 space-y-6">
-        <div className="bg-secondary/20 text-accent-foreground flex items-start gap-2 rounded-md px-3 py-2 text-xs">
-          <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <span>
-            Pendaftaran belum dibuka karena JagaLive masih berupa demo. Gunakan akun demo di halaman masuk untuk
-            mencoba semua fitur.
-          </span>
-        </div>
+        <ul className="space-y-2 text-xs">
+          {BENEFITS.map((benefit) => (
+            <li key={benefit} className="flex items-center gap-2">
+              <Check className="text-primary size-4 shrink-0" aria-hidden="true" />
+              {benefit}
+            </li>
+          ))}
+        </ul>
 
-        <form className="space-y-3">
-          <Input disabled placeholder="Nama lengkap" aria-label="Nama lengkap" />
-          <Input disabled type="email" placeholder="Email" aria-label="Email" />
-          <Button type="button" disabled className="h-10 w-full">
-            Daftar (segera hadir)
-          </Button>
-        </form>
+        <GoogleButton label="Daftar dengan Google" enabled={googleConfig() !== null} />
 
         <p className="text-muted-foreground text-center text-xs">
           Sudah punya akun?{' '}

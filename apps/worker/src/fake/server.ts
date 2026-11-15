@@ -170,6 +170,18 @@ const server = createServer(async (req, res) => {
       ...(form.get("grant_type") === "authorization_code" ? { refresh_token: "fake-refresh" } : {}),
     });
   }
+  // Profil OpenID Connect untuk "Masuk dengan Google" di web.
+  if (route === "GET /userinfo") {
+    const auth = req.headers.authorization?.replace(/^Bearer /, "") ?? "";
+    if (!tokens.has(auth)) return json(res, 401, { error: "invalid_token" });
+    return json(res, 200, {
+      sub: process.env.FAKE_GOOGLE_SUB ?? "google-sub-1",
+      email: process.env.FAKE_GOOGLE_EMAIL ?? "kreator.baru@gmail.com",
+      email_verified: process.env.FAKE_GOOGLE_UNVERIFIED !== "1",
+      name: process.env.FAKE_GOOGLE_NAME ?? "Kreator Baru",
+      picture: null,
+    });
+  }
   if (route === "GET /_state") return json(res, 200, { ...state, listCalls });
   if (route === "POST /_end") {
     state.ended = true;

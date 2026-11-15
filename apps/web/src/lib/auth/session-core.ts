@@ -53,6 +53,47 @@ export async function decryptSession(token: string | undefined, secret?: string)
   }
 }
 
+// ───────────────────────────── State OAuth Google ─────────────────────────────
+
+/** Cookie sementara selama pengguna berada di halaman izin Google (state + PKCE). */
+export const OAUTH_COOKIE = "jagalive_oauth";
+export const OAUTH_MAX_AGE_SECONDS = 10 * 60;
+
+export interface OAuthState {
+  /** Nilai acak yang harus kembali utuh dari Google (anti-CSRF). */
+  state: string;
+  /** PKCE code_verifier. */
+  verifier: string;
+  /** "login" = masuk dengan Google; "youtube" = menghubungkan channel YouTube. */
+  purpose: "login" | "youtube";
+}
+
+export async function signOAuthState(payload: OAuthState, secret?: string): Promise<string> {
+  return new SignJWT({ typ: "oauth", state: payload.state, verifier: payload.verifier, purpose: payload.purpose })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime(`${OAUTH_MAX_AGE_SECONDS}s`)
+    .sign(getKey(secret));
+}
+
+/** Payload state OAuth bila token sah, belum kedaluwarsa, dan memang token state (bukan token sesi). */
+export async function verifyOAuthState(token: string | undefined, secret?: string): Promise<OAuthState | null> {
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, getKey(secret), { algorithms: ["HS256"] });
+    const { typ, state, verifier, purpose } = payload;
+    if (typ !== "oauth" || typeof state !== "string" || typeof verifier !== "string") return null;
+    if (purpose !== "login" && purpose !== "youtube") return null;
+    return { state, verifier, purpose };
+  } catch {
+    return null;
+  }
+}
+
+export function oauthCookieOptions() {
+  return { ...sessionCookieOptions(), maxAge: OAUTH_MAX_AGE_SECONDS };
+}
+
 export function sessionCookieOptions() {
   return {
     httpOnly: true,

@@ -86,6 +86,9 @@ Landing page tetap tampil tanpa database (harga memakai definisi bawaan yang sam
 | `DEMO_MODE` | `true` mengaktifkan login demo dan Live Simulasi |
 | `NEXT_PUBLIC_APP_URL` | URL publik situs (dipakai sitemap, robots, metadata) |
 | `DATABASE_POOL_MAX` | Opsional: ukuran pool koneksi per proses (bawaan 10 lokal, 3 di Vercel) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Masuk/Daftar dengan Google: klien OAuth jenis **Web application** (berbeda dari klien Desktop worker) dengan *Authorized redirect URI* `<NEXT_PUBLIC_APP_URL>/api/auth/google/callback` |
+| `ADMIN_EMAILS` | Opsional: email (dipisah koma) yang otomatis menjadi admin saat masuk dengan Google |
+| `GOOGLE_REDIRECT_URI` | Opsional: menimpa redirect URI bila berbeda dari `NEXT_PUBLIC_APP_URL` |
 | `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` | Hanya untuk worker: klien OAuth "Desktop app" dari Google Cloud (lihat `apps/worker/README.md`) |
 
 Perintah lain: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run db:studio`. Setelah mengubah `packages/db/prisma/schema.prisma`, buat migrasi dengan `npm run db:migrate`.
@@ -107,6 +110,7 @@ Login demo hanya aktif saat `DEMO_MODE=true`.
 - **Live Simulasi**: `MockProvider` membangkitkan chat deterministik (pesan ke-n = f(seed, n)) lewat antarmuka `LiveChatProvider`. Route SSE memproses pesan, tiap pesan diklaim atomik lewat `LiveSession.processedUntil` sehingga dua tab tidak menggandakan log. Kuota jam live dihitung dari durasi sesi.
 - **Worker YouTube**: memakai inti yang sama (`packages/engine`) dengan Live Simulasi. Log ditulis dulu (status *Menunggu dikirim*), baru tindakan dikirim ke YouTube, dan hasilnya (*Dijalankan*/*Gagal*/*Hanya dicatat*) disimpan per log. `nextPageToken` disimpan di sesi supaya worker yang dinyalakan ulang melanjutkan tanpa memproses ulang. Web dan worker hanya berbagi database: worker menulis chat terbaru (`LiveChatMessage`, 300 pesan per sesi, dihapus saat sesi selesai) dan detaknya (`WorkerHeartbeat`); dashboard mengirim perintah sebagai data (aksi manual = log *Menunggu dikirim*, Undo = `unbanStatus`, Mulai pantau/Berhenti = sesi dibuat/ditutup) yang diperiksa worker tiap detik. Alasan setiap sesi berakhir tersimpan di `LiveSession.endReason`.
 - **Deteksi banjir**: teks kembar dari banyak akun baru ditindak bila juga punya ciri promosi (ajakan, kontak, iming-iming uang, tautan) atau sinyal aturan, supaya penonton asli yang kompak ("selamat ulang tahun bang") tidak ikut terhapus.
+- **Masuk dengan Google**: OAuth 2.0 *authorization code* + PKCE tanpa SDK (`src/lib/auth/google.ts`, route `/api/auth/google/start` dan `/callback`). State disimpan di cookie bertanda tangan 10 menit; akun dicocokkan lewat ID Google lalu email terverifikasi; akun baru mendapat paket Free dan masuk wizard onboarding. Login demo tetap tersedia selama `DEMO_MODE=true`.
 - **Auth demo**: cookie sesi bertanda tangan (JWT HS256, HTTP-only). `src/proxy.ts` hanya pemeriksaan cepat; otorisasi sebenarnya di `src/lib/auth/dal.ts`, yang membaca ulang peran dan status akun dari database pada setiap halaman, server action, dan route handler.
 - **Billing**: `PaymentGateway` (antarmuka) dengan `SimulatedGateway`; transaksi dibuat, "dibayar", lalu langganan aktif satu periode penuh dan kuota direset (prabayar).
 - **Audit**: setiap aksi admin tercatat di `AdminAuditLog`.

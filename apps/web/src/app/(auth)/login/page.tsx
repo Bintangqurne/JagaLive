@@ -1,13 +1,15 @@
 import { DEMO_ACCOUNT_KEYS, DEMO_ACCOUNTS, type DemoAccountKey } from '@jagalive/shared';
-import { AlertTriangle, Globe } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
+import { GoogleButton } from '@/components/auth/google-button';
 import { Button } from '@/components/marketing/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { loginAs } from '@/lib/auth/actions';
 import { getAuthState, homePathFor } from '@/lib/auth/dal';
+import { googleConfig } from '@/lib/auth/google';
 import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Masuk' };
@@ -50,6 +52,12 @@ const ERROR_COPY: Record<string, string> = {
   secret:
     'SESSION_SECRET belum diisi (wajib minimal 32 karakter saat production). Isi di .env, contoh membuatnya: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'base64url\'))"',
   db: 'Database belum terhubung. Jalankan "npm run db:local" (atau isi DATABASE_URL di .env), lalu "npm run db:deploy" dan "npm run db:seed".',
+  'google-config': 'Masuk dengan Google belum dikonfigurasi: isi GOOGLE_CLIENT_ID dan GOOGLE_CLIENT_SECRET di .env.',
+  'google-denied': 'Masuk dengan Google dibatalkan.',
+  'google-state': 'Sesi masuk kedaluwarsa atau tidak valid. Silakan coba lagi.',
+  'google-failed': 'Gagal masuk dengan Google. Coba lagi beberapa saat lagi.',
+  'google-unverified': 'Email akun Google ini belum diverifikasi oleh Google.',
+  'google-linked': 'Email ini sudah terhubung ke akun Google lain.',
 };
 
 export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
@@ -100,20 +108,13 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
           </div>
         ) : null}
 
-        <Button
-          variant="muted"
-          disabled
-          className="text-muted-foreground flex h-10 w-full items-center justify-center gap-3 text-base"
-        >
-          <Globe className="size-4.5" aria-hidden="true" />
-          Google (segera hadir)
-        </Button>
+        <GoogleButton label="Masuk dengan Google" enabled={googleConfig() !== null} />
 
         <Separator className="bg-input" />
 
         {demoEnabled ? (
           <div className="space-y-3">
-            <p className="text-xs">Pilih akun demo:</p>
+            <p className="text-xs">Atau coba akun demo:</p>
             {DEMO_ACCOUNT_KEYS.map((key) => {
               const style = ACCOUNT_STYLE[key];
               return (
@@ -147,9 +148,7 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
             })}
           </div>
         ) : (
-          <p className="text-muted-foreground text-xs">
-            Login demo sedang dinonaktifkan. Masuk dengan Google akan tersedia pada versi berikutnya.
-          </p>
+          <p className="text-muted-foreground text-xs">Login demo sedang dinonaktifkan.</p>
         )}
 
         <p className="text-muted-foreground text-center text-xs">

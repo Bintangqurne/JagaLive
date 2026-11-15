@@ -124,6 +124,8 @@ model User {
   id                    String     @id @default(cuid())
   name                  String
   email                 String     @unique
+  /// ID akun Google (klaim `sub`) untuk Login dengan Google; null untuk akun demo hasil seed.
+  googleId              String?    @unique
   image                 String?
   role                  Role       @default(CREATOR)
   status                UserStatus @default(ACTIVE)
