@@ -1,6 +1,6 @@
-import { BOT_HANDLE, PRODUCT_NAME } from "@jagalive/shared";
+import { PRODUCT_NAME } from "@jagalive/shared";
 
-export const KEY_PROMISE = "Kami tidak pernah meminta akses untuk mengubah channel kamu.";
+export const KEY_PROMISE = "Kami tidak pernah mengubah video atau pengaturan channel kamu.";
 
 export const PROBLEM_STATS = [
   {
@@ -29,12 +29,12 @@ export const PROBLEM_STATS = [
 
 export const STEPS = [
   {
-    title: "Login",
-    description: "Masuk dengan Google (akses baca saja) lalu pilih channelmu. Kepemilikan channel terverifikasi otomatis.",
+    title: "Daftar",
+    description: "Masuk dengan akun Google, tanpa membuat password baru.",
   },
   {
-    title: "Tambah bot moderator",
-    description: `Jadikan ${BOT_HANDLE} moderator channelmu di YouTube Studio. Cukup satu menit, lengkap dengan panduan bergambar.`,
+    title: "Hubungkan channel",
+    description: "Beri izin moderasi YouTube lalu pilih channelmu. Kepemilikan channel terverifikasi otomatis, dan izin bisa dicabut kapan saja.",
   },
   {
     title: "Atur filter",
@@ -82,7 +82,7 @@ export const FEATURES = [
 export const FAQ = [
   {
     q: "Apakah akun YouTube saya aman?",
-    a: `${KEY_PROMISE} Saat login, kami hanya meminta izin baca saja untuk membuktikan kepemilikan channel dan mendeteksi saat kamu live. Penghapusan pesan dilakukan oleh akun bot ${BOT_HANDLE} yang kamu tunjuk sendiri sebagai moderator, dan bisa kamu cabut kapan saja dari YouTube Studio.`,
+    a: `${KEY_PROMISE} Masuk hanya memakai nama dan email Google-mu. Saat menghubungkan channel, kami meminta izin moderasi YouTube yang dipakai untuk membaca live chat serta menghapus spam dan memberi timeout/ban pada akun pelanggar, tidak untuk hal lain. Izin itu disimpan terenkripsi dan bisa kamu cabut kapan saja lewat tombol Putuskan channel atau halaman izin akun Google.`,
   },
   {
     q: "Bagaimana kalau pesan penonton biasa ikut terhapus?",

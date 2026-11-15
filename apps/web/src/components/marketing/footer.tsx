@@ -42,8 +42,8 @@ const Footer = () => {
         </div>
 
         <Logo
-          className="mt-20 justify-center gap-3 text-3xl lg:mt-30"
-          iconClassName="w-10"
+          className="mt-20 justify-center lg:mt-30"
+          iconClassName="h-12 lg:h-16"
         />
 
         <h2 className="my-8 text-2xl lg:my-6 lg:text-5xl">
@@ -160,8 +160,8 @@ const GradientSVG = (props: React.SVGProps<SVGSVGElement>) => {
           y2={919.52}
           gradientUnits="userSpaceOnUse"
         >
-          <stop offset={0} stopColor="#9D83E7" />
-          <stop offset={0.582} stopColor="#E74548" />
+          <stop offset={0} stopColor="#4C8DFF" />
+          <stop offset={0.582} stopColor="#FD6118" />
         </linearGradient>
         <linearGradient
           id="b"
@@ -171,8 +171,8 @@ const GradientSVG = (props: React.SVGProps<SVGSVGElement>) => {
           y2={919.427}
           gradientUnits="userSpaceOnUse"
         >
-          <stop stopColor="#10CBF4" />
-          <stop offset={1} stopColor="#10CBF4" stopOpacity={0} />
+          <stop stopColor="#38A3FF" />
+          <stop offset={1} stopColor="#38A3FF" stopOpacity={0} />
         </linearGradient>
         <linearGradient
           id="c"
@@ -182,9 +182,9 @@ const GradientSVG = (props: React.SVGProps<SVGSVGElement>) => {
           y2={839.434}
           gradientUnits="userSpaceOnUse"
         >
-          <stop stopColor="#9259ED" />
-          <stop offset={0.514} stopColor="#CF54EE" />
-          <stop offset={1} stopColor="#FB8684" />
+          <stop stopColor="#0567FB" />
+          <stop offset={0.514} stopColor="#3D86FF" />
+          <stop offset={1} stopColor="#FF8A4C" />
         </linearGradient>
         <linearGradient
           id="d"
@@ -194,8 +194,8 @@ const GradientSVG = (props: React.SVGProps<SVGSVGElement>) => {
           y2={534.962}
           gradientUnits="userSpaceOnUse"
         >
-          <stop stopColor="#B956EE" />
-          <stop offset={1} stopColor="#9672FF" />
+          <stop stopColor="#2F7BFF" />
+          <stop offset={1} stopColor="#6EA8FF" />
         </linearGradient>
         <linearGradient
           id="f"
@@ -205,8 +205,8 @@ const GradientSVG = (props: React.SVGProps<SVGSVGElement>) => {
           y2={590.241}
           gradientUnits="userSpaceOnUse"
         >
-          <stop stopColor="#00C7F9" />
-          <stop offset={1} stopColor="#FF474A" />
+          <stop stopColor="#38A3FF" />
+          <stop offset={1} stopColor="#FF8A4C" />
         </linearGradient>
         <filter
           id="e"

@@ -102,8 +102,8 @@ function GradientSVG({ ...props }: SVGProps) {
           y2={1198.11}
           gradientUnits="userSpaceOnUse"
         >
-          <stop offset={0} stopColor="#9D83E7" />
-          <stop offset={0.516} stopColor="#D445E7" />
+          <stop offset={0} stopColor="#4C8DFF" />
+          <stop offset={0.516} stopColor="#0567FB" />
         </linearGradient>
         <linearGradient
           id="b"
@@ -113,8 +113,8 @@ function GradientSVG({ ...props }: SVGProps) {
           y2={1197.77}
           gradientUnits="userSpaceOnUse"
         >
-          <stop stopColor="#10CBF4" />
-          <stop offset={1} stopColor="#10CBF4" stopOpacity={0} />
+          <stop stopColor="#38A3FF" />
+          <stop offset={1} stopColor="#38A3FF" stopOpacity={0} />
         </linearGradient>
         <linearGradient
           id="c"
@@ -124,9 +124,9 @@ function GradientSVG({ ...props }: SVGProps) {
           y2={575.628}
           gradientUnits="userSpaceOnUse"
         >
-          <stop stopColor="#9259ED" />
-          <stop offset={0.514} stopColor="#CF54EE" />
-          <stop offset={1} stopColor="#FB8684" />
+          <stop stopColor="#0567FB" />
+          <stop offset={0.514} stopColor="#3D86FF" />
+          <stop offset={1} stopColor="#FF8A4C" />
         </linearGradient>
         <linearGradient
           id="d"
@@ -136,8 +136,8 @@ function GradientSVG({ ...props }: SVGProps) {
           y2={757.516}
           gradientUnits="userSpaceOnUse"
         >
-          <stop stopColor="#B956EE" />
-          <stop offset={1} stopColor="#9672FF" />
+          <stop stopColor="#2F7BFF" />
+          <stop offset={1} stopColor="#6EA8FF" />
         </linearGradient>
         <linearGradient
           id="f"
@@ -147,9 +147,9 @@ function GradientSVG({ ...props }: SVGProps) {
           y2={477.618}
           gradientUnits="userSpaceOnUse"
         >
-          <stop stopColor="#FB07FF" />
-          <stop offset={0.505} stopColor="#FF6847" />
-          <stop offset={1} stopColor="#FF474A" />
+          <stop stopColor="#0567FB" />
+          <stop offset={0.505} stopColor="#FD6118" />
+          <stop offset={1} stopColor="#FF8A4C" />
         </linearGradient>
         <filter
           id="e"

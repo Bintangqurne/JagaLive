@@ -1,60 +1,61 @@
 /*
- * Tema halaman marketing: token dan utilitas asli template Plasma, tanpa perubahan.
+ * Tema halaman marketing: token dan utilitas asli template Plasma; warnanya disesuaikan dengan logo JagaLive.
  * Token hanya ditimpa saat ada elemen `.surface-marketing` di halaman, sehingga
  * dashboard dan admin tetap memakai tema asli template admin (lihat globals.css).
  * `:root.dark:has(...)` sengaja lebih spesifik daripada `.dark` agar mode gelap menang.
  */
 
 :root:has(.surface-marketing) {
-  --background: oklch(0.87 0.02 320);
-  --foreground: oklch(0.05 0.02 290);
-  --card-foreground: oklch(0.05 0.02 290);
-  --card: oklch(0.95 0.01 320);
-  --popover-foreground: oklch(0.05 0.02 290);
-  --popover: oklch(0.95 0.01 320);
-  --primary: oklch(0.05 0.02 290);
+  /* Warna merek dari logo: biru #0567FB (utama) dan oranye #FD6118 (aksen). Rona netral mengikuti biru. */
+  --background: oklch(0.87 0.02 260);
+  --foreground: oklch(0.05 0.02 260);
+  --card-foreground: oklch(0.05 0.02 260);
+  --card: oklch(0.95 0.01 260);
+  --popover-foreground: oklch(0.05 0.02 260);
+  --popover: oklch(0.95 0.01 260);
+  --primary: oklch(0.562 0.234 260.6);
   --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.62 0.18 280);
-  --secondary-foreground: oklch(0.05 0.02 290);
-  --muted: oklch(0.15 0.03 50 / 0.08);
-  --muted-foreground: oklch(0.35 0.03 50);
-  --accent: oklch(0.96 0.01 320);
-  --accent-foreground: oklch(0.08 0.02 290);
+  --secondary: oklch(0.687 0.204 40.6);
+  --secondary-foreground: oklch(0.05 0.02 260);
+  --muted: oklch(0.15 0.03 260 / 0.08);
+  --muted-foreground: oklch(0.35 0.03 260);
+  --accent: oklch(0.96 0.01 260);
+  --accent-foreground: oklch(0.08 0.02 260);
   --destructive: oklch(0.604 0.191 22.216);
   --border: oklch(0.84 0.01 240);
-  --input: oklch(0.75 0.02 50);
-  --ring: oklch(0.84 0.01 50);
+  --input: oklch(0.75 0.02 250);
+  --ring: oklch(0.562 0.234 260.6 / 50%);
 
-  --chart-1: oklch(0.58 0.2 285);
-  --chart-2: oklch(0.65 0.25 320);
-  --chart-3: oklch(0.72 0.15 25);
+  --chart-1: oklch(0.562 0.234 260.6);
+  --chart-2: oklch(0.687 0.204 40.6);
+  --chart-3: oklch(0.78 0.16 65);
   --chart-4: oklch(0.5 0.15 240);
   --chart-5: oklch(0.5 0.15 240);
 }
 
 :root.dark:has(.surface-marketing) {
-  --background: oklch(0.05 0.02 290);
+  --background: oklch(0.05 0.02 260);
   --foreground: oklch(1 0 0);
   --card: oklch(0.02 0 0);
   --card-foreground: oklch(1 0 0);
   --popover: oklch(0.02 0 0);
   --popover-foreground: oklch(1 0 0);
-  --primary: oklch(1 0 0);
-  --primary-foreground: oklch(0.08 0.02 290);
-  --secondary: oklch(0.52 0.16 280);
+  --primary: oklch(0.6 0.22 260.6);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.7 0.19 41);
   --secondary-foreground: oklch(1 0 0);
   --muted: oklch(0.93 0.02 240 / 0.08);
   --muted-foreground: oklch(0.73 0.01 240);
-  --accent: oklch(0.08 0.02 285);
+  --accent: oklch(0.08 0.02 260);
   --accent-foreground: oklch(0.94 0.01 240);
   --destructive: oklch(0.604 0.191 22.216);
   --border: oklch(0.15 0.01 240);
   --input: oklch(0.32 0.01 240);
-  --ring: oklch(0.2 0.01 240);
+  --ring: oklch(0.6 0.22 260.6 / 50%);
 
-  --chart-1: oklch(0.58 0.2 285);
-  --chart-2: oklch(0.65 0.25 320);
-  --chart-3: oklch(0.72 0.15 25);
+  --chart-1: oklch(0.62 0.21 260.6);
+  --chart-2: oklch(0.72 0.19 41);
+  --chart-3: oklch(0.8 0.15 65);
   --chart-4: oklch(0.5 0.15 240);
   --chart-5: oklch(0.5 0.15 240);
 }
@@ -73,8 +74,9 @@
   @apply py-15 md:py-20 lg:py-24;
 }
 
+/* Biru lalu oranye seperti logo; zona peralihan dibuat sempit supaya tidak muncul warna keunguan di tengah. */
 @utility text-gradient {
-  @apply bg-gradient-to-r from-[var(--chart-1)] via-[var(--chart-2)] to-[var(--chart-3)] bg-clip-text text-transparent;
+  @apply bg-gradient-to-r from-[var(--chart-1)] from-35% via-[var(--chart-2)] via-65% to-[var(--chart-3)] bg-clip-text text-transparent;
 }
 
 /* Transisi pergantian tema (toggle tema Plasma). */

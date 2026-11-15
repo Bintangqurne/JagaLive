@@ -16,7 +16,7 @@ const source = `
 
 ## Yang tidak kami lakukan
 
-- Kami **tidak pernah meminta akses untuk mengubah channel kamu**. Izin login hanya baca saja.
+- Kami **tidak pernah mengubah video atau pengaturan channel kamu**. Izin moderasi YouTube hanya dipakai untuk membaca live chat dan menindak spam, disimpan terenkripsi, dan bisa dicabut kapan saja.
 - Kami tidak menyimpan pesan live chat yang tidak ditindak.
 - Kami tidak menjual data ke pihak ketiga.
 

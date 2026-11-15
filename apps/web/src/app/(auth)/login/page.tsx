@@ -27,8 +27,8 @@ const ACCOUNT_STYLE: Record<DemoAccountKey, AccountStyle> = {
     name: 'Raka Pratama',
     role: 'Kreator · paket Pro',
     description: 'Sudah onboarding, punya 15 sesi live dan ratusan log moderasi.',
-    // Ungu bawaan desain (chart-1 Plasma)
-    glow: '[--glow:oklch(0.58_0.2_285)]',
+    // Biru logo JagaLive
+    glow: '[--glow:oklch(0.562_0.234_260.6)]',
   },
   newCreator: {
     name: 'Sari Nasution',
@@ -41,7 +41,7 @@ const ACCOUNT_STYLE: Record<DemoAccountKey, AccountStyle> = {
     name: 'Admin JagaLive',
     role: 'Admin',
     description: 'Panel bisnis, pengguna, paket, transaksi, dan aturan deteksi.',
-    glow: '[--glow:oklch(0.64_0.24_25)]',
+    glow: '[--glow:oklch(0.687_0.204_40.6)]',
   },
 };
 const ERROR_COPY: Record<string, string> = {

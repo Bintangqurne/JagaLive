@@ -51,7 +51,7 @@ const Navbar = () => {
   return (
     <header className="lg:border-b">
       <div className="relative z-50 container-marketing flex h-[var(--header-height)] items-center justify-between gap-4">
-        <Logo className="w-47" />
+        <Logo className="w-47" iconClassName="h-9" />
 
         <NavigationMenu viewport={false} className="hidden lg:block">
           <NavigationMenuList className="gap-4 xl:gap-8">

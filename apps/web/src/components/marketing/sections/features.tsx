@@ -114,12 +114,12 @@ const ITEMS = [
     ),
   },
   {
-    title: 'Akses Baca Saja',
-    desc: 'Kami tidak pernah meminta akses untuk mengubah channel kamu.',
+    title: 'Izin Seperlunya',
+    desc: 'Hanya untuk menindak live chat. Video dan pengaturan channel tidak pernah diubah, dan izin bisa dicabut kapan saja.',
     visual: (
       <div className="flex flex-col items-center gap-2 text-xs">
         <ShieldCheck className="size-9" />
-        <code className="bg-muted rounded-md border px-2 py-1">youtube.readonly</code>
+        <code className="bg-muted rounded-md border px-2 py-1">youtube.force-ssl</code>
       </div>
     ),
   },
