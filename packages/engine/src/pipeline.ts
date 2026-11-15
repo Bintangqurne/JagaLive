@@ -4,11 +4,12 @@ import {
   EmergencyMonitor,
   FloodTracker,
   hasPromoCue,
-  heuristicClassifier,
   withExtraSignals,
   type AnalysisContext,
   type AnalysisResult,
+  type Classifier,
 } from "@jagalive/detection";
+import { defaultAiClassifier } from "./judol-classifier";
 
 /**
  * Urutan penilaian satu pesan, dikumpulkan di satu tempat agar mudah dites dan konsisten:
@@ -27,6 +28,8 @@ export interface PipelineConfig {
   emergencyMode: boolean;
   /** Paket memiliki deteksi AI. */
   aiDetection: boolean;
+  /** Penilai AI. Bawaan: model judol bila JUDOL_ML_URL diisi, selain itu heuristik bawaan. */
+  classifier?: Classifier;
   /** Mode Darurat yang sedang berjalan (ms epoch) dan deteksi terbaru, untuk melanjutkan antar-batch. */
   emergencyUntil?: number | null;
   recentDetections?: readonly number[];
@@ -85,7 +88,7 @@ export class MessagePipeline {
     }
 
     if (config.aiDetection && !this.isWhitelisted(message.authorId)) {
-      result = await classifyResult(message.text, result, heuristicClassifier, {
+      result = await classifyResult(message.text, result, config.classifier ?? defaultAiClassifier(), {
         grayZoneOnly: { minBaseSignal: 0.15 },
         maxStrength: 0.85,
       });

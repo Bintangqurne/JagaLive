@@ -1,3 +1,4 @@
+export * from "./judol-classifier";
 export * from "./pipeline";
 export * from "./moderate";
 export * from "./persist";
