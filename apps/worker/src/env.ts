@@ -38,3 +38,23 @@ export function googleConfig(): GoogleConfig {
     tokenUrl: process.env.YOUTUBE_TOKEN_URL ?? "https://oauth2.googleapis.com/token",
   };
 }
+
+/**
+ * Klien OAuth "Web application" milik web JagaLive (GOOGLE_CLIENT_ID/SECRET). Izin yang diberikan kreator lewat tombol
+ * "Hubungkan YouTube" diterbitkan untuk klien ini, jadi worker mode multi-channel harus memakai klien yang sama untuk
+ * memperbarui token.
+ */
+export function webGoogleConfig(): GoogleConfig {
+  const clientId = process.env.GOOGLE_CLIENT_ID ?? "";
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET ?? "";
+  if (!clientId || !clientSecret) {
+    throw new Error("GOOGLE_CLIENT_ID dan GOOGLE_CLIENT_SECRET (klien Web application yang sama dengan web) belum diatur di .env.");
+  }
+  return {
+    clientId,
+    clientSecret,
+    apiBase: (process.env.YOUTUBE_API_BASE ?? "https://www.googleapis.com/youtube/v3").replace(/\/$/, ""),
+    authUrl: process.env.GOOGLE_AUTH_URL ?? "https://accounts.google.com/o/oauth2/v2/auth",
+    tokenUrl: process.env.GOOGLE_TOKEN_URL ?? process.env.YOUTUBE_TOKEN_URL ?? "https://oauth2.googleapis.com/token",
+  };
+}

@@ -30,8 +30,10 @@ import { TokenError } from "./youtube/token";
  */
 
 export interface WorkerOptions {
-  /** Email akun JagaLive pemilik channel (pengaturan moderasi diambil dari channel akun ini). */
-  email: string;
+  /** Mode lokal: email akun JagaLive pemilik channel (pengaturan moderasi diambil dari channel akun ini). */
+  email?: string;
+  /** Mode multi-channel: ID channel JagaLive yang dipantau (diisi supervisor). */
+  channelId?: string;
   /** Pantau video tertentu, bukan siaran aktif milik akun yang login (mis. channel lain tempat akun ini moderator). */
   videoId?: string;
   /** Catat saja, tanpa menghapus/timeout/ban di YouTube. */
@@ -167,7 +169,7 @@ export class LiveWorker {
   async run(): Promise<void> {
     const channel = await this.findChannel();
     this.channelId = channel.id;
-    this.log(`Channel JagaLive: ${channel.title} (pemilik ${this.options.email})${this.options.dryRun ? " · MODE UJI: tanpa tindakan di YouTube" : ""}`);
+    this.log(`Channel JagaLive: ${channel.title} (pemilik ${channel.owner})${this.options.dryRun ? " · MODE UJI: tanpa tindakan di YouTube" : ""}`);
     try {
       await this.loop(channel.id);
     } catch (error) {
@@ -263,15 +265,24 @@ export class LiveWorker {
     }
   }
 
-  private async findChannel() {
+  private async findChannel(): Promise<{ id: string; title: string; owner: string }> {
+    if (this.options.channelId) {
+      const channel = await prisma.channel.findUnique({
+        where: { id: this.options.channelId },
+        select: { id: true, title: true, user: { select: { email: true } } },
+      });
+      if (!channel) throw new Error(`Channel ${this.options.channelId} tidak ditemukan.`);
+      return { id: channel.id, title: channel.title, owner: channel.user.email };
+    }
+    const email = this.options.email ?? "";
     const user = await prisma.user.findUnique({
-      where: { email: this.options.email.toLowerCase() },
+      where: { email: email.toLowerCase() },
       select: { role: true, channels: { select: { id: true, title: true }, orderBy: { createdAt: "asc" }, take: 1 } },
     });
-    if (!user) throw new Error(`Akun JagaLive dengan email ${this.options.email} tidak ditemukan.`);
+    if (!user) throw new Error(`Akun JagaLive dengan email ${email} tidak ditemukan.`);
     const channel = user.channels[0];
-    if (!channel) throw new Error(`Akun ${this.options.email} belum menghubungkan channel (selesaikan onboarding di web dulu).`);
-    return channel;
+    if (!channel) throw new Error(`Akun ${email} belum menghubungkan channel (selesaikan onboarding di web dulu).`);
+    return { ...channel, owner: email };
   }
 
   private findTarget(): Promise<LiveChatTarget | null> {

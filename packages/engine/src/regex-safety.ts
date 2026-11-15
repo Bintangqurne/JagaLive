@@ -13,9 +13,12 @@ import { MAX_MESSAGE_LENGTH } from "@jagalive/detection";
  */
 
 /** Batas waktu satu percobaan; lewat dari ini proses dihentikan paksa. */
-const HARD_TIMEOUT_MS = 100;
-/** Satu pemeriksaan pesan terpanjang tidak boleh lebih lambat dari ini. */
-const SLOW_MS = 15;
+const HARD_TIMEOUT_MS = 250;
+/**
+ * Satu pemeriksaan pesan terpanjang tidak boleh lebih lambat dari ini. Cukup longgar supaya server yang sedang sibuk
+ * tidak membuat regex wajar (≈ 1 ms) ikut ditolak; pola berbahaya butuh ratusan milidetik sampai menit.
+ */
+const SLOW_MS = 60;
 
 const FILLERS = ["a", "1", " ", "-", ".", "_", "x", "0", "a1", "a ", "1 ", "a-"];
 

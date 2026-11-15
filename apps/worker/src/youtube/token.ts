@@ -105,7 +105,8 @@ export class TokenProvider {
   constructor(
     private readonly config: GoogleConfig,
     private token: StoredToken,
-    private readonly file: string | null,
+    /** Berkas token (mode lokal), fungsi penyimpan (mis. ke database bila Google memberi refresh token baru), atau null. */
+    private readonly store: string | ((token: StoredToken) => Promise<void>) | null,
     private readonly fetchImpl: typeof fetch = fetch,
   ) {}
 
@@ -125,7 +126,8 @@ export class TokenProvider {
           expiresAt: Date.now() + (body.expires_in ?? 3600) * 1000,
           refreshToken: body.refresh_token ?? this.token.refreshToken,
         };
-        if (this.file) await writeToken(this.file, this.token);
+        if (typeof this.store === "string") await writeToken(this.store, this.token);
+        else if (this.store && body.refresh_token) await this.store(this.token);
         return body.access_token!;
       } finally {
         this.refreshing = null;

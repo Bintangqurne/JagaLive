@@ -4,6 +4,15 @@ Worker ini memoderasi **live chat YouTube sungguhan** dari komputer kamu: membac
 
 Tanpa deploy: worker, web, dan Postgres berjalan di komputer lokal.
 
+## Dua mode
+
+| Mode | Perintah | Untuk |
+|---|---|---|
+| **Multi-channel** (bawaan) | `npm run worker` | Semua channel yang kreatornya sudah menekan **Hubungkan YouTube** di web. Worker membaca izin terenkripsi dari database (butuh `GOOGLE_CLIENT_ID/SECRET` klien Web dan `TOKEN_ENCRYPTION_KEY` yang sama dengan web), memantau setiap channel sendiri-sendiri, memindai ulang daftar tiap 30 detik (`--scan-interval`), dan berhenti memantau channel yang diputuskan. Izin yang dicabut hanya menghentikan channel itu, dan dicoba lagi otomatis setelah kreator menghubungkan ulang. Kuota YouTube API dihitung bersama untuk semua channel. |
+| **Lokal** | `npm run worker:auth` sekali, lalu `npm run worker -- --email <akun JagaLive>` | Uji cepat satu channel dengan token di `apps/worker/.secrets/` (klien Desktop `YOUTUBE_CLIENT_ID/SECRET`), termasuk `--video` untuk channel tempat akunmu menjadi moderator. |
+
+Opsi `--dry-run`, `--min-interval`, `--wait-interval`, dan `--quota-budget` berlaku di kedua mode.
+
 ## Dikendalikan dari dashboard
 
 Begitu worker berjalan, kreator tidak perlu menyentuh terminal lagi:
