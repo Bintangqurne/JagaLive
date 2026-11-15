@@ -12,6 +12,7 @@ export const QUOTA_COST = {
   "liveChatMessages.list": 5,
   "liveChatMessages.delete": 20,
   "liveChatBans.insert": 200,
+  "liveChatBans.delete": 200,
 } as const;
 
 export type QuotaMethod = keyof typeof QUOTA_COST;

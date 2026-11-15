@@ -84,7 +84,7 @@ export async function setUserStatus(userId: string, status: "ACTIVE" | "SUSPENDE
   if (status === "SUSPENDED") {
     // Sesi live yang masih berjalan ikut ditutup supaya pemantauan berhenti dan kuota tercatat.
     const active = await prisma.liveSession.findMany({ where: { status: "ACTIVE", channel: { userId: user.id } }, select: { id: true } });
-    for (const s of active) await endSession(s.id, new Date());
+    for (const s of active) await endSession(s.id, new Date(), "suspended");
   }
   await logAudit(admin.id, status === "SUSPENDED" ? "user.suspend" : "user.activate", user.id, { email: user.email });
   refresh();

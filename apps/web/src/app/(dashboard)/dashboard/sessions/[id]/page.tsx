@@ -15,7 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { LockedCard } from "@/components/dashboard/locked-card";
 import { requireOnboardedCreator } from "@/lib/auth/dal";
 import { getEntitlements } from "@/lib/billing/entitlements";
-import { ACTION_LABEL, formatDateTime, formatDurationLong, formatNumber, LAYER_LABEL } from "@/lib/dashboard/format";
+import { ACTION_LABEL, END_REASON_LABEL, formatDateTime, formatDurationLong, formatNumber, LAYER_LABEL } from "@/lib/dashboard/format";
 import { getSessionDetail } from "@/lib/dashboard/queries";
 
 export const metadata: Metadata = { title: "Detail Sesi" };
@@ -40,6 +40,11 @@ export default async function SessionDetailPage({ params }: PageProps<"/dashboar
             {formatDateTime(session.startedAt)} · {formatDurationLong(session.durationSeconds)}
             <SessionStatusBadge session={session} />
             {session.isSimulated ? <Badge variant="outline">Simulasi</Badge> : <Badge variant="outline">YouTube</Badge>}
+            {session.endReason ? (
+              <span className="text-muted-foreground text-xs" data-testid="end-reason">
+                {END_REASON_LABEL[session.endReason] ?? session.endReason}
+              </span>
+            ) : null}
           </span>
         }
         actions={

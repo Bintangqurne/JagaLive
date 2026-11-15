@@ -52,3 +52,16 @@ export const LAYER_LABEL = {
   FLOOD: "Banjir",
 } as const;
 export const FP_LABEL = { NONE: "—", PENDING: "Menunggu ditinjau", APPROVED: "Disetujui", REJECTED: "Ditolak" } as const;
+
+/** Alasan sesi berakhir (LiveSession.endReason). */
+export const END_REASON_LABEL: Record<string, string> = {
+  manual: "Dihentikan kreator",
+  quota: "Kuota jam live habis",
+  stale: "Tidak aktif",
+  "chat-ended": "Siaran selesai",
+  offline: "Stream offline terlalu lama",
+  "api-quota": "Kuota YouTube API habis",
+  stopped: "Worker dimatikan",
+  suspended: "Akun disuspend",
+  disconnected: "Channel diputuskan",
+};

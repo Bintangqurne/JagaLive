@@ -179,6 +179,13 @@ export function LogsTable({ rows, initialSessionId }: { rows: LogRow[]; initialS
               </Badge>
             ) : null}
             {row.original.actionStatus === "PENDING" ? <Badge variant="outline">Menunggu dikirim</Badge> : null}
+            {row.original.unbanStatus === "APPLIED" ? <Badge variant="outline">Ban dicabut di YouTube</Badge> : null}
+            {row.original.unbanStatus === "PENDING" ? <Badge variant="outline">Mencabut ban…</Badge> : null}
+            {row.original.unbanStatus === "FAILED" ? (
+              <Badge variant="outline" className="border-destructive/50 text-destructive" title={row.original.unbanError ?? undefined}>
+                Gagal mencabut ban
+              </Badge>
+            ) : null}
             {row.original.fpStatus === "PENDING" ? <Badge variant="outline">Dilaporkan</Badge> : null}
             {row.original.fpStatus === "APPROVED" ? <Badge variant="outline">Laporan disetujui</Badge> : null}
             {row.original.fpStatus === "REJECTED" ? <Badge variant="outline">Laporan ditolak</Badge> : null}
@@ -301,7 +308,7 @@ export function LogsTable({ rows, initialSessionId }: { rows: LogRow[]; initialS
             : pending
               ? pending.row.actionStatus === "SIMULATED"
                 ? `Tindakan "${ACTION_LABEL[pending.row.action]}" terhadap ${pending.row.authorName} dibatalkan. Pada YouTube sungguhan, ban atau timeout juga dicabut.`
-                : `Tindakan "${ACTION_LABEL[pending.row.action]}" terhadap ${pending.row.authorName} dibatalkan di catatan JagaLive. Versi worker ini belum mencabut ban/timeout di YouTube secara otomatis: cabut lewat YouTube Studio bila perlu.`
+                : `Tindakan "${ACTION_LABEL[pending.row.action]}" terhadap ${pending.row.authorName} dibatalkan. Timeout atau ban dicabut di YouTube dalam beberapa detik selama bot berjalan; pesan yang sudah dihapus tidak bisa dikembalikan.`
               : ""
         }
         confirmText={pending?.kind === "report" ? "Laporkan" : pending?.row.action === "BAN" ? "Unban" : "Batalkan tindakan"}

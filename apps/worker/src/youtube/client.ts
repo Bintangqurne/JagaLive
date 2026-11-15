@@ -159,9 +159,9 @@ export class YouTubeClient {
     await this.request<void>("liveChatMessages.delete", "DELETE", "liveChat/messages", { id: messageId });
   }
 
-  /** Ban permanen (tanpa durasi) atau timeout (temporary + durasi detik). */
-  async ban(liveChatId: string, channelId: string, durationSeconds?: number): Promise<void> {
-    await this.request<unknown>(
+  /** Ban permanen (tanpa durasi) atau timeout (temporary + durasi detik). Mengembalikan ID ban untuk dicabut nanti. */
+  async ban(liveChatId: string, channelId: string, durationSeconds?: number): Promise<string | null> {
+    const body = await this.request<{ id?: string } | undefined>(
       "liveChatBans.insert",
       "POST",
       "liveChat/bans",
@@ -175,5 +175,11 @@ export class YouTubeClient {
         },
       },
     );
+    return body?.id ?? null;
+  }
+
+  /** Cabut ban atau timeout berdasarkan ID ban dari `ban()`. */
+  async unban(banId: string): Promise<void> {
+    await this.request<void>("liveChatBans.delete", "DELETE", "liveChat/bans", { id: banId });
   }
 }

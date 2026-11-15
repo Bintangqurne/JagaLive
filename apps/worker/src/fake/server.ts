@@ -67,7 +67,8 @@ function scriptAt(i: number): { author: Author; text: string } {
 const startedAt = Date.now();
 const state = {
   deleted: [] as string[],
-  bans: [] as { channelId: string; type: string; banDurationSeconds?: number; at: number }[],
+  bans: [] as { id: string; channelId: string; type: string; banDurationSeconds?: number; at: number; removedAt?: number }[],
+  unbans: [] as string[],
   calls: {} as Record<string, number>,
   rejected: [] as { method: string; reason: string }[],
   served: 0,
@@ -81,7 +82,13 @@ let listCalls = 0;
 
 /** Apakah penulis sedang di-ban/timeout pada waktu t (pesannya tidak muncul). */
 function isBlocked(channelId: string, t: number): boolean {
-  return state.bans.some((b) => b.channelId === channelId && b.at <= t && (b.type === "permanent" || t < b.at + (b.banDurationSeconds ?? 0) * 1000));
+  return state.bans.some(
+    (b) =>
+      b.channelId === channelId &&
+      b.at <= t &&
+      (b.removedAt === undefined || t < b.removedAt) &&
+      (b.type === "permanent" || t < b.at + (b.banDurationSeconds ?? 0) * 1000),
+  );
 }
 
 function messagesFrom(index: number, now: number) {
@@ -246,8 +253,16 @@ const server = createServer(async (req, res) => {
     const snippet = body.snippet;
     if (!snippet?.bannedUserDetails?.channelId) return apiError(res, 400, "bannedUserChannelIdRequired", "channelId wajib.");
     if (snippet.liveChatId !== CHAT_ID) return apiError(res, 404, "liveChatNotFound", "Live chat tidak ditemukan.");
-    state.bans.push({ channelId: snippet.bannedUserDetails.channelId, type: snippet.type ?? "permanent", banDurationSeconds: snippet.banDurationSeconds, at: Date.now() });
-    return json(res, 200, { kind: "youtube#liveChatBan", id: `ban-${state.bans.length}`, snippet });
+    const id = `ban-${state.bans.length + 1}`;
+    state.bans.push({ id, channelId: snippet.bannedUserDetails.channelId, type: snippet.type ?? "permanent", banDurationSeconds: snippet.banDurationSeconds, at: Date.now() });
+    return json(res, 200, { kind: "youtube#liveChatBan", id, snippet });
+  }
+  if (method === "DELETE liveChat/bans") {
+    const ban = state.bans.find((b) => b.id === url.searchParams.get("id") && b.removedAt === undefined);
+    if (!ban) return apiError(res, 404, "liveChatBanNotFound", "Ban tidak ditemukan.");
+    ban.removedAt = Date.now();
+    state.unbans.push(ban.id);
+    return json(res, 204);
   }
   return apiError(res, 404, "notFound", `Tidak ditiru: ${method}`);
 });

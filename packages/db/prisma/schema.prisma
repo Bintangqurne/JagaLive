@@ -158,6 +158,7 @@ model Channel {
   wordLists        ChannelWordList[]
   whitelistedUsers WhitelistedUser[]
   sessions         LiveSession[]
+  heartbeat        WorkerHeartbeat?
 
   @@index([userId])
 }
@@ -236,6 +237,8 @@ model LiveSession {
   /// Sesi worker: nextPageToken terakhir dari liveChatMessages.list, supaya worker yang dinyalakan ulang
   /// melanjutkan tanpa memproses ulang pesan lama.
   pageToken        String?
+  /// Alasan sesi berakhir: manual, quota, stale, chat-ended, offline, api-quota, stopped, suspended, disconnected.
+  endReason        String?
 
   messagesChecked  Int @default(0)
   /// Pesan yang benar-benar dihapus (aksi DELETE, TIMEOUT, atau BAN).
@@ -245,6 +248,7 @@ model LiveSession {
 
   channel Channel         @relation(fields: [channelId], references: [id], onDelete: Cascade)
   logs    ModerationLog[]
+  feed    LiveChatMessage[]
 
   @@index([channelId, startedAt])
   @@index([status])
@@ -266,6 +270,11 @@ model ModerationLog {
   actionStatus      ActionStatus     @default(SIMULATED)
   /// Pesan galat dari YouTube bila tindakan gagal.
   actionError       String?
+  /// ID ban di YouTube (liveChatBans.insert), supaya timeout/ban bisa dicabut lagi.
+  externalBanId     String?
+  /// Pencabutan timeout/ban di YouTube setelah tindakan dibatalkan; null = tidak ada yang perlu dicabut.
+  unbanStatus       ActionStatus?
+  unbanError        String?
   undone            Boolean          @default(false)
   fpStatus          FpStatus         @default(NONE)
   /// Kapan admin meninjau laporan salah deteksi (dipakai untuk notifikasi kreator).
@@ -280,6 +289,56 @@ model ModerationLog {
   @@index([authorId])
   @@index([fpStatus])
   @@index([createdAt])
+}
+
+/// Chat terbaru siaran YouTube (ditulis worker) untuk Live Monitor. Dibatasi beberapa ratus pesan per sesi dan dihapus
+/// saat sesi berakhir; pesan yang ditindak tetap tersimpan di ModerationLog.
+model LiveChatMessage {
+  /// Naik terus, dipakai sebagai urutan feed dan Last-Event-ID SSE.
+  id               Int      @id @default(autoincrement())
+  sessionId        String
+  youtubeMessageId String
+  authorId         String
+  authorName       String
+  text             String
+  /// "owner" (pemilik channel) atau "moderator": tidak dinilai dan tidak bisa ditindak. null = penonton biasa.
+  authorRole       String?
+  publishedAt      DateTime
+
+  session LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, youtubeMessageId])
+  @@index([sessionId, id])
+}
+
+enum WorkerState {
+  /// Menunggu siaran dimulai.
+  WAITING
+  /// Sedang memantau sebuah siaran.
+  MONITORING
+  /// Ada siaran, tetapi tidak dipantau (mulai otomatis mati, dihentikan kreator, atau channel diputuskan).
+  PAUSED
+  /// Berhenti karena masalah yang butuh tindakan (akses dicabut, kuota habis).
+  ERROR
+  /// Worker dimatikan dengan rapi (Ctrl+C).
+  OFFLINE
+}
+
+/// Detak worker per channel, untuk status bot di dashboard. Worker dianggap offline bila detaknya lama tidak diperbarui.
+model WorkerHeartbeat {
+  channelId    String      @id
+  state        WorkerState
+  detail       String?
+  /// Siaran YouTube yang sedang live (bila ada), dipantau atau tidak.
+  liveChatId   String?
+  videoId      String?
+  title        String?
+  sessionId    String?
+  quotaUsed    Int         @default(0)
+  quotaBudget  Int         @default(10000)
+  lastSeenAt   DateTime    @default(now())
+
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
 }
 
 // ───────────────────────────── Deteksi (global) ─────────────────────────────

@@ -14,6 +14,7 @@ import {
   buildFeedItems,
   endSession,
   findActiveSession,
+  findActiveYoutubeSession,
   getLiveStats,
   loadOwnedSession,
   reapStaleSessions,
@@ -21,6 +22,7 @@ import {
 } from "./engine";
 import { parseSimMessageId } from "./ids";
 import type { ManualActionResult } from "./types";
+import { applyYoutubeManualAction, getBotStatus } from "./youtube";
 
 const LIVE_PATH = "/dashboard/live";
 
@@ -31,6 +33,7 @@ export async function startSimulation(): Promise<void> {
 
   await reapStaleSessions(user.id);
   if (await findActiveSession(user.id)) redirect(LIVE_PATH);
+  if (await findActiveYoutubeSession(user.id)) redirect(`${LIVE_PATH}?error=youtube-active`);
 
   const channel = await prisma.channel.findFirst({
     where: { userId: user.id, connectionStatus: "CONNECTED" },
@@ -66,10 +69,57 @@ export async function startSimulation(): Promise<void> {
   redirect(LIVE_PATH);
 }
 
+/**
+ * Mulai memantau siaran YouTube yang sedang live tetapi belum dipantau (mulai otomatis mati, atau sebelumnya
+ * dihentikan). Dashboard cukup membuat sesi aktif untuk chat itu; worker mengambil alih dalam ±1 detik.
+ */
+export async function startYoutubeMonitoring(): Promise<void> {
+  const user = await requireOnboardedCreator();
+  await reapStaleSessions(user.id);
+  if (await findActiveYoutubeSession(user.id)) redirect(LIVE_PATH);
+  if (await findActiveSession(user.id)) redirect(`${LIVE_PATH}?error=simulation-active`);
+
+  const status = await getBotStatus(user.id);
+  const channel = await prisma.channel.findFirst({
+    where: { userId: user.id },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, heartbeat: { select: { liveChatId: true, videoId: true, title: true } } },
+  });
+  const live = channel?.heartbeat;
+  if (!channel || !status.canStart || !live?.liveChatId || !live.videoId) redirect(`${LIVE_PATH}?error=bot-unavailable`);
+
+  const remaining = await remainingQuotaForUser(user.id);
+  if (remaining !== null && remaining <= 0) redirect(`${LIVE_PATH}?error=quota`);
+
+  // Lanjutkan dari posisi chat terakhir yang sudah dipantau, supaya pesan lama tidak dinilai dua kali.
+  const previous = await prisma.liveSession.findFirst({
+    where: { channelId: channel.id, isSimulated: false, liveChatId: live.liveChatId },
+    orderBy: { startedAt: "desc" },
+    select: { pageToken: true },
+  });
+  const now = new Date();
+  await prisma.liveSession.create({
+    data: {
+      channelId: channel.id,
+      youtubeVideoId: live.videoId,
+      liveChatId: live.liveChatId,
+      title: live.title,
+      isSimulated: false,
+      startedAt: now,
+      lastTickAt: now,
+      pageToken: previous?.pageToken ?? null,
+    },
+  });
+  redirect(LIVE_PATH);
+}
+
 const sessionIdSchema = z.string().min(5).max(64);
 
-/** Berhenti: proses pesan terakhir, tutup sesi, dan catat pemakaian kuota. */
-export async function stopSimulation(sessionId: string): Promise<void> {
+/**
+ * Berhenti. Live Simulasi: proses pesan terakhir lalu tutup sesi. Siaran YouTube: tutup sesi; worker berhenti memantau
+ * siaran itu sampai kreator menekan "Mulai pantau" lagi. Durasi sesi dicatat ke kuota jam live.
+ */
+export async function stopLive(sessionId: string): Promise<void> {
   const user = await requireOnboardedCreator();
   const id = sessionIdSchema.safeParse(sessionId);
   if (!id.success) redirect(LIVE_PATH);
@@ -77,8 +127,8 @@ export async function stopSimulation(sessionId: string): Promise<void> {
   const session = await loadOwnedSession(id.data, user.id);
   if (session && session.status === "ACTIVE") {
     const now = new Date();
-    await advanceSession(session.id, now);
-    await endSession(session.id, now);
+    if (session.isSimulated) await advanceSession(session.id, now);
+    await endSession(session.id, now, "manual");
   }
   redirect(LIVE_PATH);
 }
@@ -97,6 +147,14 @@ export async function manualAction(input: z.input<typeof manualSchema>): Promise
 
   const session = await loadOwnedSession(parsed.data.sessionId, user.id);
   if (!session) return { ok: false, error: "Sesi tidak ditemukan." };
+
+  if (!session.isSimulated) {
+    const result = await applyYoutubeManualAction(session, parsed.data.messageId, parsed.data.kind);
+    if (!result.ok) return result;
+    const stats = await getLiveStats(session.id);
+    if (!stats) return { ok: false, error: "Sesi tidak ditemukan." };
+    return { ok: true, item: result.item, stats };
+  }
 
   const result = await applyManualAction(session, parsed.data.messageId, parsed.data.kind);
   if (!result.ok) return result;

@@ -4,6 +4,23 @@ Worker ini memoderasi **live chat YouTube sungguhan** dari komputer kamu: membac
 
 Tanpa deploy: worker, web, dan Postgres berjalan di komputer lokal.
 
+## Dikendalikan dari dashboard
+
+Begitu worker berjalan, kreator tidak perlu menyentuh terminal lagi:
+
+| Di dashboard | Yang terjadi |
+|---|---|
+| Kartu **Bot @JagaLiveBot** (Live Monitor, Channel & Bot) | Status bot: online/offline, menunggu siaran, memantau, atau dijeda (beserta alasannya), plus pemakaian kuota YouTube API hari ini |
+| **Live Monitor** saat kamu live | Chat siaran asli mengalir seperti Live Simulasi: spam dicoret, label *Merek*/*Banjir*/*AI*, status per tindakan (*Mengirim ke YouTube…* → *di YouTube* / *Gagal di YouTube*), pesan pemilik channel dan moderator diberi label dan tidak bisa ditindak |
+| Tombol hapus / timeout / ban pada pesan | Dicatat lalu dijalankan worker di YouTube dalam ±1–2 detik |
+| **Tandai bukan spam**, atau **Undo/Unban** di Log Moderasi | Timeout/ban dicabut di YouTube (`liveChatBans.delete`). Pesan yang sudah dihapus tidak bisa dikembalikan karena YouTube tidak menyediakannya |
+| **Berhenti** | Bot berhenti memantau siaran itu |
+| **Mulai pantau** (muncul bila ada siaran live yang belum dipantau) | Bot memantau siaran itu, melanjutkan dari posisi chat terakhir sehingga pesan lama tidak dinilai dua kali |
+| Sakelar **Mulai otomatis saat live dimulai** (Channel & Bot) | Menyala: siaran baru langsung dipantau. Mati: bot menunggu kamu menekan *Mulai pantau* |
+| **Putuskan channel** / akun disuspend admin | Bot berhenti memantau sampai koneksi dites ulang |
+
+Dashboard dan worker hanya berbagi database: perintah dari dashboard berupa baris data (log *Menunggu dikirim*, pencabutan ban, sesi baru/ditutup), dan worker memeriksanya tiap detik. Chat penonton disimpan sementara (300 pesan terakhir per sesi) untuk Live Monitor dan dihapus saat sesi berakhir; pesan yang ditindak tetap ada di Log Moderasi.
+
 ```
 src/main.ts           CLI worker (npm run worker)
 src/auth.ts           hubungkan akun YouTube sekali (npm run worker:auth)
@@ -15,7 +32,7 @@ src/fake/server.ts    server YouTube PALSU untuk menguji tanpa akun Google
 ## Cara kerja
 
 1. Mencari siaran yang sedang live milik akun YouTube yang login (`liveBroadcasts.list`), atau video tertentu dengan `--video`.
-2. Membuat sesi `LiveSession` (bukan simulasi) di channel JagaLive milik akun `--email`. Pengaturan Filter Moderasi, daftar kata, merek, dan paket diambil dari channel itu.
+2. Bila sakelar *mulai otomatis* menyala (atau kreator menekan *Mulai pantau*), membuat sesi `LiveSession` (bukan simulasi) di channel JagaLive milik akun `--email`. Pengaturan Filter Moderasi, daftar kata, merek, dan paket diambil dari channel itu.
 3. Membaca chat berkala (`liveChatMessages.list`), mengikuti jeda dari YouTube (`pollingIntervalMillis`) dengan batas bawah `--min-interval`.
 4. Pesan pemilik channel dan moderator dilewati (YouTube juga tidak mengizinkan menghapusnya).
 5. Hasil deteksi **dicatat dulu** dengan status *Menunggu dikirim*, baru tindakannya dikirim ke YouTube. Hasilnya per log: *Dijalankan*, *Gagal* (beserta alasannya), atau *Hanya dicatat* (aksi tandai, mode simulasi di Filter Moderasi, atau `--dry-run`).
@@ -78,10 +95,11 @@ Pilihan lain:
 
 1. Mulai live (Unlisted), lalu jalankan worker dengan `--dry-run`. Terminal harus menampilkan *Siaran ditemukan* dan nomor sesi.
 2. Dari akun kedua, kirim pesan wajar (`halo bang dari bandung`) dan spam (`S L O T  G A C O R hari ini wajib coba`, `dep0 10rb lgsg dpt bonus`). Terminal menampilkan `✗ Hapus · ...` untuk spam; pesan wajar tidak muncul sebagai deteksi.
-3. Buka dashboard sebagai Raka: **Live Monitor** menampilkan kartu *Worker sedang memantau siaran YouTube*; **Sesi Live → sesi itu** menampilkan kartu *Tindakan di YouTube* (semuanya *Hanya dicatat* karena `--dry-run`).
-4. Ctrl+C, lalu jalankan lagi **tanpa** `--dry-run`. Kirim spam dari akun kedua: pesan hilang dari chat. Spam kedua → akun kedua kena timeout 5 menit (kebijakan bawaan). Status log berubah jadi *Dijalankan di YouTube*.
-5. Selesai menguji, cabut timeout/ban akun kedua lewat YouTube Studio (menu chat pada siaran, atau **Settings → Community → Hidden users**). Membatalkan tindakan di Log Moderasi JagaLive belum mencabut ban di YouTube.
-6. Akhiri siaran: worker menulis *Siaran selesai; sesi ditutup* dan sesi muncul di Sesi Live sebagai selesai.
+3. Buka dashboard sebagai Raka: kartu bot berstatus *Online · Memantau*, dan **Live Monitor** menampilkan chat siaran itu (tindakan berstatus *Hanya dicatat* karena `--dry-run`). **Sesi Live → sesi itu** menampilkan kartu *Tindakan di YouTube*.
+4. Ctrl+C, lalu jalankan lagi **tanpa** `--dry-run`. Kirim spam dari akun kedua: pesan hilang dari chat YouTube dan di Live Monitor berlabel *di YouTube*. Spam kedua → akun kedua kena timeout 5 menit (kebijakan bawaan).
+5. Coba kontrol dari dashboard: hapus satu pesan wajar dengan tombol di Live Monitor (hilang dari YouTube dalam ±2 detik), lalu tekan **Tandai bukan spam** pada pesan yang membuat akun kedua di-timeout: timeout-nya dicabut dan akun itu bisa chat lagi.
+6. Tekan **Berhenti**, lalu **Mulai pantau** pada kartu bot: pemantauan berlanjut tanpa menilai ulang pesan lama.
+7. Akhiri siaran: sesi tertutup sendiri dengan alasan *Siaran selesai* dan muncul di Sesi Live.
 
 ## Kuota YouTube Data API
 
@@ -92,6 +110,7 @@ Proyek Google Cloud baru mendapat **10.000 unit per hari** (reset tengah malam w
 | Baca chat (`liveChatMessages.list`) | 5 |
 | Hapus pesan (`liveChatMessages.delete`) | 20 |
 | Timeout atau ban (`liveChatBans.insert`) | 200 |
+| Mencabut timeout/ban (`liveChatBans.delete`) | 200 |
 | Cari siaran, info channel/video | 1 |
 
 Membaca chat tiap 5 detik memakai ±3.600 unit per jam, jadi kuota harian cukup untuk ±2 jam pemantauan ditambah beberapa puluh tindakan. Untuk sesi lebih panjang, naikkan `--min-interval` (mis. `10000` ≈ 1.800 unit per jam). Worker mencatat perkiraan pemakaiannya di `apps/worker/.secrets/quota.json` dan berhenti sebelum melewati `--quota-budget`; angka resmi ada di Google Cloud Console → *APIs & Services → Quotas*. Bila kuota sudah hampir habis, timeout/ban yang tidak terkirim tercatat *Gagal* dengan alasan kuota.
@@ -116,11 +135,11 @@ npm run worker:auth
 npm run worker -- --email raka@example.com --once --min-interval 1000
 ```
 
-`GET http://127.0.0.1:8790/_state` memperlihatkan pesan yang sudah dihapus dan akun yang di-ban.
+`GET http://127.0.0.1:8790/_state` memperlihatkan pesan yang sudah dihapus, akun yang di-ban, dan ban yang dicabut. Selama worker dan server palsu berjalan, semua kontrol dashboard di atas bisa dicoba di `npm run dev` tanpa siaran sungguhan.
 
 ## Batasan versi ini
 
 - Satu worker untuk satu akun JagaLive; jalankan di komputer kamu. Belum ada antrean/penjadwal untuk banyak channel sekaligus, dan login web masih login demo (belum Google OAuth).
-- Membatalkan tindakan (Undo/Unban) di dashboard hanya mengubah catatan JagaLive, belum mencabut ban di YouTube.
+- Pesan yang sudah dihapus tidak bisa dikembalikan (YouTube tidak menyediakannya); Undo hanya mencabut timeout/ban.
 - Membaca chat memakai polling. YouTube menyarankan `liveChatMessages.streamList` (streaming) untuk menghemat kuota; itu langkah berikutnya bila worker dipakai lama.
 - Penghitungan kuota worker adalah perkiraan dari sisi worker.

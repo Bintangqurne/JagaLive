@@ -12,7 +12,14 @@ export interface FeedVerdict {
   undone: boolean;
   /** Tindakan dilakukan manual oleh kreator. */
   manual: boolean;
+  /** Siaran YouTube: status pengiriman tindakan ke YouTube oleh worker (tidak ada untuk Live Simulasi). */
+  delivery?: DeliveryStatus;
+  deliveryError?: string | null;
+  /** Siaran YouTube: pencabutan timeout/ban setelah tindakan dibatalkan. */
+  unban?: DeliveryStatus | null;
 }
+
+export type DeliveryStatus = "PENDING" | "APPLIED" | "FAILED" | "SKIPPED";
 
 export interface FeedItem {
   index: number;
@@ -24,6 +31,8 @@ export interface FeedItem {
   at: string;
   /** null = pesan wajar yang dibiarkan. */
   verdict: FeedVerdict | null;
+  /** Siaran YouTube: pesan pemilik channel atau moderator (tidak dinilai dan tidak bisa ditindak). */
+  role?: "owner" | "moderator" | null;
 }
 
 export interface LiveStats {
@@ -41,7 +50,19 @@ export interface LiveStats {
   emergencySecondsLeft: number;
 }
 
-export type EndReason = "manual" | "quota" | "stale";
+/** Sama dengan SessionEndReason di @jagalive/engine (alasan yang tersimpan di LiveSession.endReason). */
+export type EndReason =
+  | "manual"
+  | "quota"
+  | "stale"
+  | "chat-ended"
+  | "offline"
+  | "api-quota"
+  | "stopped"
+  | "suspended"
+  | "disconnected";
+
+export type LiveMode = "simulation" | "youtube";
 
 export type ManualActionKind = "DELETE" | "TIMEOUT" | "BAN" | "NOT_SPAM";
 

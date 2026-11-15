@@ -16,7 +16,7 @@ Dibuat sebagai tugas mata kuliah bisnis, jadi semuanya bisa didemokan **tanpa Yo
 | Deteksi tambahan | Nama akun, banjir pesan kembar, Mode Darurat (sensitivitas naik saat serangan), dan penilai AI sementara (paket Pro). Halaman Analitik dan ekspor CSV untuk paket dengan analitik |
 | Perlindungan merek | Kreator mengisi nama produk; pesan yang menghina atau membandingkan produk ikut dihapus (anti black campaign). Pujian, pertanyaan, dan negasi ("gak jelek kok") aman. Ada kotak "Coba pesan", dan Live Simulasi memuat kampanye hitam terhadap produk |
 | Panel admin | Ringkasan bisnis (MRR, churn), pengguna, paket (CRUD), transaksi (refund), deteksi (aturan, antrean laporan, uji pesan), status sistem + log audit |
-| Worker YouTube (lokal) | `apps/worker`: memoderasi live chat YouTube **sungguhan** dari komputer sendiri (hapus, timeout, ban lewat YouTube Data API), memakai mesin dan pengaturan yang sama. Hasilnya muncul di Live Monitor, Sesi Live, dan Log Moderasi. Panduan: [apps/worker/README.md](apps/worker/README.md) |
+| Worker YouTube (lokal) | `apps/worker`: memoderasi live chat YouTube **sungguhan** dari komputer sendiri (hapus, timeout, ban lewat YouTube Data API), memakai mesin dan pengaturan yang sama. Dikendalikan dari dashboard: chat siaran asli tampil di Live Monitor, aksi manual dan Undo/Unban dijalankan di YouTube dalam ±1–2 detik, tombol Berhenti/Mulai pantau, sakelar mulai otomatis, dan kartu status bot. Panduan: [apps/worker/README.md](apps/worker/README.md) |
 
 ## Skenario demo (±8 menit)
 
@@ -27,6 +27,7 @@ Dibuat sebagai tugas mata kuliah bisnis, jadi semuanya bisa didemokan **tanpa Yo
 4b. **Perlindungan merek** (Raka sudah punya produk "RakaGear"): di **Filter Moderasi**, coba kartu *Coba pesan* dengan `RakaGear jelek banget` lalu `RakaGear gak jelek kok`. Di Live Monitor, tunggu ±2 menit (setelah serangan spam pertama): gelombang "kampanye hitam" muncul dan dihapus, sementara pujian tetap lolos. Layernya tercatat **Merek** di log.
 5. **Billing**: *Perpanjang periode* atau naik paket, pilih QRIS, bayar (simulasi), lihat tagihan baru.
 6. **Keluar, login sebagai Admin**: Ringkasan Bisnis, **Deteksi → Laporan** (setujui laporan tadi dan buat aturan pengecualian), **Uji pesan**, **Paket**, lalu **Status Sistem → Log audit** (semua aksi tercatat).
+7. **Opsional, siaran YouTube sungguhan** (butuh worker lokal, lihat [apps/worker/README.md](apps/worker/README.md)): live di YouTube (Unlisted), jalankan `npm run worker`, lalu buka Live Monitor sebagai Raka. Chat asli muncul dan spam terhapus di YouTube. Hapus atau ban satu pesan dari dashboard, lalu *Tandai bukan spam* untuk mencabut ban-nya, dan tunjukkan perubahannya langsung di layar YouTube.
 
 ## Struktur
 
@@ -104,7 +105,7 @@ Login demo hanya aktif saat `DEMO_MODE=true`.
 - **Mesin deteksi** (`packages/detection`): normalisasi teks (huruf mirip, leetspeak, spasi/simbol), aturan kata kunci, regex, dan domain, skor gabungan (noisy-OR), ambang sesuai sensitivitas, whitelist, dan reputasi pelaku. Aturan global dibaca dari tabel `GlobalRule` (dikelola admin, cache 30 detik).
 - **Perlindungan merek** (`packages/detection/src/brand.ts`): layer `BRAND`. Nama produk dan petunjuk (kata hinaan atau perbandingan) harus berada di klausa yang sama; kalimat negasi ("gak jelek") dibiarkan. Pelanggaran hanya dihapus, tanpa eskalasi timeout/ban dan tanpa catatan reputasi.
 - **Live Simulasi**: `MockProvider` membangkitkan chat deterministik (pesan ke-n = f(seed, n)) lewat antarmuka `LiveChatProvider`. Route SSE memproses pesan, tiap pesan diklaim atomik lewat `LiveSession.processedUntil` sehingga dua tab tidak menggandakan log. Kuota jam live dihitung dari durasi sesi.
-- **Worker YouTube**: memakai inti yang sama (`packages/engine`) dengan Live Simulasi. Log ditulis dulu (status *Menunggu dikirim*), baru tindakan dikirim ke YouTube, dan hasilnya (*Dijalankan*/*Gagal*/*Hanya dicatat*) disimpan per log. `nextPageToken` disimpan di sesi supaya worker yang dinyalakan ulang melanjutkan tanpa memproses ulang.
+- **Worker YouTube**: memakai inti yang sama (`packages/engine`) dengan Live Simulasi. Log ditulis dulu (status *Menunggu dikirim*), baru tindakan dikirim ke YouTube, dan hasilnya (*Dijalankan*/*Gagal*/*Hanya dicatat*) disimpan per log. `nextPageToken` disimpan di sesi supaya worker yang dinyalakan ulang melanjutkan tanpa memproses ulang. Web dan worker hanya berbagi database: worker menulis chat terbaru (`LiveChatMessage`, 300 pesan per sesi, dihapus saat sesi selesai) dan detaknya (`WorkerHeartbeat`); dashboard mengirim perintah sebagai data (aksi manual = log *Menunggu dikirim*, Undo = `unbanStatus`, Mulai pantau/Berhenti = sesi dibuat/ditutup) yang diperiksa worker tiap detik. Alasan setiap sesi berakhir tersimpan di `LiveSession.endReason`.
 - **Deteksi banjir**: teks kembar dari banyak akun baru ditindak bila juga punya ciri promosi (ajakan, kontak, iming-iming uang, tautan) atau sinyal aturan, supaya penonton asli yang kompak ("selamat ulang tahun bang") tidak ikut terhapus.
 - **Auth demo**: cookie sesi bertanda tangan (JWT HS256, HTTP-only). `src/proxy.ts` hanya pemeriksaan cepat; otorisasi sebenarnya di `src/lib/auth/dal.ts`, yang membaca ulang peran dan status akun dari database pada setiap halaman, server action, dan route handler.
 - **Billing**: `PaymentGateway` (antarmuka) dengan `SimulatedGateway`; transaksi dibuat, "dibayar", lalu langganan aktif satu periode penuh dan kuota direset (prabayar).
@@ -114,7 +115,7 @@ Login demo hanya aktif saat `DEMO_MODE=true`.
 ## Pengujian
 
 ```bash
-npm test          # unit test: detection (238), web (83), engine (22), shared (26), db (21), worker (5)
+npm test          # unit test: detection (238), web (83), engine (22), shared (26), db (21), worker (7)
 npm run lint && npm run typecheck && npm run build
 ```
 

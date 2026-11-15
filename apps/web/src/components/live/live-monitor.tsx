@@ -1,7 +1,7 @@
 "use client";
 
 import { IconInfoCircle } from "@tabler/icons-react";
-import { Ban, ChevronsDown, Clock, MessageSquare, Radio, ShieldAlert, ShieldCheck, Square, Timer, Trash2, UserX, type LucideIcon } from "lucide-react";
+import { Ban, Check, ChevronsDown, Clock, MessageSquare, Radio, ShieldAlert, ShieldCheck, Square, Timer, Trash2, UserX, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
@@ -12,11 +12,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { manualAction, stopSimulation } from "@/lib/live/actions";
+import { manualAction, stopLive } from "@/lib/live/actions";
 import {
   formatDuration,
   type EndReason,
   type FeedItem,
+  type FeedVerdict,
+  type LiveMode,
   type LiveStats,
   type ManualActionKind,
 } from "@/lib/live/types";
@@ -31,6 +33,8 @@ const LAYER_LABEL: Record<string, string> = {
   AI: "AI",
   REPUTATION: "Reputasi",
   MANUAL: "Manual",
+  BRAND: "Merek",
+  FLOOD: "Banjir",
 };
 
 const ACTION_LABEL: Record<string, string> = {
@@ -39,6 +43,8 @@ const ACTION_LABEL: Record<string, string> = {
   TIMEOUT: "Timeout",
   BAN: "Di-ban",
 };
+
+const ROLE_LABEL = { owner: "Pemilik channel", moderator: "Moderator" } as const;
 
 const SEVERITY: Record<string, number> = { FLAG: 0, DELETE: 1, TIMEOUT: 2, BAN: 3 };
 
@@ -53,7 +59,53 @@ const END_COPY: Record<EndReason, string> = {
   manual: "Sesi live dihentikan.",
   quota: "Kuota jam live bulan ini habis, jadi moderasi dihentikan. Naikkan paket di halaman Billing untuk melanjutkan.",
   stale: "Sesi berakhir karena tidak aktif.",
+  "chat-ended": "Siaran selesai. Ringkasan sesi tersedia di halaman Sesi Live.",
+  offline: "Stream offline lebih dari 5 menit, jadi pemantauan dihentikan.",
+  "api-quota": "Kuota YouTube Data API hari ini habis, jadi pemantauan dihentikan. Kuota direset tengah malam waktu Pasifik.",
+  stopped: "Worker dimatikan, jadi pemantauan berhenti.",
+  suspended: "Akun disuspend, jadi pemantauan dihentikan.",
+  disconnected: "Channel diputuskan, jadi pemantauan dihentikan.",
 };
+
+/** Status pengiriman tindakan ke YouTube (hanya siaran sungguhan). */
+function DeliveryBadge({ verdict }: { verdict: FeedVerdict }) {
+  if (verdict.unban) {
+    const unban = { PENDING: "Mencabut ban di YouTube…", APPLIED: "Ban dicabut di YouTube", FAILED: "Gagal mencabut ban", SKIPPED: "Ban tidak dicabut (mode uji)" }[verdict.unban];
+    return (
+      <span className={cn("text-[10px]", verdict.unban === "FAILED" ? "text-destructive" : "text-muted-foreground", verdict.unban === "PENDING" && "animate-pulse")} data-testid="delivery">
+        {unban}
+      </span>
+    );
+  }
+  if (!verdict.delivery || verdict.undone) return null;
+  if (verdict.delivery === "PENDING") {
+    return (
+      <span className="text-muted-foreground animate-pulse text-[10px]" data-testid="delivery">
+        Mengirim ke YouTube…
+      </span>
+    );
+  }
+  if (verdict.delivery === "FAILED") {
+    return (
+      <span className="text-destructive text-[10px]" title={verdict.deliveryError ?? undefined} data-testid="delivery">
+        Gagal di YouTube
+      </span>
+    );
+  }
+  if (verdict.delivery === "SKIPPED") {
+    return (
+      <span className="text-muted-foreground text-[10px]" title={verdict.deliveryError ?? undefined} data-testid="delivery">
+        Hanya dicatat
+      </span>
+    );
+  }
+  return (
+    <span className="flex items-center gap-0.5 text-[10px] text-emerald-600 dark:text-emerald-400" data-testid="delivery">
+      <Check className="size-3" aria-hidden="true" />
+      di YouTube
+    </span>
+  );
+}
 
 /** Kartu statistik: markup mengikuti StatsCard template shadcn-admin (dashboard-10). */
 function LiveStatCard({
@@ -126,6 +178,8 @@ function FeedRow({
   const verdict = item.verdict;
   const active = verdict !== null && !verdict.undone;
   const removed = active && verdict.action !== "FLAG";
+  // Pesan pemilik channel dan moderator tidak dinilai dan tidak bisa ditindak (YouTube juga tidak mengizinkannya).
+  const actionable = interactive && !item.role;
 
   return (
     <li
@@ -148,6 +202,11 @@ function FeedRow({
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <span className="text-muted-foreground text-xs font-medium">{item.authorName}</span>
+          {item.role ? (
+            <Badge variant="outline" className="px-1.5 py-0 text-[10px]" data-testid="role-badge">
+              {ROLE_LABEL[item.role]}
+            </Badge>
+          ) : null}
           {verdict ? (
             <>
               <Badge
@@ -162,6 +221,7 @@ function FeedRow({
               {!verdict.manual ? (
                 <span className="text-muted-foreground text-[10px] tabular-nums">{Math.round(verdict.score * 100)}%</span>
               ) : null}
+              <DeliveryBadge verdict={verdict} />
             </>
           ) : null}
         </div>
@@ -171,7 +231,7 @@ function FeedRow({
         ) : null}
       </div>
 
-      {interactive ? (
+      {actionable ? (
         <div className="flex shrink-0 gap-0.5 opacity-100 transition-opacity md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
           {manualKindsFor(item).map((kind) => {
             const { label, icon: Icon } = MANUAL_BUTTONS[kind];
@@ -202,6 +262,7 @@ export function LiveMonitor({
   initialItems,
   initialStats,
   lastIndex,
+  mode = "simulation",
 }: {
   sessionId: string;
   title: string;
@@ -209,7 +270,10 @@ export function LiveMonitor({
   initialStats: LiveStats;
   /** Indeks pesan terakhir yang sudah termuat di `initialItems`. */
   lastIndex: number;
+  /** "youtube" = siaran sungguhan yang dipantau worker; tindakan dijalankan di YouTube. */
+  mode?: LiveMode;
 }) {
+  const youtube = mode === "youtube";
   const router = useRouter();
   const [items, setItems] = React.useState(initialItems);
   const [stats, setStats] = React.useState(initialStats);
@@ -235,6 +299,11 @@ export function LiveMonitor({
       setItems((previous) => [...previous, item].slice(-MAX_ITEMS));
     });
     source.addEventListener("stats", (event) => setStats(JSON.parse((event as MessageEvent<string>).data) as LiveStats));
+    // Siaran YouTube: vonis berubah setelah pesan tampil (mengirim → dijalankan/gagal, aksi manual, pencabutan ban).
+    source.addEventListener("verdicts", (event) => {
+      const verdicts = JSON.parse((event as MessageEvent<string>).data) as Record<string, FeedVerdict>;
+      setItems((previous) => previous.map((item) => (verdicts[item.id] ? { ...item, verdict: verdicts[item.id]! } : item)));
+    });
     source.addEventListener("ended", (event) => {
       const { reason } = JSON.parse((event as MessageEvent<string>).data) as { reason: EndReason };
       setEndedReason(reason);
@@ -264,13 +333,21 @@ export function LiveMonitor({
       }
       setItems((previous) => previous.map((entry) => (entry.index === result.item.index ? result.item : entry)));
       setStats(result.stats);
-      toast.success(kind === "NOT_SPAM" ? "Ditandai bukan spam dan dilaporkan sebagai salah deteksi." : `${MANUAL_BUTTONS[kind].label} berhasil.`);
+      if (kind === "NOT_SPAM") {
+        toast.success(
+          youtube
+            ? "Ditandai bukan spam. Timeout/ban dicabut di YouTube dalam beberapa detik; pesan yang sudah dihapus tidak bisa dikembalikan."
+            : "Ditandai bukan spam dan dilaporkan sebagai salah deteksi.",
+        );
+      } else {
+        toast.success(youtube ? `${MANUAL_BUTTONS[kind].label}: dikirim ke YouTube.` : `${MANUAL_BUTTONS[kind].label} berhasil.`);
+      }
     });
   }
 
   function handleStop() {
     startTransition(async () => {
-      await stopSimulation(sessionId);
+      await stopLive(sessionId);
     });
   }
 
@@ -301,7 +378,14 @@ export function LiveMonitor({
               <span className={cn(lowQuota && "text-amber-500")}>
                 Sisa kuota: {remaining === null ? "tanpa batas" : formatDuration(remaining)}
               </span>
-              <span>Mode simulasi (aliran chat palsu)</span>
+              {youtube ? (
+                <span className="flex items-center gap-1">
+                  <span className="size-1.5 rounded-full bg-red-500" aria-hidden="true" />
+                  Siaran YouTube sungguhan: tindakan dijalankan di YouTube
+                </span>
+              ) : (
+                <span>Mode simulasi (aliran chat palsu)</span>
+              )}
             </p>
           </div>
         </div>
@@ -441,8 +525,12 @@ export function LiveMonitor({
       <ConfirmDialog
         open={confirmStop}
         onOpenChange={setConfirmStop}
-        title="Hentikan live simulasi?"
-        desc="Moderasi berhenti dan durasi sesi dicatat ke kuota jam live bulan ini."
+        title={youtube ? "Hentikan pemantauan siaran ini?" : "Hentikan live simulasi?"}
+        desc={
+          youtube
+            ? "Bot berhenti memantau chat siaran ini dan durasinya dicatat ke kuota jam live. Selama siaran masih berlangsung, kamu bisa memantau lagi lewat tombol Mulai pantau."
+            : "Moderasi berhenti dan durasi sesi dicatat ke kuota jam live bulan ini."
+        }
         cancelBtnText="Batal"
         confirmText="Berhenti"
         destructive

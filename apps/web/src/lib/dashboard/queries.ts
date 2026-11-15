@@ -63,6 +63,8 @@ export interface SessionSummary {
   endedAt: string | null;
   status: "ACTIVE" | "ENDED";
   isSimulated: boolean;
+  /** Alasan sesi berakhir (lihat END_REASON_LABEL), null bila masih berjalan atau tidak tercatat. */
+  endReason: string | null;
   durationSeconds: number;
   messagesChecked: number;
   spamDeleted: number;
@@ -79,6 +81,7 @@ function toSummary(s: SessionRow, now = new Date()): SessionSummary {
     title: s.title ?? "Sesi live",
     startedAt: s.startedAt.toISOString(),
     endedAt: s.endedAt?.toISOString() ?? null,
+    endReason: s.endReason,
     status: s.status,
     isSimulated: s.isSimulated,
     durationSeconds: Math.max(0, Math.floor((end.getTime() - s.startedAt.getTime()) / 1000)),
@@ -321,6 +324,9 @@ export interface LogRow {
   /** Hasil pengiriman tindakan ke YouTube (sesi worker); SIMULATED untuk Live Simulasi. */
   actionStatus: "SIMULATED" | "PENDING" | "APPLIED" | "FAILED" | "SKIPPED";
   actionError: string | null;
+  /** Pencabutan timeout/ban di YouTube setelah Undo; null bila tidak ada yang perlu dicabut. */
+  unbanStatus: "SIMULATED" | "PENDING" | "APPLIED" | "FAILED" | "SKIPPED" | null;
+  unbanError: string | null;
 }
 
 export const LOG_LIMIT = 1000;
@@ -358,6 +364,8 @@ export async function getLogs(
       fpStatus: l.fpStatus,
       actionStatus: l.actionStatus,
       actionError: l.actionError,
+      unbanStatus: l.unbanStatus,
+      unbanError: l.unbanError,
     })),
   };
 }

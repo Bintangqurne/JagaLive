@@ -29,8 +29,13 @@ export { brandOptionsOf, endSession } from "@jagalive/engine";
  * satu kali walau ada beberapa tab/koneksi pada sesi yang sama.
  */
 
-/** Sesi aktif tanpa detak lebih lama dari ini dianggap ditinggalkan dan ditutup. */
+/** Sesi simulasi tanpa detak lebih lama dari ini dianggap ditinggalkan dan ditutup. */
 export const STALE_AFTER_MS = 120_000;
+/**
+ * Sesi YouTube diproses worker yang memperbarui `lastTickAt` tiap beberapa detik. Batasnya lebih longgar supaya worker
+ * yang sedang dinyalakan ulang sempat melanjutkan sesinya sendiri.
+ */
+export const YOUTUBE_STALE_AFTER_MS = 10 * 60_000;
 const FREE_PLAN_HOURS = PLAN_DEFINITIONS[0]!.liveHoursQuota;
 
 /** Berapa pesan sebelum batch yang diputar ulang untuk melanjutkan jendela waktu deteksi banjir (≈ 70 detik). */
@@ -53,23 +58,33 @@ export async function remainingQuotaForUser(userId: string): Promise<number | nu
 
 // ───────────────────────────── Siklus sesi ─────────────────────────────
 
-/** Tutup sesi aktif milik pengguna yang ditinggalkan (tab ditutup tanpa menekan Berhenti). */
+/** Tutup sesi aktif milik pengguna yang ditinggalkan (tab ditutup tanpa menekan Berhenti, atau worker mati). */
 export async function reapStaleSessions(userId: string, now = new Date()): Promise<number> {
   const active = await prisma.liveSession.findMany({
     where: { status: "ACTIVE", channel: { userId } },
-    select: { id: true, startedAt: true, lastTickAt: true },
+    select: { id: true, startedAt: true, lastTickAt: true, isSimulated: true },
   });
   let reaped = 0;
   for (const s of active) {
     const lastSeen = s.lastTickAt ?? s.startedAt;
-    if (now.getTime() - lastSeen.getTime() > STALE_AFTER_MS && (await endSession(s.id, lastSeen))) reaped++;
+    const limit = s.isSimulated ? STALE_AFTER_MS : YOUTUBE_STALE_AFTER_MS;
+    if (now.getTime() - lastSeen.getTime() > limit && (await endSession(s.id, lastSeen, "stale"))) reaped++;
   }
   return reaped;
 }
 
+/** Sesi Live Simulasi yang sedang berjalan. */
 export async function findActiveSession(userId: string) {
   return prisma.liveSession.findFirst({
     where: { status: "ACTIVE", isSimulated: true, channel: { userId } },
+    orderBy: { startedAt: "desc" },
+  });
+}
+
+/** Siaran YouTube yang sedang dipantau worker. */
+export async function findActiveYoutubeSession(userId: string) {
+  return prisma.liveSession.findFirst({
+    where: { status: "ACTIVE", isSimulated: false, channel: { userId } },
     orderBy: { startedAt: "desc" },
   });
 }
@@ -121,7 +136,7 @@ export async function advanceSession(sessionId: string, now = new Date()): Promi
   else await prisma.liveSession.updateMany({ where: { id: sessionId, status: "ACTIVE" }, data: { lastTickAt: now } });
 
   if (quotaExhausted) {
-    await endSession(sessionId, new Date(cutoff));
+    await endSession(sessionId, new Date(cutoff), "quota");
     return { state: "ended", processed, endedBy: "quota" };
   }
   return { state: "active", processed };
@@ -176,10 +191,14 @@ type LogRow = {
   matchedRule: string | null;
   score: number;
   undone: boolean;
+  /** Hanya untuk siaran YouTube: hasil pengiriman ke YouTube. */
+  actionStatus?: "SIMULATED" | "PENDING" | "APPLIED" | "FAILED" | "SKIPPED";
+  actionError?: string | null;
+  unbanStatus?: "SIMULATED" | "PENDING" | "APPLIED" | "FAILED" | "SKIPPED" | null;
 };
 
 export function toVerdict(log: LogRow): FeedVerdict {
-  return {
+  const verdict: FeedVerdict = {
     action: log.action,
     layer: log.detectionLayer,
     rule: log.matchedRule,
@@ -187,6 +206,12 @@ export function toVerdict(log: LogRow): FeedVerdict {
     undone: log.undone,
     manual: log.detectionLayer === "MANUAL",
   };
+  if (log.actionStatus && log.actionStatus !== "SIMULATED") {
+    verdict.delivery = log.actionStatus;
+    verdict.deliveryError = log.actionError ?? null;
+    verdict.unban = log.unbanStatus && log.unbanStatus !== "SIMULATED" ? log.unbanStatus : null;
+  }
+  return verdict;
 }
 
 /**

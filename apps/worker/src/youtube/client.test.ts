@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { toBatchMessages } from "../worker";
+import { toBatchMessages, toFeedRows } from "../worker";
 import { YouTubeApiError, YouTubeClient, type LiveChatMessageResource } from "./client";
 import { QuotaTracker, quotaDay } from "./quota";
 import { TokenProvider } from "./token";
@@ -94,5 +94,33 @@ describe("toBatchMessages", () => {
       ["a", 10, "UC_a", "teks a"],
       ["f", 11, "UC_f", "teks f"],
     ]);
+  });
+
+  it("feed Live Monitor memuat semua pesan teks, termasuk pemilik dan moderator beserta perannya", () => {
+    const rows = toFeedRows([
+      item("a"),
+      item("b", {}, { isChatOwner: true }),
+      item("c", {}, { isChatModerator: true }),
+      item("d", { type: "superChatEvent" }),
+    ]);
+    expect(rows.map((r) => [r.youtubeMessageId, r.authorRole, r.text])).toEqual([
+      ["a", null, "teks a"],
+      ["b", "owner", "teks b"],
+      ["c", "moderator", "teks c"],
+    ]);
+  });
+});
+
+describe("YouTubeClient: ban dan pencabutan", () => {
+  it("ban mengembalikan ID ban, dan unban memakai ID itu", async () => {
+    const { impl, calls } = fakeFetch([json(200, { id: "ban-xyz", snippet: {} }), () => new Response(null, { status: 204 })]);
+    const tokens = new TokenProvider(CONFIG, { refreshToken: "r", accessToken: "a", expiresAt: Date.now() + 3_600_000 }, null, impl);
+    const quota = new QuotaTracker(1000, null);
+    const client = new YouTubeClient(CONFIG.apiBase, tokens, quota, impl);
+    expect(await client.ban("chat", "UC1", 300)).toBe("ban-xyz");
+    await client.unban("ban-xyz");
+    expect(calls[1]!.init!.method).toBe("DELETE");
+    expect(calls[1]!.url).toContain("liveChat/bans?id=ban-xyz");
+    expect(quota.usedToday).toBe(400);
   });
 });

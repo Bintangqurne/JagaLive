@@ -1,7 +1,8 @@
-import { prisma, type ActionStatus } from "@jagalive/db";
+import { prisma, type ActionStatus, type Prisma, type WorkerState } from "@jagalive/db";
 import {
   commitBatch,
   endSession,
+  FINAL_END_REASONS,
   moderateBatch,
   moderationConfigOf,
   quotaOf,
@@ -22,6 +23,10 @@ import { TokenError } from "./youtube/token";
  * mesin yang sama dengan Live Simulasi (@jagalive/engine), mencatat hasilnya ke database, lalu menjalankan tindakannya
  * lewat YouTube Data API. Log ditulis DULU (status PENDING), baru tindakan dikirim, supaya tidak ada tindakan tanpa jejak
  * dan tindakan yang tertunda bisa dicoba lagi setelah worker dinyalakan ulang.
+ *
+ * Dashboard mengendalikan worker lewat database: sakelar "mulai otomatis" dan status koneksi channel, tombol Mulai
+ * pantau / Berhenti (membuat atau menutup LiveSession), aksi manual di Live Monitor (log PENDING), dan Undo (unbanStatus
+ * PENDING). Worker melaporkan keadaannya lewat WorkerHeartbeat dan menulis chat terbaru ke LiveChatMessage.
  */
 
 export interface WorkerOptions {
@@ -45,10 +50,34 @@ const WARMUP_MESSAGES = 80;
 const MAX_BACKOFF_MS = 60_000;
 /** Stream yang terputus (mis. OBS mati) ditunggu selama ini sebelum sesinya ditutup. */
 const OFFLINE_END_AFTER_MS = 5 * 60_000;
+/** Pesan terbaru yang disimpan per sesi untuk Live Monitor. */
+const FEED_LIMIT = 300;
+/** Detak ke dashboard paling sering sekali per jangka ini, kecuali keadaannya berubah. */
+const HEARTBEAT_MS = 5_000;
+/** Selama jeda, perintah dari dashboard (aksi manual, Berhenti, Mulai pantau) diperiksa sesering ini. */
+const COMMAND_POLL_MS = 1_000;
 /** Galat yang berarti chat ini tidak bisa dipantau lagi. */
 const CHAT_GONE = new Set(["liveChatEnded", "liveChatNotFound", "liveChatDisabled", "forbidden", "insufficientPermissions"]);
 
+/** Kenapa siaran tidak dibuka ulang otomatis, menurut alasan sesi terakhirnya berakhir. */
+const SKIP_TEXT: Record<string, string> = {
+  manual: "pemantauan dihentikan dari dashboard",
+  quota: "kuota jam live paket habis",
+  "chat-ended": "siaran ini sudah selesai",
+  offline: "stream offline terlalu lama",
+  suspended: "akun disuspend",
+  disconnected: "channel diputuskan",
+};
+const AUTO_START_OFF = "mulai otomatis dimatikan";
+
 type Logger = (line: string) => void;
+
+interface Beat {
+  state: WorkerState;
+  detail?: string | null;
+  target?: LiveChatTarget | null;
+  sessionId?: string | null;
+}
 
 /** Akses YouTube dicabut: tidak ada gunanya mencoba lagi, pengguna harus menjalankan `npm run worker:auth`. */
 const isRevoked = (error: unknown) => error instanceof TokenError && error.revoked;
@@ -60,6 +89,10 @@ export class LiveWorker {
   private wake: (() => void) | null = null;
   /** Chat yang sudah selesai di proses ini. YouTube kadang masih menandai siarannya "live" sesaat setelah selesai. */
   private readonly finishedChats = new Set<string>();
+  private channelId: string | null = null;
+  private lastBeat = { at: 0, key: "" };
+  /** Detak terakhir yang dikirim saat worker keluar. */
+  private exitBeat: Beat = { state: "OFFLINE", detail: "Worker dimatikan" };
 
   constructor(
     private readonly client: YouTubeClient,
@@ -88,44 +121,145 @@ export class LiveWorker {
     });
   }
 
-  async run(): Promise<void> {
-    const channel = await this.findChannel();
-    this.log(`Channel JagaLive: ${channel.title} (pemilik ${this.options.email})${this.options.dryRun ? " · MODE UJI: tanpa tindakan di YouTube" : ""}`);
-
-    let waitingLogged = false;
+  /** Jeda sampai `ms` berlalu sambil menjalankan `tick` tiap detik; berhenti lebih awal bila `tick` mengembalikan true. */
+  private async idle(ms: number, tick: () => Promise<boolean>): Promise<void> {
+    const until = Date.now() + ms;
     while (!this.stopping) {
-      let target: LiveChatTarget | null;
+      const left = until - Date.now();
+      if (left <= 0) return;
+      await this.sleep(Math.min(COMMAND_POLL_MS, left));
+      if (this.stopping) return;
       try {
-        target = await this.findTarget();
+        if (await tick()) return;
       } catch (error) {
         if (isRevoked(error)) throw error;
-        if (error instanceof YouTubeApiError && error.reason === "quotaExceeded") {
-          this.log("Kuota harian YouTube API habis. Coba lagi besok (reset tengah malam waktu Pasifik).");
+        // Gangguan sesaat saat memeriksa perintah dashboard: dicoba lagi pada detik berikutnya.
+      }
+    }
+  }
+
+  /** Laporkan keadaan worker ke dashboard (dibatasi tiap HEARTBEAT_MS kecuali keadaannya berubah). */
+  private async beat(beat: Beat, force = false): Promise<void> {
+    const channelId = this.channelId;
+    if (!channelId) return;
+    const key = [beat.state, beat.detail ?? "", beat.target?.liveChatId ?? "", beat.sessionId ?? ""].join("|");
+    const now = Date.now();
+    if (!force && key === this.lastBeat.key && now - this.lastBeat.at < HEARTBEAT_MS) return;
+    this.lastBeat = { at: now, key };
+    const data = {
+      state: beat.state,
+      detail: beat.detail ?? null,
+      liveChatId: beat.target?.liveChatId ?? null,
+      videoId: beat.target?.videoId ?? null,
+      title: beat.target?.title ?? null,
+      sessionId: beat.sessionId ?? null,
+      quotaUsed: this.quota.usedToday,
+      quotaBudget: this.quota.budget,
+      lastSeenAt: new Date(now),
+    };
+    try {
+      await prisma.workerHeartbeat.upsert({ where: { channelId }, create: { channelId, ...data }, update: data });
+    } catch {
+      // Detak yang gagal tidak boleh menghentikan moderasi.
+    }
+  }
+
+  async run(): Promise<void> {
+    const channel = await this.findChannel();
+    this.channelId = channel.id;
+    this.log(`Channel JagaLive: ${channel.title} (pemilik ${this.options.email})${this.options.dryRun ? " · MODE UJI: tanpa tindakan di YouTube" : ""}`);
+    try {
+      await this.loop(channel.id);
+    } catch (error) {
+      this.exitBeat = isRevoked(error)
+        ? { state: "ERROR", detail: "Akses YouTube dicabut; jalankan npm run worker:auth" }
+        : { state: "ERROR", detail: `Worker berhenti: ${describe(error)}` };
+      throw error;
+    } finally {
+      await this.beat(this.exitBeat, true);
+    }
+  }
+
+  private async loop(channelId: string): Promise<void> {
+    let lastNotice = "";
+    const notice = (text: string) => {
+      if (text !== lastNotice) this.log(text);
+      lastNotice = text;
+    };
+    let backoff = 2_000;
+
+    while (!this.stopping) {
+      try {
+        const flags = await prisma.channel.findUnique({
+          where: { id: channelId },
+          select: { connectionStatus: true, autoStart: true, user: { select: { status: true } } },
+        });
+        if (!flags) throw new Error("Channel tidak ditemukan lagi di database.");
+        // Undo dari Log Moderasi (siaran mana pun) tetap dikerjakan walau sedang tidak memantau.
+        await this.applyUnbans(channelId);
+
+        const blocked =
+          flags.user.status !== "ACTIVE"
+            ? "Akun JagaLive disuspend; bot tidak memantau."
+            : flags.connectionStatus !== "CONNECTED"
+              ? "Channel diputuskan di dashboard; bot berhenti sampai koneksi dites ulang."
+              : null;
+        if (blocked) {
+          notice(blocked);
+          await this.beat({ state: "PAUSED", detail: blocked });
+          await this.idle(this.options.waitIntervalMs, async () => false);
+          continue;
+        }
+
+        let target: LiveChatTarget | null;
+        try {
+          target = await this.findTarget();
+        } catch (error) {
+          if (isRevoked(error)) throw error;
+          if (error instanceof YouTubeApiError && error.reason === "quotaExceeded") {
+            this.log("Kuota harian YouTube API habis. Coba lagi besok (reset tengah malam waktu Pasifik).");
+            this.exitBeat = { state: "ERROR", detail: "Kuota harian YouTube API habis" };
+            return;
+          }
+          notice(`Gagal mencari siaran: ${describe(error)}`);
+          await this.beat({ state: "WAITING", detail: "Gagal mencari siaran; mencoba lagi" });
+          await this.idle(this.options.waitIntervalMs, async () => false);
+          continue;
+        }
+        backoff = 2_000;
+
+        if (!target) {
+          notice(this.options.videoId ? `Video ${this.options.videoId} belum live; menunggu…` : "Belum ada siaran live di channel ini; menunggu…");
+          await this.beat({ state: "WAITING" });
+          await this.idle(this.options.waitIntervalMs, async () => false);
+          continue;
+        }
+
+        const skip = await this.skipReason(channelId, target, flags.autoStart);
+        if (skip) {
+          const hint = skip === AUTO_START_OFF || skip === SKIP_TEXT.manual ? " Tekan Mulai pantau di Live Monitor untuk memantau." : "";
+          notice(`"${target.title}" sedang live, tidak dipantau: ${skip}.${hint}`);
+          await this.beat({ state: "PAUSED", detail: skip, target });
+          // Tombol "Mulai pantau" di dashboard membuat sesi aktif untuk chat ini; tanggapi dalam hitungan detik.
+          const chatId = target.liveChatId;
+          await this.idle(this.options.waitIntervalMs, () => this.hasActiveSession(channelId, chatId));
+          continue;
+        }
+
+        lastNotice = "";
+        const end = await this.runSession(channelId, target);
+        if (end === "chat-ended") this.finishedChats.add(target.liveChatId);
+        if (end === "api-quota" || end === "plan-quota" || end === "stopped") return;
+        if (this.options.once && end === "chat-ended") {
+          this.exitBeat = { state: "OFFLINE", detail: "Worker selesai (--once)" };
           return;
         }
-        this.log(`Gagal mencari siaran: ${describe(error)}`);
-        await this.sleep(this.options.waitIntervalMs);
-        continue;
+      } catch (error) {
+        if (isRevoked(error)) throw error;
+        this.log(`Galat sementara (${describe(error)}); mencoba lagi dalam ${Math.round(backoff / 1000)} dtk.`);
+        await this.sleep(backoff);
+        backoff = Math.min(backoff * 2, MAX_BACKOFF_MS);
       }
-      const finished = target !== null && this.finishedChats.has(target.liveChatId);
-      if (!target || finished) {
-        if (!waitingLogged) {
-          this.log(
-            finished
-              ? "Siaran terakhir sudah selesai; menunggu siaran baru…"
-              : this.options.videoId
-                ? `Video ${this.options.videoId} belum live; menunggu…`
-                : "Belum ada siaran live di channel ini; menunggu…",
-          );
-        }
-        waitingLogged = true;
-        await this.sleep(this.options.waitIntervalMs);
-        continue;
-      }
-      waitingLogged = false;
-      const end = await this.runSession(channel.id, target);
-      if (end === "chat-ended") this.finishedChats.add(target.liveChatId);
-      if (end === "api-quota" || end === "plan-quota" || end === "stopped" || this.options.once) return;
     }
   }
 
@@ -144,7 +278,25 @@ export class LiveWorker {
     return this.options.videoId ? this.client.videoLiveChat(this.options.videoId) : this.client.activeBroadcast();
   }
 
-  /** Lanjutkan sesi yang belum selesai untuk chat ini (worker dinyalakan ulang), atau mulai sesi baru. */
+  /** Alasan siaran ini tidak dipantau sekarang, atau null bila boleh dipantau. */
+  private async skipReason(channelId: string, target: LiveChatTarget, autoStart: boolean): Promise<string | null> {
+    if (this.finishedChats.has(target.liveChatId)) return SKIP_TEXT["chat-ended"]!;
+    const latest = await prisma.liveSession.findFirst({
+      where: { channelId, isSimulated: false, liveChatId: target.liveChatId },
+      orderBy: { startedAt: "desc" },
+      select: { status: true, endReason: true },
+    });
+    if (latest?.status === "ACTIVE") return null; // dilanjutkan, atau dimulai lewat tombol Mulai pantau
+    if (latest?.endReason && FINAL_END_REASONS.has(latest.endReason)) return SKIP_TEXT[latest.endReason] ?? "sesinya sudah ditutup";
+    if (!autoStart) return AUTO_START_OFF;
+    return null;
+  }
+
+  private async hasActiveSession(channelId: string, liveChatId: string): Promise<boolean> {
+    return (await prisma.liveSession.count({ where: { channelId, isSimulated: false, liveChatId, status: "ACTIVE" } })) > 0;
+  }
+
+  /** Lanjutkan sesi yang belum selesai untuk chat ini (worker dinyalakan ulang atau Mulai pantau), atau mulai sesi baru. */
   private async openSession(channelId: string, target: LiveChatTarget): Promise<string> {
     const active = await prisma.liveSession.findMany({
       where: { channelId, status: "ACTIVE", isSimulated: false },
@@ -153,7 +305,7 @@ export class LiveWorker {
     let resumed: string | null = null;
     for (const session of active) {
       if (session.liveChatId === target.liveChatId && !resumed) resumed = session.id;
-      else await endSession(session.id, session.lastTickAt ?? session.startedAt);
+      else await endSession(session.id, session.lastTickAt ?? session.startedAt, "stale");
     }
     if (resumed) {
       this.log(`Melanjutkan sesi ${resumed} untuk "${target.title}".`);
@@ -192,14 +344,29 @@ export class LiveWorker {
     let offlineSince: number | null = null;
     /** Tindakan tertunda dari proses sebelumnya sudah dicoba kirim. */
     let pendingRetried = false;
+    let polls = 0;
+    const monitoring: Beat = { state: "MONITORING", target, sessionId };
 
     while (!this.stopping) {
       try {
         const session = await this.loadSession(sessionId);
         if (!session || session.status === "ENDED") {
-          this.log("Sesi ditutup dari luar worker.");
+          const reason = session?.endReason ?? "manual";
+          this.log(
+            reason === "manual"
+              ? "Pemantauan dihentikan dari dashboard."
+              : reason === "stale"
+                ? "Sesi ditutup karena dianggap tidak aktif; pemantauan dilanjutkan dengan sesi baru."
+                : `Sesi ditutup dari luar worker (${reason}).`,
+          );
           return "ended-elsewhere";
         }
+        if (session.channel.connectionStatus !== "CONNECTED" || session.channel.user.status !== "ACTIVE") {
+          await endSession(sessionId, new Date(), session.channel.user.status !== "ACTIVE" ? "suspended" : "disconnected");
+          this.log("Channel diputuskan atau akun disuspend; pemantauan dihentikan.");
+          return "ended-elsewhere";
+        }
+        await this.beat(monitoring);
         if (!pendingRetried) {
           await this.applyPending(session, target.liveChatId, new Map());
           pendingRetried = true;
@@ -210,14 +377,16 @@ export class LiveWorker {
         if (quota.totalSeconds !== null) {
           const cutoff = session.startedAt.getTime() + Math.max(0, quota.totalSeconds - quota.usedBeforeSeconds) * 1000;
           if (now.getTime() >= cutoff) {
-            await endSession(sessionId, new Date(cutoff));
+            await endSession(sessionId, new Date(cutoff), "quota");
             this.log("Kuota jam live paket JagaLive habis; sesi ditutup. Upgrade paket di halaman Billing.");
+            this.exitBeat = { state: "ERROR", detail: "Kuota jam live paket JagaLive habis" };
             return "plan-quota";
           }
         }
         if (!this.quota.canAfford("liveChatMessages.list")) {
-          await endSession(sessionId, now);
+          await endSession(sessionId, now, "api-quota");
           this.log(`Anggaran kuota YouTube API worker habis (${this.quota.usedToday}/${this.quota.budget} unit hari ini); sesi ditutup.`);
+          this.exitBeat = { state: "ERROR", detail: "Anggaran kuota YouTube API habis" };
           return "api-quota";
         }
 
@@ -232,8 +401,9 @@ export class LiveWorker {
             return "chat-ended";
           }
           if (error.reason === "quotaExceeded") {
-            await endSession(sessionId, now);
+            await endSession(sessionId, now, "api-quota");
             this.log("Kuota harian YouTube API habis (quotaExceeded); sesi ditutup.");
+            this.exitBeat = { state: "ERROR", detail: "Kuota harian YouTube API habis" };
             return "api-quota";
           }
           if (error.reason === "pageTokenInvalid" || error.reason === "invalidPageToken") {
@@ -246,15 +416,17 @@ export class LiveWorker {
 
         const chatEnded = page.items.some((item) => item.snippet.type === "chatEndedEvent");
         const messages = toBatchMessages(page.items, session.processedUntil);
-        const timeouts = await this.processPage(session, messages, warmup, page.nextPageToken ?? null, now);
+        const timeouts = await this.processPage(session, page.items, messages, warmup, page.nextPageToken ?? null, now);
 
         for (const m of messages) warmup.push({ authorId: m.authorId, authorName: m.authorName, text: m.text, at: m.publishedAt.getTime() });
         warmup.splice(0, Math.max(0, warmup.length - WARMUP_MESSAGES));
 
         await this.applyPending(session, target.liveChatId, timeouts);
+        await this.applyUnbans(channelId);
+        if (++polls % 10 === 0) await this.pruneFeed(sessionId);
 
         if (chatEnded) {
-          await endSession(sessionId, new Date());
+          await endSession(sessionId, new Date(), "chat-ended");
           this.log("Siaran selesai; sesi ditutup.");
           return "chat-ended";
         }
@@ -265,7 +437,7 @@ export class LiveWorker {
             offlineSince = Date.now();
             this.log(`Stream sedang offline; chat tetap dipantau sampai ${OFFLINE_END_AFTER_MS / 60_000} menit.`);
           } else if (Date.now() - offlineSince >= OFFLINE_END_AFTER_MS) {
-            await endSession(sessionId, new Date());
+            await endSession(sessionId, new Date(), "offline");
             this.log("Stream offline terlalu lama; sesi ditutup.");
             return "chat-ended";
           }
@@ -273,9 +445,23 @@ export class LiveWorker {
           offlineSince = null;
           this.log("Stream kembali online.");
         }
-        // Selama offline chat jarang ramai: baca lebih jarang untuk menghemat kuota.
+
+        // Selama offline chat jarang ramai: baca lebih jarang untuk menghemat kuota. Di sela jeda, perintah dari
+        // dashboard (aksi manual, Undo, Berhenti) dijalankan dalam ±1 detik tanpa menunggu pembacaan chat berikutnya.
         const interval = this.options.minIntervalMs * (offlineSince === null ? 1 : 3);
-        await this.sleep(Math.max(page.pollingIntervalMillis ?? 0, interval));
+        await this.idle(Math.max(page.pollingIntervalMillis ?? 0, interval), async () => {
+          const live = await prisma.liveSession.findUnique({
+            where: { id: sessionId },
+            select: { status: true, _count: { select: { logs: { where: { OR: [{ actionStatus: "PENDING" }, { unbanStatus: "PENDING" }] } } } } },
+          });
+          if (!live || live.status !== "ACTIVE") return true;
+          if (live._count.logs > 0) {
+            await this.applyPending(session, target.liveChatId, new Map());
+            await this.applyUnbans(channelId);
+          }
+          await this.beat(monitoring);
+          return false;
+        });
       } catch (error) {
         // Apa pun yang bersifat sementara (jaringan, server token, database) dicoba lagi; worker tidak boleh mati di
         // tengah siaran. Hanya akses yang dicabut yang menghentikannya.
@@ -287,7 +473,7 @@ export class LiveWorker {
     }
 
     // Dihentikan (Ctrl+C): tutup sesi supaya durasinya tercatat ke kuota paket.
-    await endSession(sessionId, new Date());
+    await endSession(sessionId, new Date(), "stopped");
     this.log("Worker dihentikan; sesi ditutup.");
     return "stopped";
   }
@@ -298,16 +484,28 @@ export class LiveWorker {
    */
   private async closeSession(sessionId: string, endedAt: Date): Promise<void> {
     const removed = await prisma.liveSession.deleteMany({ where: { id: sessionId, status: "ACTIVE", processedUntil: 0 } });
-    if (removed.count === 0) await endSession(sessionId, endedAt);
+    if (removed.count === 0) await endSession(sessionId, endedAt, "chat-ended");
   }
 
   private loadSession(sessionId: string): Promise<SessionWithContext | null> {
     return prisma.liveSession.findUnique({ where: { id: sessionId }, include: sessionInclude });
   }
 
+  /** Simpan hanya FEED_LIMIT pesan terbaru per sesi untuk Live Monitor. */
+  private async pruneFeed(sessionId: string): Promise<void> {
+    const boundary = await prisma.liveChatMessage.findFirst({
+      where: { sessionId },
+      orderBy: { id: "desc" },
+      skip: FEED_LIMIT,
+      select: { id: true },
+    });
+    if (boundary) await prisma.liveChatMessage.deleteMany({ where: { sessionId, id: { lte: boundary.id } } });
+  }
+
   /** Nilai pesan satu halaman dan tulis hasilnya. Mengembalikan lama timeout per pesan untuk tindakan berikutnya. */
   private async processPage(
     session: SessionWithContext,
+    items: readonly LiveChatMessageResource[],
     messages: BatchMessage[],
     warmup: readonly PipelineMessage[],
     pageToken: string | null,
@@ -338,6 +536,7 @@ export class LiveWorker {
       now,
       output: { ...output, logs },
       sessionData: { pageToken },
+      feed: toFeedRows(items),
     });
 
     if (messages.length > 0) {
@@ -349,24 +548,30 @@ export class LiveWorker {
     return output.timeoutSeconds;
   }
 
-  /** Kirim tindakan berstatus PENDING ke YouTube dan catat hasilnya per log. */
+  /** Kirim tindakan berstatus PENDING (otomatis maupun manual dari dashboard) ke YouTube dan catat hasilnya per log. */
   private async applyPending(session: SessionWithContext, liveChatId: string, timeouts: ReadonlyMap<string, number>): Promise<void> {
     const pending = await prisma.moderationLog.findMany({
       where: { sessionId: session.id, actionStatus: "PENDING" },
       orderBy: { createdAt: "asc" },
       take: 200,
-      select: { id: true, youtubeMessageId: true, authorId: true, authorName: true, action: true },
+      select: { id: true, youtubeMessageId: true, authorId: true, authorName: true, action: true, undone: true, detectionLayer: true },
     });
     if (pending.length === 0) return;
 
     const policy = actionPolicySchema.safeParse(session.channel.settings?.actionPolicy).data ?? DEFAULT_ACTION_POLICY;
     const defaultTimeout = policy.steps.find((s) => s.action === "TIMEOUT")?.timeoutSeconds ?? 300;
     // Akun yang akan di-ban permanen tidak perlu timeout lebih dulu (hemat 200 unit kuota).
-    const banning = new Set(pending.filter((l) => l.action === "BAN").map((l) => l.authorId));
+    const banning = new Set(pending.filter((l) => l.action === "BAN" && !l.undone).map((l) => l.authorId));
 
     for (const log of pending) {
+      if (log.undone || this.options.dryRun) {
+        const reason = log.undone ? "Dibatalkan kreator sebelum dikirim ke YouTube." : "Worker berjalan dalam mode uji (--dry-run).";
+        await prisma.moderationLog.update({ where: { id: log.id }, data: { actionStatus: "SKIPPED", actionError: reason } });
+        continue;
+      }
       let status: ActionStatus = "APPLIED";
       let error: string | null = null;
+      let banId: string | null = null;
       try {
         if (log.action !== "FLAG") {
           if (!this.quota.canAfford("liveChatMessages.delete")) throw new QuotaShortage("pesan tidak dihapus");
@@ -374,20 +579,49 @@ export class LiveWorker {
         }
         if (log.action === "BAN" || (log.action === "TIMEOUT" && !banning.has(log.authorId))) {
           if (!this.quota.canAfford("liveChatBans.insert")) throw new QuotaShortage("pesan dihapus, tetapi akun tidak di-timeout/ban");
-          await this.client.ban(liveChatId, log.authorId, log.action === "TIMEOUT" ? (timeouts.get(log.youtubeMessageId) ?? defaultTimeout) : undefined);
+          banId = await this.client.ban(liveChatId, log.authorId, log.action === "TIMEOUT" ? (timeouts.get(log.youtubeMessageId) ?? defaultTimeout) : undefined);
           if (log.action === "BAN") banning.delete(log.authorId);
+        }
+        if (log.detectionLayer === "MANUAL") this.log(`  ✋ ${ACTION_LABEL[log.action]} manual dari dashboard · ${log.authorName}`);
+      } catch (caught) {
+        status = "FAILED";
+        error = describeActionError(caught);
+        this.log(`  ! Gagal ${ACTION_LABEL[log.action]?.toLowerCase()} ${log.authorName}: ${error}`);
+      }
+      const data: Prisma.ModerationLogUpdateInput = { actionStatus: status, actionError: error, ...(banId ? { externalBanId: banId } : {}) };
+      const updated = await prisma.moderationLog.update({ where: { id: log.id }, data, select: { undone: true } });
+      // Kreator menekan Undo selagi ban sedang dikirim: cabut lagi.
+      if (updated.undone && banId) await prisma.moderationLog.update({ where: { id: log.id }, data: { unbanStatus: "PENDING" } });
+    }
+  }
+
+  /** Cabut timeout/ban di YouTube untuk tindakan yang dibatalkan kreator (Undo atau Tandai bukan spam). */
+  private async applyUnbans(channelId: string): Promise<void> {
+    const pending = await prisma.moderationLog.findMany({
+      where: { unbanStatus: "PENDING", session: { channelId } },
+      take: 50,
+      select: { id: true, authorName: true, externalBanId: true },
+    });
+    for (const log of pending) {
+      let status: ActionStatus = "APPLIED";
+      let error: string | null = null;
+      try {
+        if (this.options.dryRun) {
+          status = "SKIPPED";
+          error = "Worker berjalan dalam mode uji (--dry-run).";
+        } else if (!log.externalBanId) {
+          throw new Error("ID ban tidak tersimpan; cabut lewat YouTube Studio.");
+        } else {
+          if (!this.quota.canAfford("liveChatBans.delete")) throw new QuotaShortage("ban tidak dicabut");
+          await this.unban(log.externalBanId);
+          this.log(`  ↺ Timeout/ban dicabut · ${log.authorName}`);
         }
       } catch (caught) {
         status = "FAILED";
-        error =
-          caught instanceof QuotaShortage
-            ? `Anggaran kuota YouTube API tidak cukup: ${caught.message}.`
-            : caught instanceof YouTubeApiError
-              ? `${caught.reason}: ${caught.message}`
-              : (caught as Error).message;
-        this.log(`  ! Gagal ${ACTION_LABEL[log.action]?.toLowerCase()} ${log.authorName}: ${error}`);
+        error = describeActionError(caught);
+        this.log(`  ! Gagal mencabut ban ${log.authorName}: ${error}`);
       }
-      await prisma.moderationLog.update({ where: { id: log.id }, data: { actionStatus: status, actionError: error } });
+      await prisma.moderationLog.update({ where: { id: log.id }, data: { unbanStatus: status, unbanError: error } });
     }
   }
 
@@ -400,13 +634,37 @@ export class LiveWorker {
       throw error;
     }
   }
+
+  private async unban(banId: string): Promise<void> {
+    try {
+      await this.client.unban(banId);
+    } catch (error) {
+      // Timeout sudah habis atau ban sudah dicabut lewat YouTube Studio: tujuan tercapai.
+      if (error instanceof YouTubeApiError && error.reason === "liveChatBanNotFound") return;
+      throw error;
+    }
+  }
 }
 
 class QuotaShortage extends Error {}
 
+const describeActionError = (caught: unknown) =>
+  caught instanceof QuotaShortage
+    ? `Anggaran kuota YouTube API tidak cukup: ${caught.message}.`
+    : caught instanceof YouTubeApiError
+      ? `${caught.reason}: ${caught.message}`
+      : (caught as Error).message;
+
 const ACTION_LABEL: Record<string, string> = { FLAG: "Tandai", DELETE: "Hapus", TIMEOUT: "Timeout", BAN: "Ban" };
 
 const truncate = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+
+const authorOf = (item: LiveChatMessageResource) => {
+  const author = item.authorDetails;
+  const authorId = author?.channelId ?? item.snippet.authorChannelId;
+  const text = item.snippet.textMessageDetails?.messageText ?? item.snippet.displayMessage;
+  return { author, authorId, text };
+};
 
 /**
  * Ubah item chat YouTube menjadi pesan untuk mesin moderasi. Hanya pesan teks yang dinilai; pesan pemilik channel dan
@@ -416,10 +674,8 @@ export function toBatchMessages(items: readonly LiveChatMessageResource[], start
   const messages: BatchMessage[] = [];
   for (const item of items) {
     if (item.snippet.type !== "textMessageEvent") continue;
-    const author = item.authorDetails;
+    const { author, authorId, text } = authorOf(item);
     if (author?.isChatOwner || author?.isChatModerator) continue;
-    const authorId = author?.channelId ?? item.snippet.authorChannelId;
-    const text = item.snippet.textMessageDetails?.messageText ?? item.snippet.displayMessage;
     if (!authorId || !text) continue;
     messages.push({
       id: item.id,
@@ -431,4 +687,23 @@ export function toBatchMessages(items: readonly LiveChatMessageResource[], start
     });
   }
   return messages;
+}
+
+/** Baris feed Live Monitor: semua pesan teks, termasuk milik pemilik channel dan moderator (diberi peran). */
+export function toFeedRows(items: readonly LiveChatMessageResource[]): Omit<Prisma.LiveChatMessageCreateManyInput, "sessionId">[] {
+  const rows: Omit<Prisma.LiveChatMessageCreateManyInput, "sessionId">[] = [];
+  for (const item of items) {
+    if (item.snippet.type !== "textMessageEvent") continue;
+    const { author, authorId, text } = authorOf(item);
+    if (!authorId || !text) continue;
+    rows.push({
+      youtubeMessageId: item.id,
+      authorId,
+      authorName: author?.displayName ?? authorId,
+      text,
+      authorRole: author?.isChatOwner ? "owner" : author?.isChatModerator ? "moderator" : null,
+      publishedAt: new Date(item.snippet.publishedAt),
+    });
+  }
+  return rows;
 }

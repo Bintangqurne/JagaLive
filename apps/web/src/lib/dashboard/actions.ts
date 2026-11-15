@@ -9,7 +9,8 @@ import { z } from "zod";
 import { requireOnboardedCreator } from "@/lib/auth/dal";
 import { generateOrderId, paymentGateway, periodEnd } from "@/lib/billing/gateway";
 import { getActiveRules } from "@/lib/detection/rules-store";
-import { brandOptionsOf, findActiveSession, reapStaleSessions } from "@/lib/live/engine";
+import { brandOptionsOf, findActiveSession, findActiveYoutubeSession, reapStaleSessions } from "@/lib/live/engine";
+import { unbanOnUndo } from "@/lib/live/youtube";
 
 import {
   checkoutSchema,
@@ -51,14 +52,17 @@ async function recomputeSessionStats(sessionId: string) {
   await prisma.liveSession.update({ where: { id: sessionId }, data: computeSessionStats(logs) });
 }
 
-/** Batalkan tindakan (Undo / Unban). Pada YouTube sungguhan ini juga mencabut ban/timeout lewat API. */
+/**
+ * Batalkan tindakan (Undo / Unban). Pada siaran YouTube, worker ikut mencabut timeout/ban di YouTube dalam beberapa
+ * detik; pesan yang sudah dihapus tidak bisa dikembalikan.
+ */
 export async function undoLog(logId: string): Promise<ActionResult> {
   const user = await requireOnboardedCreator();
   const log = await ownedLog(user.id, logId);
   if (!log) return fail("Log tidak ditemukan.");
   if (log.undone) return fail("Tindakan ini sudah dibatalkan.");
 
-  await prisma.moderationLog.update({ where: { id: log.id }, data: { undone: true } });
+  await prisma.moderationLog.update({ where: { id: log.id }, data: { undone: true, ...unbanOnUndo(log) } });
   await recomputeSessionStats(log.sessionId);
   refreshDashboard();
   return OK;
@@ -72,7 +76,7 @@ export async function reportFalsePositive(logId: string): Promise<ActionResult> 
   if (log.detectionLayer === "MANUAL") return fail("Tindakan manual bukan hasil deteksi otomatis.");
   if (log.fpStatus !== "NONE") return fail("Pesan ini sudah pernah dilaporkan.");
 
-  await prisma.moderationLog.update({ where: { id: log.id }, data: { undone: true, fpStatus: "PENDING" } });
+  await prisma.moderationLog.update({ where: { id: log.id }, data: { undone: true, fpStatus: "PENDING", ...unbanOnUndo(log) } });
   await recomputeSessionStats(log.sessionId);
   refreshDashboard();
   return OK;
@@ -226,7 +230,9 @@ export async function disconnectChannel(): Promise<ActionResult> {
   if (!channel) return fail("Channel belum ada.");
 
   await reapStaleSessions(user.id);
-  if (await findActiveSession(user.id)) return fail("Hentikan sesi live yang sedang berjalan terlebih dahulu.");
+  if ((await findActiveSession(user.id)) || (await findActiveYoutubeSession(user.id))) {
+    return fail("Hentikan sesi live yang sedang berjalan terlebih dahulu.");
+  }
 
   await prisma.channel.update({ where: { id: channel.id }, data: { connectionStatus: "PENDING_MOD" } });
   refreshDashboard();
@@ -298,7 +304,9 @@ export async function downgradeToFree(): Promise<ActionResult> {
   if (!free) return fail("Paket Free tidak tersedia.");
 
   await reapStaleSessions(user.id);
-  if (await findActiveSession(user.id)) return fail("Hentikan sesi live yang sedang berjalan terlebih dahulu.");
+  if ((await findActiveSession(user.id)) || (await findActiveYoutubeSession(user.id))) {
+    return fail("Hentikan sesi live yang sedang berjalan terlebih dahulu.");
+  }
 
   const now = new Date();
   const current = await prisma.subscription.findUnique({ where: { userId: user.id }, select: { plan: { select: { priceMonthly: true } } } });

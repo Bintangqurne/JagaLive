@@ -12,7 +12,7 @@ export const sessionInclude = {
       settings: true,
       wordLists: true,
       whitelistedUsers: true,
-      user: { select: { id: true, subscription: { include: { plan: true } } } },
+      user: { select: { id: true, status: true, subscription: { include: { plan: true } } } },
     },
   },
 } satisfies Prisma.LiveSessionInclude;
