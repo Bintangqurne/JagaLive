@@ -45,11 +45,11 @@ export default function AuthLayout({ children }: AuthLayoutProps) {
                 <div className="space-y-4">
                   <Quote className="fill-foreground text-foreground size-10 rotate-180 opacity-10 md:size-16" />
                   <blockquote className="mt-0.5 text-lg font-medium">
-                    Kami tidak pernah meminta akses untuk mengubah channel kamu.
+                    Kami tidak pernah mengubah video atau pengaturan channel kamu.
                   </blockquote>
                   <p className="text-xs">
-                    Login hanya membaca channelmu. Penghapusan pesan dilakukan bot yang kamu tunjuk sendiri
-                    sebagai moderator.
+                    Masuk hanya memakai nama dan email Google-mu. Izin moderasi live chat diminta terpisah saat kamu
+                    menghubungkan channel, dan bisa dicabut kapan saja.
                   </p>
                 </div>
               </div>

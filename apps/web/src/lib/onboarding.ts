@@ -78,8 +78,9 @@ export const CHANNEL_OPTION_IDS = ["0", "1", "2"] as const;
 export type ChannelOptionId = (typeof CHANNEL_OPTION_IDS)[number];
 
 export interface SampleChannel {
-  optionId: ChannelOptionId;
-  /** ID channel YouTube (fiktif, unik per pengguna). */
+  /** ChannelOptionId untuk channel contoh; ID channel YouTube untuk channel sungguhan. */
+  optionId: string;
+  /** ID channel YouTube (fiktif untuk channel contoh). */
   youtubeChannelId: string;
   title: string;
   handle: string;

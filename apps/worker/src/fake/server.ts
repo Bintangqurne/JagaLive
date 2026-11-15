@@ -69,6 +69,8 @@ const state = {
   deleted: [] as string[],
   bans: [] as { id: string; channelId: string; type: string; banDurationSeconds?: number; at: number; removedAt?: number }[],
   unbans: [] as string[],
+  /** Refresh token yang dicabut lewat /revoke (tombol Putuskan channel di web). */
+  revoked: [] as string[],
   calls: {} as Record<string, number>,
   rejected: [] as { method: string; reason: string }[],
   served: 0,
@@ -182,6 +184,11 @@ const server = createServer(async (req, res) => {
       picture: null,
     });
   }
+  if (route === "POST /revoke") {
+    const token = new URLSearchParams(await readBody(req)).get("token") ?? "";
+    state.revoked.push(token);
+    return json(res, 200, {});
+  }
   if (route === "GET /_state") return json(res, 200, { ...state, listCalls });
   if (route === "POST /_end") {
     state.ended = true;
@@ -200,7 +207,15 @@ const server = createServer(async (req, res) => {
     return apiError(res, 401, "authError", "Invalid Credentials");
   }
 
-  if (method === "GET channels") return json(res, 200, { items: [{ id: "UC_owner", snippet: { title: "Channel Uji JagaLive" } }] });
+  if (method === "GET channels") {
+    return json(res, 200, {
+      items: [{ id: "UC_owner", snippet: { title: "Channel Uji JagaLive", customUrl: "@ujijagalive" }, statistics: { subscriberCount: "12500" } }],
+    });
+  }
+  // Channel yang belum pernah live: YouTube menolak dengan liveStreamingNotEnabled.
+  if (method === "GET liveBroadcasts" && process.env.FAKE_LIVE_DISABLED === "1") {
+    return apiError(res, 403, "liveStreamingNotEnabled", "The user is not enabled for live streaming.");
+  }
   if (method === "GET liveBroadcasts") {
     return json(res, 200, {
       items: state.ended && !LINGER ? [] : [{ id: VIDEO_ID, snippet: { title: "Siaran uji (palsu)", liveChatId: CHAT_ID, channelId: "UC_owner" } }],

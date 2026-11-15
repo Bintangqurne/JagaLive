@@ -4,9 +4,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ACTION_POLICY_PRESETS, POLICY_PRESET_IDS, SENSITIVITIES, SENSITIVITY_THRESHOLDS } from "@jagalive/shared";
 import {
   Check,
+  CircleAlert,
   CircleCheck,
   Copy,
   ImageIcon,
+  Link2,
   Loader2,
   PlugZap,
   ShieldPlus,
@@ -23,6 +25,7 @@ import {
   confirmBotAdded,
   saveFilters,
   selectChannel,
+  selectYoutubeChannel,
   testConnection,
   type ConnectionCheck,
 } from "@/app/(onboarding)/onboarding/actions";
@@ -57,9 +60,16 @@ import { cn } from "@/lib/utils";
 export interface WizardInitialState {
   /** Langkah tertinggi yang boleh dibuka (0–3). */
   maxStep: number;
-  channelOptionId: ChannelOptionId | null;
+  channelOptionId: string | null;
   filters: FilterFormValues | null;
   connected: boolean;
+}
+
+/** Akun yang masuk dengan Google: channel dan izin YouTube sungguhan (null = akun demo dengan channel contoh). */
+export interface YoutubeStepState {
+  /** Email akun Google yang memberi izin YouTube, atau null bila belum dihubungkan. */
+  connectedAs: string | null;
+  error: string | null;
 }
 
 interface StepConfig {
@@ -71,11 +81,19 @@ interface StepConfig {
 
 // Rangka wizard mengikuti form multi-langkah template admin (add-product-2): sidebar langkah,
 // progres, konten per langkah, dan footer Sebelumnya/Lanjut.
-const STEPS: StepConfig[] = [
+const DEMO_STEPS: StepConfig[] = [
   { id: "channel", stepLabel: "Langkah 1", label: "Pilih channel", icon: Tv },
   { id: "bot", stepLabel: "Langkah 2", label: "Tambah bot moderator", icon: ShieldPlus },
   { id: "filter", stepLabel: "Langkah 3", label: "Atur filter", icon: SlidersHorizontal },
   { id: "tes", stepLabel: "Langkah 4", label: "Tes koneksi", icon: PlugZap },
+];
+
+// Dengan izin YouTube resmi, tindakan dilakukan atas nama channel; tidak perlu akun bot moderator terpisah.
+const YOUTUBE_STEPS: StepConfig[] = [
+  { id: "channel", stepLabel: "Langkah 1", label: "Hubungkan channel", icon: Tv },
+  { id: "bot", stepLabel: "Langkah 2", label: "Izin moderasi", icon: ShieldPlus },
+  DEMO_STEPS[2]!,
+  DEMO_STEPS[3]!,
 ];
 
 function StepSectionIntro({ title, description }: { title: string; description: string }) {
@@ -88,12 +106,14 @@ function StepSectionIntro({ title, description }: { title: string; description: 
 }
 
 function StepSidebar({
+  steps: STEPS,
   current,
   maxStep,
   connected,
   onStepClick,
   progress,
 }: {
+  steps: StepConfig[];
   current: number;
   maxStep: number;
   connected: boolean;
@@ -170,7 +190,7 @@ function StepSidebar({
   );
 }
 
-function MobileProgress({ current, progress }: { current: number; progress: number }) {
+function MobileProgress({ steps: STEPS, current, progress }: { steps: StepConfig[]; current: number; progress: number }) {
   const step = STEPS[current] ?? STEPS[0]!;
   return (
     <Card className="rounded-3xl xl:hidden">
@@ -204,14 +224,21 @@ export function OnboardingWizard({
   channels,
   botHandle,
   initial,
+  youtube = null,
+  notice = null,
 }: {
   channels: SampleChannel[];
   botHandle: string;
   initial: WizardInitialState;
+  youtube?: YoutubeStepState | null;
+  /** Pesan setelah kembali dari halaman izin Google. */
+  notice?: { tone: "success" | "error"; text: string } | null;
 }) {
+  const STEPS = youtube ? YOUTUBE_STEPS : DEMO_STEPS;
   const [current, setCurrent] = React.useState(initial.maxStep);
   const [maxStep, setMaxStep] = React.useState(initial.maxStep);
-  const [channelOption, setChannelOption] = React.useState<ChannelOptionId | null>(initial.channelOptionId);
+  const [channelOption, setChannelOption] = React.useState<string | null>(initial.channelOptionId);
+
   const [botConfirmed, setBotConfirmed] = React.useState(initial.maxStep >= 2);
   const [connected, setConnected] = React.useState(initial.connected);
   const [checks, setChecks] = React.useState<ConnectionCheck[]>([]);
@@ -242,8 +269,8 @@ export function OnboardingWizard({
 
   function handleNext() {
     if (current === 0) {
-      if (!channelOption) return toast.error("Pilih salah satu channel.");
-      return run(() => selectChannel(channelOption), 1);
+      if (!channelOption) return toast.error(youtube && !youtube.connectedAs ? "Hubungkan YouTube terlebih dahulu." : "Pilih salah satu channel.");
+      return run(() => (youtube ? selectYoutubeChannel(channelOption) : selectChannel(channelOption as ChannelOptionId)), 1);
     }
     if (current === 1) {
       if (!botConfirmed) return toast.error("Centang dulu setelah bot ditambahkan sebagai moderator.");
@@ -268,8 +295,9 @@ export function OnboardingWizard({
         return;
       }
       setChecks(result.checks);
-      setConnected(true);
-      toast.success("Koneksi berhasil (simulasi).");
+      setConnected(result.connected);
+      if (result.connected) toast.success(youtube ? "Koneksi ke YouTube berhasil." : "Koneksi berhasil (simulasi).");
+      else toast.error("Ada pemeriksaan yang belum lolos. Lihat keterangannya di bawah.");
     });
   }
 
@@ -282,7 +310,129 @@ export function OnboardingWizard({
     }
   }
 
+  function renderYoutubeChannelStep(state: YoutubeStepState) {
+    const connectHref = "/api/youtube/connect?next=/onboarding";
+    if (!state.connectedAs) {
+      return (
+        <div className="flex flex-col gap-6">
+          <StepSectionIntro
+            title="Hubungkan channel YouTube-mu"
+            description="JagaLive meminta izin “Kelola akun YouTube” supaya bisa membaca live chat dan menghapus spam atas nama channel-mu. Izin bisa kamu cabut kapan saja."
+          />
+          <Card className="rounded-2xl">
+            <CardContent className="flex flex-col gap-4 pt-6">
+              <ul className="text-muted-foreground space-y-2 text-sm">
+                <li className="flex gap-2">
+                  <Check className="text-primary mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  Yang dipakai: membaca live chat, menghapus pesan, dan memberi timeout/ban pada akun spam.
+                </li>
+                <li className="flex gap-2">
+                  <Check className="text-primary mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  Tidak pernah: mengunggah, menghapus video, atau mengubah pengaturan channel-mu.
+                </li>
+                <li className="flex gap-2">
+                  <Check className="text-primary mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  Izin disimpan terenkripsi dan bisa dicabut dari JagaLive atau myaccount.google.com/permissions.
+                </li>
+              </ul>
+              <Button asChild size="lg" className="self-start" data-testid="connect-youtube">
+                <a href={connectHref}>
+                  <Link2 />
+                  Hubungkan YouTube
+                </a>
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      );
+    }
+
+    return (
+      <div className="flex flex-col gap-6">
+        <StepSectionIntro
+          title="Pilih channel yang ingin dijaga"
+          description="Daftar ini diambil langsung dari YouTube untuk akun Google yang memberi izin, jadi kepemilikan channel sudah terverifikasi."
+        />
+        <p className="text-muted-foreground text-sm">
+          Terhubung sebagai <strong className="text-foreground">{state.connectedAs}</strong> ·{" "}
+          <a href={connectHref} className="text-primary underline underline-offset-4">
+            ganti akun
+          </a>
+        </p>
+        {state.error ? (
+          <p role="alert" className="border-destructive/40 bg-destructive/10 rounded-xl border px-4 py-3 text-sm">
+            {state.error}
+          </p>
+        ) : channels.length === 0 ? (
+          <p className="text-muted-foreground rounded-xl border px-4 py-3 text-sm">
+            Akun Google ini belum punya channel YouTube. Buat channel dulu di YouTube, atau hubungkan akun lain.
+          </p>
+        ) : (
+          <RadioGroup value={channelOption ?? ""} onValueChange={setChannelOption} className="grid gap-3" aria-label="Channel YouTube">
+            {channels.map((channel) => (
+              <label
+                key={channel.optionId}
+                htmlFor={`channel-${channel.optionId}`}
+                className={cn(
+                  "flex cursor-pointer items-center gap-4 rounded-2xl border p-4 transition-colors",
+                  channelOption === channel.optionId ? "border-primary bg-primary/5" : "hover:bg-muted/40",
+                )}
+              >
+                <RadioGroupItem id={`channel-${channel.optionId}`} value={channel.optionId} />
+                {channel.thumbnail ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={channel.thumbnail} alt="" className="size-12 rounded-full object-cover" />
+                ) : (
+                  <span className="bg-muted flex size-12 items-center justify-center rounded-full text-sm font-semibold uppercase">
+                    {channel.title.slice(0, 2)}
+                  </span>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">{channel.title}</p>
+                  <p className="text-muted-foreground truncate text-sm">
+                    {[channel.handle, channel.subscribers].filter(Boolean).join(" · ")}
+                  </p>
+                </div>
+              </label>
+            ))}
+          </RadioGroup>
+        )}
+      </div>
+    );
+  }
+
   function renderStepContent() {
+    if (current === 0 && youtube) return renderYoutubeChannelStep(youtube);
+    if (current === 1 && youtube) {
+      return (
+        <div className="flex flex-col gap-6">
+          <StepSectionIntro
+            title="Izin moderasi"
+            description="Dengan izin YouTube resmi, JagaLive bertindak atas nama channel-mu. Tidak perlu menambahkan akun bot sebagai moderator."
+          />
+          <Card className="rounded-2xl">
+            <CardContent className="flex flex-col gap-5 pt-6">
+              <ul className="text-muted-foreground list-disc space-y-2 ps-5 text-sm">
+                <li>Pesan spam dihapus dan akun pelanggar di-timeout atau di-ban sesuai pengaturan filter di langkah berikutnya.</li>
+                <li>Di YouTube, tindakan itu tercatat dilakukan oleh channel-mu sendiri.</li>
+                <li>Pesan dari kamu dan moderator channel-mu tidak pernah ditindak.</li>
+                <li>
+                  Mau mencoba dulu tanpa menghapus apa pun? Nyalakan <strong className="text-foreground">Mode simulasi</strong> di
+                  langkah berikutnya.
+                </li>
+              </ul>
+              <Field orientation="horizontal" className="rounded-2xl border p-4">
+                <Checkbox id="bot-confirmed" checked={botConfirmed} onCheckedChange={(checked) => setBotConfirmed(checked === true)} />
+                <FieldContent>
+                  <FieldLabel htmlFor="bot-confirmed">Saya mengerti JagaLive akan menindak spam atas nama channel saya</FieldLabel>
+                  <FieldDescription>Izin bisa dicabut kapan saja lewat Channel & Bot → Putuskan channel.</FieldDescription>
+                </FieldContent>
+              </Field>
+            </CardContent>
+          </Card>
+        </div>
+      );
+    }
     if (current === 0) {
       return (
         <div className="flex flex-col gap-6">
@@ -292,7 +442,7 @@ export function OnboardingWizard({
           />
           <RadioGroup
             value={channelOption ?? ""}
-            onValueChange={(value) => setChannelOption(value as ChannelOptionId)}
+            onValueChange={setChannelOption}
             className="grid gap-3"
             aria-label="Channel YouTube"
           >
@@ -552,7 +702,11 @@ export function OnboardingWizard({
       <div className="flex flex-col gap-6">
         <StepSectionIntro
           title="Tes koneksi"
-          description="Saat live pertama, bot mengirim satu pesan “🛡️ JagaLive aktif” dan memverifikasi statusnya sebagai moderator. Di versi demo ini tesnya disimulasikan."
+          description={
+            youtube
+              ? "Memeriksa langsung ke YouTube: izin masih berlaku, channel bisa diakses, izin moderasi diberikan, dan fitur live sudah aktif."
+              : "Saat live pertama, bot mengirim satu pesan “🛡️ JagaLive aktif” dan memverifikasi statusnya sebagai moderator. Di versi demo ini tesnya disimulasikan."
+          }
         />
         <Card className="rounded-2xl">
           <CardContent className="flex flex-col gap-5 pt-6">
@@ -570,9 +724,16 @@ export function OnboardingWizard({
             {checks.length > 0 ? (
               <ul className="space-y-2" aria-live="polite">
                 {checks.map((check) => (
-                  <li key={check.label} className="flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm">
-                    <CircleCheck className="size-4 shrink-0 text-emerald-500" aria-hidden="true" />
-                    {check.label}
+                  <li key={check.label} className="flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm" data-testid="connection-check" data-passed={check.passed}>
+                    {check.passed ? (
+                      <CircleCheck className="mt-0.5 size-4 shrink-0 text-emerald-500" aria-hidden="true" />
+                    ) : (
+                      <CircleAlert className="mt-0.5 size-4 shrink-0 text-amber-500" aria-hidden="true" />
+                    )}
+                    <span className="flex flex-col gap-0.5">
+                      {check.label}
+                      {check.hint ? <span className="text-muted-foreground text-xs">{check.hint}</span> : null}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -606,12 +767,25 @@ export function OnboardingWizard({
         <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <div className="border-b px-4 py-3 sm:px-6 md:px-8 xl:hidden">
             <div className="mx-auto w-full max-w-4xl">
-              <MobileProgress current={current} progress={progress} />
+              <MobileProgress steps={STEPS} current={current} progress={progress} />
             </div>
           </div>
 
           <ScrollArea className="min-h-0 flex-1">
             <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-6 sm:px-6 md:px-8">
+              {/* Pesan setelah kembali dari halaman izin Google (banner, bukan toast: toast saat halaman baru dimuat bisa hilang). */}
+              {notice ? (
+                <p
+                  role={notice.tone === "error" ? "alert" : "status"}
+                  data-testid="onboarding-notice"
+                  className={cn(
+                    "rounded-xl border px-4 py-3 text-sm",
+                    notice.tone === "error" ? "border-destructive/40 bg-destructive/10" : "border-emerald-500/40 bg-emerald-500/10",
+                  )}
+                >
+                  {notice.text}
+                </p>
+              ) : null}
               {renderStepContent()}
             </div>
           </ScrollArea>
@@ -645,6 +819,7 @@ export function OnboardingWizard({
           <ScrollArea className="min-h-0 flex-1">
             <div className="p-6">
               <StepSidebar
+                steps={STEPS}
                 current={current}
                 maxStep={maxStep}
                 connected={connected}

@@ -138,11 +138,28 @@ model User {
 
   channels      Channel[]
   subscription  Subscription?
+  youtubeConnection YoutubeConnection?
   transactions  Transaction[]
   auditLogs     AdminAuditLog[]
   createdRules  GlobalRule[]
 
   @@index([role, status])
+}
+
+/// Izin YouTube (OAuth, scope youtube.force-ssl) yang diberikan kreator saat menghubungkan channel. Worker memakainya
+/// untuk membaca chat dan menindak spam atas nama channel. Refresh token disimpan TERENKRIPSI (AES-256-GCM,
+/// kunci TOKEN_ENCRYPTION_KEY), tidak pernah dalam bentuk asli.
+model YoutubeConnection {
+  userId          String   @id
+  /// Akun Google yang memberi izin (bisa berbeda dari akun login).
+  googleSub       String
+  email           String
+  refreshTokenEnc String
+  scope           String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Channel {

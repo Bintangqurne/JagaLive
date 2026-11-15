@@ -11,6 +11,7 @@ import { generateOrderId, paymentGateway, periodEnd } from "@/lib/billing/gatewa
 import { getActiveRules } from "@/lib/detection/rules-store";
 import { brandOptionsOf, findActiveSession, findActiveYoutubeSession, reapStaleSessions } from "@/lib/live/engine";
 import { unbanOnUndo } from "@/lib/live/youtube";
+import { checkYoutubeAccess, disconnectYoutube, type ConnectionCheck } from "@/lib/youtube/connection";
 
 import {
   checkoutSchema,
@@ -199,22 +200,30 @@ export async function testBrandMessage(message: string): Promise<ActionResult<{ 
 
 // ───────────────────────────── Channel ─────────────────────────────
 
-export interface ConnectionCheck {
-  label: string;
-  passed: boolean;
-}
+export type { ConnectionCheck };
 
-/** Tes koneksi (SIMULASI): pada versi YouTube sungguhan, bot memverifikasi statusnya sebagai moderator. */
-export async function testChannelConnection(): Promise<ActionResult<{ checks: ConnectionCheck[] }>> {
+/**
+ * Tes koneksi. Channel yang dihubungkan lewat Google: pemeriksaan sungguhan ke YouTube. Akun demo: disimulasikan.
+ */
+export async function testChannelConnection(): Promise<ActionResult<{ checks: ConnectionCheck[]; connected: boolean }>> {
   const user = await requireOnboardedCreator();
   const channel = await ownChannel(user.id);
   if (!channel) return fail("Channel belum ada.");
+
+  if (await prisma.youtubeConnection.count({ where: { userId: user.id } })) {
+    const result = await checkYoutubeAccess(user.id, channel.youtubeChannelId);
+    await prisma.channel.update({ where: { id: channel.id }, data: { connectionStatus: result.ok ? "CONNECTED" : "ERROR" } });
+    refreshDashboard();
+    return { ok: true, checks: result.checks, connected: result.ok };
+  }
+  if (await isGoogleAccount(user.id)) return fail("Hubungkan YouTube terlebih dahulu.");
 
   await new Promise((resolve) => setTimeout(resolve, 1200));
   await prisma.channel.update({ where: { id: channel.id }, data: { connectionStatus: "CONNECTED" } });
   refreshDashboard();
   return {
     ok: true,
+    connected: true,
     checks: [
       { label: `Terhubung ke channel ${channel.title}`, passed: true },
       { label: "@JagaLiveBot terdeteksi sebagai moderator", passed: true },
@@ -223,7 +232,14 @@ export async function testChannelConnection(): Promise<ActionResult<{ checks: Co
   };
 }
 
-/** Putuskan channel: pemantauan berhenti sampai koneksi dites ulang. Ditolak selama ada sesi live aktif. */
+async function isGoogleAccount(userId: string): Promise<boolean> {
+  return (await prisma.user.count({ where: { id: userId, googleId: { not: null } } })) > 0;
+}
+
+/**
+ * Putuskan channel: pemantauan berhenti sampai koneksi dites ulang. Untuk channel yang dihubungkan lewat Google, izin
+ * YouTube juga dicabut di Google dan dihapus dari JagaLive. Ditolak selama ada sesi live aktif.
+ */
 export async function disconnectChannel(): Promise<ActionResult> {
   const user = await requireOnboardedCreator();
   const channel = await ownChannel(user.id);
@@ -234,6 +250,7 @@ export async function disconnectChannel(): Promise<ActionResult> {
     return fail("Hentikan sesi live yang sedang berjalan terlebih dahulu.");
   }
 
+  await disconnectYoutube(user.id);
   await prisma.channel.update({ where: { id: channel.id }, data: { connectionStatus: "PENDING_MOD" } });
   refreshDashboard();
   return OK;

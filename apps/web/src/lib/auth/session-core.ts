@@ -66,10 +66,15 @@ export interface OAuthState {
   verifier: string;
   /** "login" = masuk dengan Google; "youtube" = menghubungkan channel YouTube. */
   purpose: "login" | "youtube";
+  /** Halaman tujuan setelah selesai (hanya dari daftar putih, lihat OAUTH_RETURN_PATHS). */
+  next?: string;
 }
 
+/** Halaman yang boleh menjadi tujuan setelah menghubungkan YouTube (mencegah open redirect). */
+export const OAUTH_RETURN_PATHS = ["/onboarding", "/dashboard/settings/channel"] as const;
+
 export async function signOAuthState(payload: OAuthState, secret?: string): Promise<string> {
-  return new SignJWT({ typ: "oauth", state: payload.state, verifier: payload.verifier, purpose: payload.purpose })
+  return new SignJWT({ typ: "oauth", state: payload.state, verifier: payload.verifier, purpose: payload.purpose, next: payload.next })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${OAUTH_MAX_AGE_SECONDS}s`)
@@ -81,10 +86,11 @@ export async function verifyOAuthState(token: string | undefined, secret?: strin
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, getKey(secret), { algorithms: ["HS256"] });
-    const { typ, state, verifier, purpose } = payload;
+    const { typ, state, verifier, purpose, next } = payload;
     if (typ !== "oauth" || typeof state !== "string" || typeof verifier !== "string") return null;
     if (purpose !== "login" && purpose !== "youtube") return null;
-    return { state, verifier, purpose };
+    const safeNext = (OAUTH_RETURN_PATHS as readonly unknown[]).includes(next) ? (next as string) : undefined;
+    return { state, verifier, purpose, ...(safeNext ? { next: safeNext } : {}) };
   } catch {
     return null;
   }

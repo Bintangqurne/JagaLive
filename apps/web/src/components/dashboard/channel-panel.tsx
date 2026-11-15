@@ -1,7 +1,7 @@
 "use client";
 
 import { BOT_HANDLE } from "@jagalive/shared";
-import { CheckCircle2, Loader2, PlugZap, Unplug } from "lucide-react";
+import { CheckCircle2, CircleAlert, Link2, Loader2, PlugZap, Unplug } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
@@ -37,15 +37,25 @@ const STATUS_COPY: Record<Status, { label: string; className: string; hint: stri
 
 interface ChannelPanelProps {
   channel: { title: string; thumbnail: string | null; youtubeChannelId: string; connectionStatus: Status; autoStart: boolean };
+  /** Akun yang masuk dengan Google: email pemberi izin YouTube (null = izin belum/tidak ada). null untuk akun demo. */
+  youtube?: { connectedAs: string | null } | null;
 }
 
-export function ChannelPanel({ channel }: ChannelPanelProps) {
+/** Status untuk channel yang dihubungkan lewat izin YouTube resmi (tanpa akun bot moderator). */
+const YOUTUBE_STATUS_HINT: Record<Status, string> = {
+  CONNECTED: "Izin YouTube aktif: spam dihapus atas nama channel-mu saat kamu live.",
+  PENDING_MOD: "Hubungkan YouTube lalu jalankan tes koneksi.",
+  ERROR: "Izin YouTube bermasalah. Jalankan tes koneksi untuk melihat penyebabnya, atau hubungkan ulang.",
+};
+
+export function ChannelPanel({ channel, youtube = null }: ChannelPanelProps) {
   const router = useRouter();
   const [pending, startTransition] = React.useTransition();
   const [checks, setChecks] = React.useState<ConnectionCheck[] | null>(null);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const status = STATUS_COPY[channel.connectionStatus];
   const connected = channel.connectionStatus === "CONNECTED";
+  const needsYoutube = youtube !== null && youtube.connectedAs === null;
 
   function runTest() {
     setChecks(null);
@@ -53,7 +63,8 @@ export function ChannelPanel({ channel }: ChannelPanelProps) {
       const result = await testChannelConnection();
       if (result.ok) {
         setChecks(result.checks);
-        toast.success("Koneksi berhasil.");
+        if (result.connected) toast.success("Koneksi berhasil.");
+        else toast.error("Ada pemeriksaan yang belum lolos. Lihat keterangannya di bawah.");
         router.refresh();
       } else {
         toast.error(result.error);
@@ -100,14 +111,28 @@ export function ChannelPanel({ channel }: ChannelPanelProps) {
           </Badge>
         </CardHeader>
         <CardContent className="space-y-4">
-          <p className="text-muted-foreground text-sm">{status.hint}</p>
+          <p className="text-muted-foreground text-sm">{youtube ? YOUTUBE_STATUS_HINT[channel.connectionStatus] : status.hint}</p>
+          {youtube?.connectedAs ? (
+            <p className="text-muted-foreground text-xs" data-testid="youtube-connected-as">
+              Izin YouTube dari akun <strong className="text-foreground">{youtube.connectedAs}</strong>
+            </p>
+          ) : null}
 
           <div className="flex flex-wrap gap-2">
-            <Button onClick={runTest} disabled={pending}>
-              {pending && !confirmOpen ? <Loader2 className="animate-spin" /> : <PlugZap />}
-              {connected ? "Tes koneksi ulang" : "Tes koneksi"}
-            </Button>
-            {connected ? (
+            {needsYoutube ? (
+              <Button asChild data-testid="connect-youtube">
+                <a href="/api/youtube/connect?next=/dashboard/settings/channel">
+                  <Link2 />
+                  Hubungkan YouTube
+                </a>
+              </Button>
+            ) : (
+              <Button onClick={runTest} disabled={pending}>
+                {pending && !confirmOpen ? <Loader2 className="animate-spin" /> : <PlugZap />}
+                {connected ? "Tes koneksi ulang" : "Tes koneksi"}
+              </Button>
+            )}
+            {connected || youtube?.connectedAs ? (
               <Button variant="outline" onClick={() => setConfirmOpen(true)} disabled={pending}>
                 <Unplug />
                 Putuskan channel
@@ -118,9 +143,16 @@ export function ChannelPanel({ channel }: ChannelPanelProps) {
           {checks ? (
             <ul className="space-y-2 rounded-xl border p-4" data-testid="connection-checks">
               {checks.map((c) => (
-                <li key={c.label} className="flex items-center gap-2 text-sm">
-                  <CheckCircle2 className="size-4 shrink-0 text-emerald-500" aria-hidden="true" />
-                  {c.label}
+                <li key={c.label} className="flex items-start gap-2 text-sm" data-passed={c.passed}>
+                  {c.passed ? (
+                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-500" aria-hidden="true" />
+                  ) : (
+                    <CircleAlert className="mt-0.5 size-4 shrink-0 text-amber-500" aria-hidden="true" />
+                  )}
+                  <span className="flex flex-col gap-0.5">
+                    {c.label}
+                    {c.hint ? <span className="text-muted-foreground text-xs">{c.hint}</span> : null}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -150,7 +182,11 @@ export function ChannelPanel({ channel }: ChannelPanelProps) {
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title="Putuskan channel?"
-        desc={`${BOT_HANDLE} berhenti memantau live chat channel ini. Kamu bisa menghubungkannya lagi kapan saja lewat tes koneksi.`}
+        desc={
+          youtube
+            ? "Bot berhenti memantau channel ini dan izin YouTube yang kamu berikan dicabut di Google. Kamu bisa menghubungkannya lagi kapan saja."
+            : `${BOT_HANDLE} berhenti memantau live chat channel ini. Kamu bisa menghubungkannya lagi kapan saja lewat tes koneksi.`
+        }
         confirmText="Putuskan"
         destructive
         isLoading={pending}
