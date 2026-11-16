@@ -9,9 +9,11 @@ import type { OverlayAlert } from "@/lib/donations/overlay-types";
  * Tampilan alert donasi untuk browser source OBS. Berlangganan SSE, memutar alert satu per satu, dan membacakan pesan
  * (Web Speech API, bahasa Indonesia) bila diizinkan. Latar transparan.
  */
-export function AlertOverlay({ token }: { token: string }) {
+export function AlertOverlay({ token, preview = false }: { token: string; preview?: boolean }) {
   const [current, setCurrent] = React.useState<OverlayAlert | null>(null);
   const [visible, setVisible] = React.useState(false);
+  /** Status sambungan ke server; hanya ditampilkan pada mode pratinjau (di dashboard). */
+  const [connected, setConnected] = React.useState(false);
   const queue = React.useRef<OverlayAlert[]>([]);
   const seen = React.useRef(new Set<string>());
   const busy = React.useRef(false);
@@ -69,6 +71,8 @@ export function AlertOverlay({ token }: { token: string }) {
       since = 0;
     }
     const source = new EventSource(`/api/overlay/${encodeURIComponent(token)}/stream${since > 0 ? `?since=${since}` : ""}`);
+    source.onopen = () => setConnected(true);
+    source.onerror = () => setConnected(false);
     source.addEventListener("ready", remember);
     source.addEventListener("tick", remember);
     source.addEventListener("alert", (event) => {
@@ -90,6 +94,15 @@ export function AlertOverlay({ token }: { token: string }) {
 
   return (
     <div className="pointer-events-none flex min-h-screen items-end justify-center p-8" data-testid="overlay-root">
+      {preview ? (
+        <span
+          className="absolute top-2 left-2 rounded-full bg-black/60 px-2.5 py-1 text-xs text-white"
+          data-testid="overlay-status"
+          data-connected={connected ? "true" : "false"}
+        >
+          {connected ? "● Terhubung" : "○ Menyambung…"}
+        </span>
+      ) : null}
       {current ? (
         <div
           key={current.key}

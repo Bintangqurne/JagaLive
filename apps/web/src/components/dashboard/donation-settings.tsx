@@ -195,6 +195,20 @@ export function DonationSettings({ baseUrl, overlayToken, defaultValues }: Donat
         </CardHeader>
         <CardContent>
           <FieldGroup>
+            <Field>
+              <FieldLabel>Pratinjau langsung</FieldLabel>
+              {/* Overlay yang sama dengan di OBS, dimuat di sini: alert uji terlihat tanpa pindah tab. */}
+              <iframe
+                title="Pratinjau alert donasi"
+                src={`/overlay/${overlayToken}/alert?preview=1`}
+                className="aspect-video w-full rounded-xl border bg-neutral-900"
+                data-testid="overlay-preview"
+              />
+              <FieldDescription>
+                Alert tampil sekitar {defaultValues.alertDurationSec} detik lalu hilang. Tekan <strong>Kirim alert uji</strong> dan lihat di kotak ini. Suara hanya dibacakan untuk
+                donasi yang berisi pesan dan nominalnya mencapai minimal TTS.
+              </FieldDescription>
+            </Field>
             <UrlRow label="URL alert" url={`${baseUrl}/overlay/${overlayToken}/alert`} secret />
             <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
               <Field className="flex-1">
