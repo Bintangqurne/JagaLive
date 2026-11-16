@@ -15,10 +15,14 @@ declare global {
 
 const noopSubscribe = () => () => {};
 
-/** Suara bahasa Indonesia bila terpasang; null = pakai suara bawaan browser/sistem. */
+/** Nama suara yang cenderung perempuan (Google Bahasa Indonesia di Chrome, suara Windows/Edge perempuan). */
+const FEMALE_HINT = /google|gadis|female|wanita|perempuan|zira|aria|jenny/i;
+
+/** Suara Bahasa Indonesia bila terpasang (utamakan suara perempuan/Google); null = suara bawaan browser/sistem. */
 function pickVoice(): SpeechSynthesisVoice | null {
   const voices = window.speechSynthesis.getVoices();
-  return voices.find((v) => v.lang.toLowerCase().replace("_", "-").startsWith("id")) ?? null;
+  const indonesian = voices.filter((v) => v.lang.toLowerCase().replace("_", "-").startsWith("id"));
+  return indonesian.find((v) => FEMALE_HINT.test(v.name)) ?? indonesian[0] ?? null;
 }
 
 /**
@@ -51,10 +55,10 @@ export function AlertOverlay({ token, preview = false }: { token: string; previe
   const seen = React.useRef(new Set<string>());
   const busy = React.useRef(false);
   /** Audio suara Indonesia dari server, dipesan sejak alert masuk antrean (object URL, atau null bila tidak tersedia). */
-  const audioFor = React.useRef(new Map<string, Promise<string | null>>());
+  const audioFor = React.useRef(new Map<string, Promise<{ url: string; provider: string } | null>>());
 
   /** Putar audio; true bila selesai diputar, false bila gagal (lalu dipakai suara browser). */
-  const playAudio = React.useCallback((url: string): Promise<boolean> => {
+  const playAudio = React.useCallback((url: string, provider: string): Promise<boolean> => {
     return new Promise((resolve) => {
       const audio = new Audio(url);
       let settled = false;
@@ -68,7 +72,7 @@ export function AlertOverlay({ token, preview = false }: { token: string; previe
       audio.onerror = () => done(false);
       audio
         .play()
-        .then(() => setTtsNote("Suara: Bahasa Indonesia (server JagaLive)"))
+        .then(() => setTtsNote(provider === "google" ? "Suara: Google, perempuan (Bahasa Indonesia)" : "Suara: Bahasa Indonesia (server JagaLive)"))
         .catch((error: unknown) => {
           if (error instanceof DOMException && error.name === "NotAllowedError") {
             setBlocked(true);
@@ -166,10 +170,10 @@ export function AlertOverlay({ token, preview = false }: { token: string; previe
         const spoken =
           alert.speak && alert.message
             ? (async () => {
-                const url = await (audioFor.current.get(alert.key) ?? Promise.resolve(null));
+                const got = await (audioFor.current.get(alert.key) ?? Promise.resolve(null));
                 audioFor.current.delete(alert.key);
-                const played = url ? await playAudio(url) : false;
-                if (url) URL.revokeObjectURL(url);
+                const played = got ? await playAudio(got.url, got.provider) : false;
+                if (got) URL.revokeObjectURL(got.url);
                 if (!played) await speak(donationSpeech(alert.name, alert.amount, alert.message));
               })()
             : Promise.resolve();
@@ -214,7 +218,9 @@ export function AlertOverlay({ token, preview = false }: { token: string; previe
         audioFor.current.set(
           alert.key,
           fetch(`/api/overlay/${encodeURIComponent(token)}/tts/${encodeURIComponent(alert.id)}`)
-            .then(async (response) => (response.ok ? URL.createObjectURL(await response.blob()) : null))
+            .then(async (response) =>
+              response.ok ? { url: URL.createObjectURL(await response.blob()), provider: response.headers.get("X-JagaLive-Voice") ?? "local" } : null,
+            )
             .catch(() => null),
         );
       }

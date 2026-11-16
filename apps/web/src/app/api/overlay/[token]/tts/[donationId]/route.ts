@@ -23,10 +23,15 @@ export async function GET(_request: Request, { params }: RouteContext<"/api/over
   }
 
   const name = donation.nameHidden ? HIDDEN_NAME_TEXT : donation.donorName;
-  const audio = await synthesizeSpeech(donationSpeech(name, donation.amount, message));
-  if (!audio) return new Response("Layanan suara tidak tersedia.", { status: 503 });
+  const speech = await synthesizeSpeech(donationSpeech(name, donation.amount, message));
+  if (!speech) return new Response("Layanan suara tidak tersedia.", { status: 503 });
 
-  return new Response(audio, {
-    headers: { "Content-Type": "audio/wav", "Cache-Control": "private, max-age=3600", "Content-Length": String(audio.byteLength) },
+  return new Response(speech.audio, {
+    headers: {
+      "Content-Type": speech.contentType,
+      "Cache-Control": "private, max-age=3600",
+      "Content-Length": String(speech.audio.byteLength),
+      "X-JagaLive-Voice": speech.provider,
+    },
   });
 }

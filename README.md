@@ -90,6 +90,7 @@ Landing page tetap tampil tanpa database (harga memakai definisi bawaan yang sam
 | `ADMIN_EMAILS` | Opsional: email (dipisah koma) yang otomatis menjadi admin saat masuk dengan Google |
 | `TOKEN_ENCRYPTION_KEY` | Wajib untuk menghubungkan channel: kunci 32 byte (base64url) untuk mengenkripsi izin YouTube di database. Jangan diganti setelah ada channel terhubung |
 | `MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY` | Opsional: kunci **Midtrans Sandbox**. Bila diisi, pembelian paket memakai popup Snap (mode uji, tanpa uang sungguhan); kosong = simulasi lokal. `MIDTRANS_IS_PRODUCTION=true` ditolak. Webhook: `/api/payments/midtrans/notify` |
+| `GOOGLE_TTS_API_KEY` | Opsional: suara pembaca donasi dari **Google Cloud Text-to-Speech** (perempuan, Bahasa Indonesia, dipilih otomatis; `GOOGLE_TTS_VOICE` untuk menetapkan). Urutan cadangan: Google → model lokal (`ml/judol` `/tts`) → suara browser |
 | `JUDOL_ML_URL` | Opsional: alamat layanan model judol (mis. `http://127.0.0.1:8765`, jalankan `ml/judol/server.py`). Bila diisi, deteksi AI zona abu-abu memakai model; bila layanan mati otomatis kembali ke penilai heuristik. Opsi lain: `JUDOL_ML_MIN_SCORE` (0.5), `JUDOL_ML_TIMEOUT_MS` (1500) |
 | `GOOGLE_REDIRECT_URI` | Opsional: menimpa redirect URI bila berbeda dari `NEXT_PUBLIC_APP_URL` |
 | `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` | Hanya untuk worker: klien OAuth "Desktop app" dari Google Cloud (lihat `apps/worker/README.md`) |
