@@ -67,6 +67,21 @@ const { results } = (await response.json()) as {
 
 Jangan memanggil layanan ini dari browser: ia sengaja tidak membuka CORS dan hanya di localhost.
 
+## Suara Bahasa Indonesia (TTS) untuk alert donasi
+
+Opsional. Bila folder `tts-model/` ada, server juga melayani `POST /tts` dengan isi `{ "text": "..." }` dan menjawab `audio/wav`
+(16 kHz mono). Web JagaLive memakainya untuk membacakan donasi di overlay OBS; bila server mati, overlay memakai suara browser.
+
+Unduh model sekali (sekitar 145 MB, dari huggingface.co):
+
+```
+.venvScriptspython.exe -c "from huggingface_hub import snapshot_download; snapshot_download('facebook/mms-tts-ind', local_dir='tts-model', allow_patterns=['*.json','*.safetensors'])"
+```
+
+- Model: [facebook/mms-tts-ind](https://huggingface.co/facebook/mms-tts-ind), lisensi **CC-BY-NC 4.0 (non-komersial)**. Untuk dijual perlu model lain.
+- Sekitar 1,5–3 detik per kalimat di CPU. Kosakatanya tidak memuat semua digit, jadi angka diubah ke kata oleh web sebelum dikirim.
+- Lokasi lain: `--tts-model` atau `JUDOL_TTS_DIR`. `GET /health` memuat `"tts": true/false`.
+
 ## Cara membaca hasilnya
 
 | Label | Artinya | Presisi / recall di data uji | Layak otomatis |

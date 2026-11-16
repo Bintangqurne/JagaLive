@@ -3,8 +3,12 @@
 
   python server.py [--model ./model] [--port 8765]
 
-  GET  /health    {ok, model, device, targets, thresholds, usable, metrics}
+  GET  /health    {ok, model, device, targets, thresholds, usable, metrics, tts}
   POST /predict   {"texts": ["komentar 1", ...]}  ->  {"results": [{"scores": {...}, "flags": {...}}, ...]}
+  POST /tts       {"text": "kalimat"}  ->  audio/wav (suara Bahasa Indonesia, model facebook/mms-tts-ind di ./tts-model)
+
+TTS opsional: aktif bila folder tts-model ada (--tts-model atau JUDOL_TTS_DIR). Lisensi model MMS-TTS CC-BY-NC 4.0
+(non-komersial). Angka sebaiknya sudah diubah menjadi kata oleh pemanggil; kosakata model tidak memuat semua digit.
 
 Server HTTP bawaan Python di sekitar model. Hanya mendengarkan di 127.0.0.1: web JagaLive memanggilnya dari sisi server, jadi tidak ada yang
 terbuka ke jaringan. Satu permintaan dilayani sekali jalan (GPU dipakai bersama). Teks dinormalkan persis seperti saat latih
@@ -12,17 +16,19 @@ terbuka ke jaringan. Satu permintaan dilayani sekali jalan (GPU dipakai bersama)
 """
 
 import argparse
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import io
 import json
 import os
 from pathlib import Path
 import re
 import threading
 import unicodedata
+import wave
 
 import numpy as np
 import torch
-from transformers import AutoConfig, AutoModel, AutoTokenizer
+from transformers import AutoConfig, AutoModel, AutoTokenizer, VitsModel
 
 HERE = Path(__file__).resolve().parent
 MAX_TEXTS, MAX_CHARS, MAX_LEN, BATCH = 500, 2_000, 128, 64
@@ -82,7 +88,38 @@ class Detector:
                                                    for t in self.targets}}
 
 
-def make_handler(detector):
+MAX_TTS_CHARS = 400
+
+
+class Speaker:
+    """Text-to-speech Bahasa Indonesia (VITS MMS-TTS). Satu sintesis sekali jalan; hasil dalam WAV 16-bit mono."""
+
+    def __init__(self, model_dir):
+        self.dir = model_dir
+        self.tokenizer = AutoTokenizer.from_pretrained(model_dir)
+        self.model = VitsModel.from_pretrained(model_dir).eval()
+        self.rate = self.model.config.sampling_rate
+        self.lock = threading.Lock()
+
+    def wav(self, text):
+        text = " ".join(unicodedata.normalize("NFKC", text).split())[:MAX_TTS_CHARS]
+        inputs = self.tokenizer(text, return_tensors="pt")
+        if inputs["input_ids"].shape[-1] == 0:
+            raise ValueError("text has no speakable characters")
+        with self.lock, torch.no_grad():
+            torch.manual_seed(0)  # suara konsisten untuk teks yang sama
+            audio = self.model(**inputs).waveform[0]
+        pcm = (audio.clamp(-1, 1) * 32767).to(torch.int16).numpy().tobytes()
+        buffer = io.BytesIO()
+        with wave.open(buffer, "wb") as out:
+            out.setnchannels(1)
+            out.setsampwidth(2)
+            out.setframerate(self.rate)
+            out.writeframes(pcm)
+        return buffer.getvalue()
+
+
+def make_handler(detector, speaker=None):
     class Handler(BaseHTTPRequestHandler):
         def _send(self, code, body):
             payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
@@ -94,11 +131,30 @@ def make_handler(detector):
 
         def do_GET(self):
             if self.path == "/health":
-                self._send(200, detector.health())
+                self._send(200, {**detector.health(), "tts": speaker is not None})
             else:
                 self._send(404, {"error": "not found"})
 
+        def _tts(self):
+            if speaker is None:
+                return self._send(503, {"error": "tts model not installed"})
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                text = json.loads(self.rfile.read(length).decode("utf-8"))["text"]
+                if not isinstance(text, str) or not text.strip():
+                    raise ValueError("text must be a non-empty string")
+                audio = speaker.wav(text)
+            except (KeyError, ValueError, json.JSONDecodeError) as error:
+                return self._send(400, {"error": str(error)})
+            self.send_response(200)
+            self.send_header("Content-Type", "audio/wav")
+            self.send_header("Content-Length", str(len(audio)))
+            self.end_headers()
+            self.wfile.write(audio)
+
         def do_POST(self):
+            if self.path == "/tts":
+                return self._tts()
             if self.path != "/predict":
                 return self._send(404, {"error": "not found"})
             try:
@@ -123,10 +179,15 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default=os.environ.get("JUDOL_MODEL_DIR", str(HERE / "model")))
     parser.add_argument("--port", type=int, default=int(os.environ.get("JUDOL_PORT", "8765")))
+    parser.add_argument("--tts-model", default=os.environ.get("JUDOL_TTS_DIR", str(HERE / "tts-model")))
     args = parser.parse_args()
     detector = Detector(Path(args.model))
     print(f"model: {detector.dir} | device: {detector.device} | thresholds: {detector.thresholds}", flush=True)
-    server = HTTPServer(("127.0.0.1", args.port), make_handler(detector))
+    tts_dir = Path(args.tts_model)
+    speaker = Speaker(tts_dir) if (tts_dir / "config.json").exists() else None
+    print(f"tts: {'aktif (' + str(tts_dir) + ')' if speaker else 'nonaktif (folder tts-model tidak ada)'}", flush=True)
+    # Thread terpisah per permintaan: sintesis suara tidak menahan prediksi judol (masing-masing punya kunci sendiri).
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(detector, speaker))
     print(f"judol service ready on http://127.0.0.1:{args.port}", flush=True)
     server.serve_forever()
 

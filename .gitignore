@@ -53,3 +53,4 @@ __pycache__/
 
 # worker: token OAuth dan catatan kuota YouTube (rahasia)
 apps/worker/.secrets/
+ml/judol/tts-model/

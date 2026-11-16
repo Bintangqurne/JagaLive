@@ -50,6 +50,36 @@ export function AlertOverlay({ token, preview = false }: { token: string; previe
   const queue = React.useRef<OverlayAlert[]>([]);
   const seen = React.useRef(new Set<string>());
   const busy = React.useRef(false);
+  /** Audio suara Indonesia dari server, dipesan sejak alert masuk antrean (object URL, atau null bila tidak tersedia). */
+  const audioFor = React.useRef(new Map<string, Promise<string | null>>());
+
+  /** Putar audio; true bila selesai diputar, false bila gagal (lalu dipakai suara browser). */
+  const playAudio = React.useCallback((url: string): Promise<boolean> => {
+    return new Promise((resolve) => {
+      const audio = new Audio(url);
+      let settled = false;
+      const done = (ok: boolean) => {
+        if (!settled) {
+          settled = true;
+          resolve(ok);
+        }
+      };
+      audio.onended = () => done(true);
+      audio.onerror = () => done(false);
+      audio
+        .play()
+        .then(() => setTtsNote("Suara: Bahasa Indonesia (server JagaLive)"))
+        .catch((error: unknown) => {
+          if (error instanceof DOMException && error.name === "NotAllowedError") {
+            setBlocked(true);
+            setClicked(false);
+            setTtsNote("Suara diblokir browser: klik halaman ini sekali.");
+          }
+          done(false);
+        });
+      setTimeout(() => done(true), 60_000);
+    });
+  }, []);
 
   const speak = React.useCallback((text: string): Promise<void> => {
     return new Promise((resolve) => {
@@ -102,7 +132,22 @@ export function AlertOverlay({ token, preview = false }: { token: string; previe
   function enableSound() {
     setClicked(true);
     setBlocked(false);
-    void speak("Suara aktif.");
+    // Bunyi "ting" singkat sebagai konfirmasi (netral bahasa); klik ini sekaligus membuka izin suara browser.
+    try {
+      const context = new AudioContext();
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.frequency.value = 880;
+      gain.gain.setValueAtTime(0.15, context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.4);
+      oscillator.connect(gain).connect(context.destination);
+      oscillator.start();
+      oscillator.stop(context.currentTime + 0.4);
+      oscillator.onended = () => void context.close();
+    } catch {
+      // tanpa Web Audio: tidak apa-apa
+    }
+    setTtsNote("Suara aktif.");
   }
 
   React.useEffect(() => {
@@ -116,8 +161,18 @@ export function AlertOverlay({ token, preview = false }: { token: string; previe
         const alert = queue.current.shift()!;
         setCurrent(alert);
         setVisible(true);
-        // Nominal diucapkan dengan kata ("dua puluh lima ribu rupiah"), bukan "R P dua lima titik nol nol nol".
-        const spoken = alert.speak && alert.message ? speak(donationSpeech(alert.name, alert.amount, alert.message)) : Promise.resolve();
+        // Utama: audio Bahasa Indonesia dari server. Cadangan: suara browser. Nominal diucapkan dengan kata
+        // ("dua puluh lima ribu rupiah"), bukan "R P dua lima titik nol nol nol".
+        const spoken =
+          alert.speak && alert.message
+            ? (async () => {
+                const url = await (audioFor.current.get(alert.key) ?? Promise.resolve(null));
+                audioFor.current.delete(alert.key);
+                const played = url ? await playAudio(url) : false;
+                if (url) URL.revokeObjectURL(url);
+                if (!played) await speak(donationSpeech(alert.name, alert.amount, alert.message));
+              })()
+            : Promise.resolve();
         await Promise.all([wait(alert.durationSec * 1000), spoken]);
         setVisible(false);
         await wait(700);
@@ -154,6 +209,15 @@ export function AlertOverlay({ token, preview = false }: { token: string; previe
       if (seen.current.has(alert.key)) return;
       seen.current.add(alert.key);
       if (seen.current.size > 200) seen.current = new Set([...seen.current].slice(-100));
+      if (alert.speak && alert.message) {
+        // Pesan audio sekarang (sintesis butuh 1–3 detik) agar siap saat alert tampil.
+        audioFor.current.set(
+          alert.key,
+          fetch(`/api/overlay/${encodeURIComponent(token)}/tts/${encodeURIComponent(alert.id)}`)
+            .then(async (response) => (response.ok ? URL.createObjectURL(await response.blob()) : null))
+            .catch(() => null),
+        );
+      }
       queue.current.push(alert);
       void drain();
     });
@@ -163,7 +227,7 @@ export function AlertOverlay({ token, preview = false }: { token: string; previe
       source.close();
       window.speechSynthesis?.cancel();
     };
-  }, [token, speak]);
+  }, [token, speak, playAudio]);
 
   const showHelp = !isObs;
 

@@ -26,8 +26,20 @@ export function terbilang(value: number): string {
   return value < 0 ? `minus ${text}` : text;
 }
 
+/**
+ * Ganti angka di dalam teks dengan kata, mis. "main 2 jam, target 50.000" → "main dua jam, target lima puluh ribu".
+ * Pemisah ribuan titik/koma ikut dibaca sebagai satu angka. Angka sangat panjang (nomor telepon, kode) dibaca per digit.
+ */
+export function spokenNumbers(text: string): string {
+  return text.replace(/\d{1,3}(?:[.,]\d{3})+(?!\d)|\d+/g, (match) => {
+    const digits = match.replace(/[.,]/g, "");
+    if (digits.length > 12) return digits.split("").map((d) => terbilang(Number(d))).join(" ");
+    return terbilang(Number(digits));
+  });
+}
+
 /** Kalimat yang dibacakan untuk sebuah donasi, mis. "Budi memberi dua puluh lima ribu rupiah. Semangat kak!" */
 export function donationSpeech(name: string, amount: number, message: string | null): string {
-  const intro = `${name} memberi ${terbilang(amount)} rupiah.`;
-  return message ? `${intro} ${message}` : intro;
+  const intro = `${spokenNumbers(name)} memberi ${terbilang(amount)} rupiah.`;
+  return message ? `${intro} ${spokenNumbers(message)}` : intro;
 }

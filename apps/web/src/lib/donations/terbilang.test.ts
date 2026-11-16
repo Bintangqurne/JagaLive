@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { donationSpeech, terbilang } from "./terbilang";
+import { donationSpeech, spokenNumbers, terbilang } from "./terbilang";
 
 describe("terbilang", () => {
   it.each([
@@ -39,7 +39,27 @@ describe("terbilang", () => {
   });
 });
 
+describe("spokenNumbers", () => {
+  it("mengganti angka di dalam kalimat", () => {
+    expect(spokenNumbers("main 2 jam lagi ya")).toBe("main dua jam lagi ya");
+    expect(spokenNumbers("target 50.000 hari ini")).toBe("target lima puluh ribu hari ini");
+    expect(spokenNumbers("ulang tahun ke-17")).toBe("ulang tahun ke-tujuh belas");
+  });
+
+  it("angka sangat panjang dibaca per digit", () => {
+    expect(spokenNumbers("0812345678901")).toBe("nol delapan satu dua tiga empat lima enam tujuh delapan sembilan nol satu");
+  });
+
+  it("teks tanpa angka tidak berubah", () => {
+    expect(spokenNumbers("semangat kak!")).toBe("semangat kak!");
+  });
+});
+
 describe("donationSpeech", () => {
+  it("angka di dalam pesan ikut diucapkan", () => {
+    expect(donationSpeech("Budi", 10_000, "semoga sampai 1000 subscriber")).toBe("Budi memberi sepuluh ribu rupiah. semoga sampai seribu subscriber");
+  });
+
   it("menyebut nominal dengan kata, lalu pesannya", () => {
     expect(donationSpeech("Budi", 25_000, "Semangat kak!")).toBe("Budi memberi dua puluh lima ribu rupiah. Semangat kak!");
   });
