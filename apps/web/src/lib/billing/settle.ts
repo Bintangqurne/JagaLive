@@ -1,0 +1,87 @@
+import "server-only";
+
+import { prisma } from "@jagalive/db";
+
+import { periodEnd } from "./gateway";
+import { getTransactionStatus, mapStatus, midtransConfig, type PaymentOutcome } from "./midtrans";
+
+export interface SettleResult {
+  outcome: PaymentOutcome;
+  /** true bila panggilan ini yang mengubah status (bukan pemanggilan ulang). */
+  applied: boolean;
+}
+
+interface PaidInfo {
+  paymentType?: string;
+}
+
+/**
+ * Tandai transaksi paket LUNAS dan aktifkan langganannya. Idempoten: hanya satu pemanggil yang berhasil
+ * mengubah PENDING → PAID (webhook dan konfirmasi dari browser bisa datang bersamaan).
+ * Mengembalikan null bila nomor order tidak dikenal.
+ */
+export async function applyPaidTransaction(orderId: string, info: PaidInfo = {}, now = new Date()): Promise<SettleResult | null> {
+  const tx = await prisma.transaction.findUnique({ where: { orderId } });
+  if (!tx) return null;
+  if (tx.status !== "PENDING") return { outcome: tx.status === "PAID" ? "PAID" : "FAILED", applied: false };
+
+  const applied = await prisma.$transaction(async (db) => {
+    const claimed = await db.transaction.updateMany({
+      where: { id: tx.id, status: "PENDING" },
+      data: { status: "PAID", paidAt: now, ...(info.paymentType ? { paymentMethod: info.paymentType } : {}) },
+    });
+    if (claimed.count === 0) return false;
+    const period = {
+      status: "ACTIVE" as const,
+      billingCycle: tx.billingCycle,
+      currentPeriodStart: now,
+      currentPeriodEnd: periodEnd(now, tx.billingCycle),
+      liveSecondsUsed: 0,
+      lapsedAt: null,
+      lapsedFromPlan: null,
+    };
+    await db.subscription.upsert({
+      where: { userId: tx.userId },
+      create: { userId: tx.userId, planId: tx.planId, ...period },
+      update: { planId: tx.planId, ...period },
+    });
+    return true;
+  });
+  return { outcome: "PAID", applied };
+}
+
+/** Tandai transaksi paket GAGAL (kedaluwarsa, ditolak, dibatalkan). Hanya dari PENDING. */
+export async function failTransaction(orderId: string): Promise<SettleResult | null> {
+  const tx = await prisma.transaction.findUnique({ where: { orderId } });
+  if (!tx) return null;
+  if (tx.status !== "PENDING") return { outcome: tx.status === "PAID" ? "PAID" : "FAILED", applied: false };
+  const claimed = await prisma.transaction.updateMany({ where: { id: tx.id, status: "PENDING" }, data: { status: "FAILED" } });
+  return { outcome: "FAILED", applied: claimed.count > 0 };
+}
+
+export type SettleError = "unknown-order" | "amount-mismatch" | "gateway";
+
+/**
+ * Cocokkan satu order paket dengan status terbaru di Midtrans lalu terapkan. Dipakai webhook dan tombol konfirmasi
+ * setelah Snap. Jumlah dari Midtrans harus sama dengan yang tersimpan di database; bila beda, tidak diterapkan.
+ */
+export async function settlePackageOrder(orderId: string): Promise<SettleResult | { error: SettleError }> {
+  const config = midtransConfig();
+  if (!config) return { error: "gateway" };
+  const tx = await prisma.transaction.findUnique({ where: { orderId }, select: { amount: true } });
+  if (!tx) return { error: "unknown-order" };
+
+  let status;
+  try {
+    status = await getTransactionStatus(config, orderId);
+  } catch {
+    return { error: "gateway" };
+  }
+  const outcome = mapStatus(status.transactionStatus, status.fraudStatus);
+  if (outcome === "PAID") {
+    if (status.grossAmount !== tx.amount) return { error: "amount-mismatch" };
+    return (await applyPaidTransaction(orderId, { paymentType: status.paymentType })) ?? { error: "unknown-order" };
+  }
+  if (outcome === "FAILED") return (await failTransaction(orderId)) ?? { error: "unknown-order" };
+  return { outcome: "PENDING", applied: false };
+}

@@ -8,6 +8,9 @@ import { z } from "zod";
 
 import { requireOnboardedCreator } from "@/lib/auth/dal";
 import { generateOrderId, paymentGateway, periodEnd } from "@/lib/billing/gateway";
+import { createSnapTransaction, midtransConfig, MidtransError, type PaymentOutcome } from "@/lib/billing/midtrans";
+import type { SnapPayload } from "@/lib/billing/snap-client";
+import { applyPaidTransaction, failTransaction, settlePackageOrder } from "@/lib/billing/settle";
 import { getActiveRules } from "@/lib/detection/rules-store";
 import { brandOptionsOf, findActiveSession, findActiveYoutubeSession, reapStaleSessions } from "@/lib/live/engine";
 import { unbanOnUndo } from "@/lib/live/youtube";
@@ -268,10 +271,13 @@ export async function setAutoStart(enabled: boolean): Promise<ActionResult> {
 // ───────────────────────────── Billing (simulasi) ─────────────────────────────
 
 /**
- * Checkout simulasi: transaksi dibuat PENDING, "dibayar" lewat SimulatedGateway, lalu langganan aktif
- * untuk satu periode penuh (prabayar) dan kuota jam live direset.
+ * Checkout paket. Transaksi dibuat PENDING, lalu:
+ * - Midtrans Sandbox dikonfigurasi (MIDTRANS_SERVER_KEY): mengembalikan token Snap; langganan baru aktif setelah
+ *   pembayaran terkonfirmasi (webhook atau `confirmPayment`).
+ * - Tidak dikonfigurasi: "dibayar" lewat SimulatedGateway dan langganan langsung aktif untuk satu periode penuh
+ *   (prabayar) dengan kuota jam live direset.
  */
-export async function checkout(input: CheckoutValues): Promise<ActionResult<{ orderId: string }>> {
+export async function checkout(input: CheckoutValues): Promise<ActionResult<{ orderId: string; snap?: SnapPayload }>> {
   const user = await requireOnboardedCreator();
   const parsed = checkoutSchema.safeParse(input);
   if (!parsed.success) return fail("Data checkout tidak valid.");
@@ -294,24 +300,62 @@ export async function checkout(input: CheckoutValues): Promise<ActionResult<{ or
   }
   if (!transaction) return fail("Gagal membuat transaksi. Coba lagi.");
 
-  const charge = await paymentGateway.charge({ orderId: transaction.orderId, amount, method });
-  if (charge.status !== "PAID") {
-    await prisma.transaction.update({ where: { id: transaction.id }, data: { status: "FAILED" } });
-    return fail("Pembayaran gagal. Coba metode lain.");
+  let config;
+  try {
+    config = midtransConfig();
+  } catch (error) {
+    await failTransaction(transaction.orderId);
+    return fail(error instanceof MidtransError ? error.message : "Konfigurasi Midtrans tidak valid.");
   }
 
-  const now = new Date();
-  const period = { status: "ACTIVE" as const, billingCycle: cycle, currentPeriodStart: now, currentPeriodEnd: periodEnd(now, cycle), liveSecondsUsed: 0, lapsedAt: null, lapsedFromPlan: null };
-  await prisma.$transaction([
-    prisma.transaction.update({ where: { id: transaction.id }, data: { status: "PAID", paidAt: now } }),
-    prisma.subscription.upsert({
-      where: { userId: user.id },
-      create: { userId: user.id, planId: plan.id, ...period },
-      update: { planId: plan.id, ...period },
-    }),
-  ]);
+  if (config) {
+    try {
+      const snap = await createSnapTransaction(config, {
+        orderId: transaction.orderId,
+        amount,
+        customer: { name: user.name, email: user.email },
+        item: { id: plan.id, name: `JagaLive ${plan.name} (${cycle === "YEARLY" ? "tahunan" : "bulanan"})` },
+      });
+      refreshDashboard();
+      return { ok: true, orderId: transaction.orderId, snap: { token: snap.token, clientKey: config.clientKey, snapJsUrl: config.snapJsUrl } };
+    } catch (error) {
+      await failTransaction(transaction.orderId);
+      return fail(error instanceof MidtransError ? `Midtrans: ${error.message}` : "Gagal menghubungi Midtrans. Coba lagi.");
+    }
+  }
+
+  const charge = await paymentGateway.charge({ orderId: transaction.orderId, amount, method });
+  if (charge.status !== "PAID") {
+    await failTransaction(transaction.orderId);
+    return fail("Pembayaran gagal. Coba metode lain.");
+  }
+  await applyPaidTransaction(transaction.orderId);
   refreshDashboard();
   return { ok: true, orderId: transaction.orderId };
+}
+
+/**
+ * Dipanggil browser setelah popup Snap selesai/ditutup: cek status order ke Midtrans lalu terapkan. Di localhost webhook
+ * Midtrans tidak bisa masuk, jadi jalur ini yang mengaktifkan paket. Hanya untuk order milik pengguna sendiri.
+ */
+export async function confirmPayment(orderId: string): Promise<ActionResult<{ outcome: PaymentOutcome }>> {
+  const user = await requireOnboardedCreator();
+  const id = z.string().min(5).max(64).safeParse(orderId);
+  if (!id.success) return fail("Nomor order tidak valid.");
+  const tx = await prisma.transaction.findFirst({ where: { orderId: id.data, userId: user.id }, select: { status: true } });
+  if (!tx) return fail("Transaksi tidak ditemukan.");
+  if (tx.status !== "PENDING") return { ok: true, outcome: tx.status === "PAID" ? "PAID" : "FAILED" };
+
+  const result = await settlePackageOrder(id.data);
+  if ("error" in result) {
+    return fail(
+      result.error === "amount-mismatch"
+        ? "Jumlah pembayaran tidak cocok dengan tagihan. Hubungi admin."
+        : "Belum bisa memastikan status pembayaran. Coba lagi sebentar lagi.",
+    );
+  }
+  if (result.applied) refreshDashboard();
+  return { ok: true, outcome: result.outcome };
 }
 
 /** Turun ke paket Free: berlaku langsung, pemakaian jam periode ini tetap dihitung. */

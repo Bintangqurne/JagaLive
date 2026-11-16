@@ -49,6 +49,7 @@ export type WhitelistedUserValues = z.infer<typeof whitelistedUserSchema>;
 export const checkoutSchema = z.object({
   planId: z.string().min(3).max(64),
   cycle: z.enum(["MONTHLY", "YEARLY"]),
-  method: z.enum(["QRIS", "VA_BCA", "GOPAY"]),
+  /** Hanya dipakai mode simulasi; Midtrans Snap menampilkan pilihan metode sendiri. */
+  method: z.enum(["QRIS", "VA_BCA", "GOPAY"]).default("QRIS"),
 });
 export type CheckoutValues = z.infer<typeof checkoutSchema>;

@@ -4,6 +4,7 @@ import { BillingPanel } from "@/components/dashboard/billing-panel";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { QuotaCard } from "@/components/dashboard/quota-card";
 import { requireOnboardedCreator } from "@/lib/auth/dal";
+import { midtransConfigured } from "@/lib/billing/midtrans";
 import { getBillingData, getQuota } from "@/lib/dashboard/queries";
 
 export const metadata: Metadata = { title: "Billing" };
@@ -12,9 +13,16 @@ export default async function BillingPage() {
   const user = await requireOnboardedCreator();
   const [quota, { plans, transactions }] = await Promise.all([getQuota(user.id), getBillingData(user.id)]);
 
+  const gateway = midtransConfigured() ? "midtrans" : "simulated";
+
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Billing" description="Paket, kuota jam live, dan riwayat tagihan. Pembayaran di sini hanya simulasi." />
+      <PageHeader
+        title="Billing"
+        description={`Paket, kuota jam live, dan riwayat tagihan. ${
+          gateway === "midtrans" ? "Pembayaran lewat Midtrans Sandbox (mode uji, tanpa uang sungguhan)." : "Pembayaran di sini hanya simulasi."
+        }`}
+      />
       <div className="max-w-md">
         <QuotaCard quota={quota} showLink={false} />
       </div>
@@ -33,6 +41,7 @@ export default async function BillingPage() {
         }))}
         currentPlanName={quota.planName}
         currentCycle={quota.cycle}
+        gateway={gateway}
         transactions={transactions.map((t) => ({
           id: t.id,
           orderId: t.orderId,

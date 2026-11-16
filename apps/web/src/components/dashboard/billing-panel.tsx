@@ -14,9 +14,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { checkout, downgradeToFree } from "@/lib/dashboard/actions";
+import { checkout, confirmPayment, downgradeToFree } from "@/lib/dashboard/actions";
 import { formatDate } from "@/lib/dashboard/format";
 import { PAYMENT_METHODS, type PaymentMethodId } from "@/lib/billing/gateway";
+import { openSnap } from "@/lib/billing/snap-client";
 import { cn } from "@/lib/utils";
 
 type Cycle = "MONTHLY" | "YEARLY";
@@ -50,6 +51,8 @@ interface BillingPanelProps {
   currentPlanName: string;
   currentCycle: Cycle;
   transactions: BillingTransaction[];
+  /** midtrans = pembayaran lewat Midtrans Sandbox (popup Snap); simulated = simulasi lokal. */
+  gateway: "midtrans" | "simulated";
 }
 
 const STATUS_BADGE: Record<BillingTransaction["status"], { label: string; className: string }> = {
@@ -71,30 +74,62 @@ function planFeatures(plan: BillingPlan): { text: string; included: boolean }[] 
   ];
 }
 
-export function BillingPanel({ plans, currentPlanName, currentCycle, transactions }: BillingPanelProps) {
+export function BillingPanel({ plans, currentPlanName, currentCycle, transactions, gateway }: BillingPanelProps) {
   const router = useRouter();
   const [cycle, setCycle] = React.useState<Cycle>(currentCycle);
   const [selected, setSelected] = React.useState<BillingPlan | null>(null);
   const [method, setMethod] = React.useState<PaymentMethodId>("QRIS");
-  const [paid, setPaid] = React.useState<string | null>(null);
+  const [paid, setPaid] = React.useState<{ orderId: string; planName: string; cycle: Cycle } | null>(null);
   const [downgradeOpen, setDowngradeOpen] = React.useState(false);
   const [pending, startTransition] = React.useTransition();
 
   function openCheckout(plan: BillingPlan) {
-    setPaid(null);
     setMethod("QRIS");
     setSelected(plan);
   }
 
+  /** Tanyakan status order ke server (Midtrans) lalu perbarui tampilan. */
+  async function confirm(orderId: string, plan: { name: string; cycle: Cycle }): Promise<boolean> {
+    const result = await confirmPayment(orderId);
+    if (!result.ok) {
+      toast.error(result.error);
+      return false;
+    }
+    if (result.outcome === "PAID") {
+      setPaid({ orderId, planName: plan.name, cycle: plan.cycle });
+      router.refresh();
+      return true;
+    }
+    if (result.outcome === "FAILED") toast.error("Pembayaran gagal atau kedaluwarsa.");
+    else toast.info("Pembayaran belum selesai. Klik Cek status setelah membayar.");
+    router.refresh();
+    return false;
+  }
+
   function pay() {
     if (!selected) return;
+    const plan = selected;
     startTransition(async () => {
-      const result = await checkout({ planId: selected.id, cycle, method });
-      if (result.ok) {
-        setPaid(result.orderId);
-        router.refresh();
-      } else {
+      const result = await checkout({ planId: plan.id, cycle, method });
+      if (!result.ok) {
         toast.error(result.error);
+        return;
+      }
+      if (!result.snap) {
+        setSelected(null);
+        setPaid({ orderId: result.orderId, planName: plan.name, cycle });
+        router.refresh();
+        return;
+      }
+      // Dialog ditutup dulu: focus trap dialog akan memblokir klik di dalam popup Snap.
+      setSelected(null);
+      try {
+        const outcome = await openSnap(result.snap);
+        if (outcome === "error") toast.error("Pembayaran ditolak. Coba metode lain.");
+        await confirm(result.orderId, { name: plan.name, cycle });
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Gagal membuka pembayaran.");
+        router.refresh();
       }
     });
   }
@@ -210,7 +245,21 @@ export function BillingPanel({ plans, currentPlanName, currentCycle, transaction
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{formatRupiah(t.amount)}</TableCell>
                     <TableCell>
-                      <Badge className={STATUS_BADGE[t.status].className}>{STATUS_BADGE[t.status].label}</Badge>
+                      <div className="flex items-center gap-2">
+                        <Badge className={STATUS_BADGE[t.status].className}>{STATUS_BADGE[t.status].label}</Badge>
+                        {t.status === "PENDING" && gateway === "midtrans" ? (
+                          <Button
+                            variant="link"
+                            size="sm"
+                            className="h-auto p-0 text-xs"
+                            disabled={pending}
+                            data-testid="check-status"
+                            onClick={() => startTransition(async () => void (await confirm(t.orderId, { name: t.planName, cycle: t.cycle })))}
+                          >
+                            Cek status
+                          </Button>
+                        ) : null}
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -220,25 +269,35 @@ export function BillingPanel({ plans, currentPlanName, currentCycle, transaction
         </CardContent>
       </Card>
 
-      <Dialog open={selected !== null} onOpenChange={(open) => !open && !pending && setSelected(null)}>
+      <Dialog open={paid !== null} onOpenChange={(open) => !open && setPaid(null)}>
         <DialogContent className="sm:max-w-md">
-          {paid && selected ? (
+          {paid ? (
             <div className="flex flex-col items-center gap-3 py-4 text-center" data-testid="checkout-success">
               <CheckCircle2 className="size-12 text-emerald-500" aria-hidden="true" />
               <DialogHeader className="items-center">
                 <DialogTitle>Pembayaran berhasil</DialogTitle>
                 <DialogDescription>
-                  Paket {selected.name} ({cycle === "YEARLY" ? "tahunan" : "bulanan"}) aktif dan kuota jam live direset. No. order{" "}
-                  <span className="font-mono">{paid}</span>.
+                  Paket {paid.planName} ({paid.cycle === "YEARLY" ? "tahunan" : "bulanan"}) aktif dan kuota jam live direset. No. order{" "}
+                  <span className="font-mono">{paid.orderId}</span>.
                 </DialogDescription>
               </DialogHeader>
-              <Button onClick={() => setSelected(null)}>Selesai</Button>
+              <Button onClick={() => setPaid(null)}>Selesai</Button>
             </div>
-          ) : selected ? (
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={selected !== null} onOpenChange={(open) => !open && !pending && setSelected(null)}>
+        <DialogContent className="sm:max-w-md">
+          {selected ? (
             <>
               <DialogHeader>
                 <DialogTitle>Checkout paket {selected.name}</DialogTitle>
-                <DialogDescription>Ini simulasi: tidak ada uang sungguhan yang dipindahkan.</DialogDescription>
+                <DialogDescription>
+                  {gateway === "midtrans"
+                    ? "Pembayaran lewat Midtrans Sandbox (mode uji): tidak ada uang sungguhan yang dipindahkan."
+                    : "Ini simulasi: tidak ada uang sungguhan yang dipindahkan."}
+                </DialogDescription>
               </DialogHeader>
               <div className="bg-muted flex items-baseline justify-between rounded-lg px-4 py-3">
                 <span className="text-sm">
@@ -246,21 +305,25 @@ export function BillingPanel({ plans, currentPlanName, currentCycle, transaction
                 </span>
                 <span className="text-lg font-semibold tabular-nums">{formatRupiah(price(selected, cycle))}</span>
               </div>
-              <RadioGroup value={method} onValueChange={(v) => setMethod(v as PaymentMethodId)} className="gap-2">
-                {PAYMENT_METHODS.map((m) => (
-                  <label
-                    key={m.id}
-                    htmlFor={`pay-${m.id}`}
-                    className={cn("flex cursor-pointer items-start gap-3 rounded-xl border p-3", method === m.id ? "border-primary bg-primary/5" : "hover:bg-muted/40")}
-                  >
-                    <RadioGroupItem id={`pay-${m.id}`} value={m.id} className="mt-0.5" />
-                    <span className="flex flex-col">
-                      <span className="text-sm font-medium">{m.label}</span>
-                      <span className="text-muted-foreground text-xs">{m.hint}</span>
-                    </span>
-                  </label>
-                ))}
-              </RadioGroup>
+              {gateway === "simulated" ? (
+                <RadioGroup value={method} onValueChange={(v) => setMethod(v as PaymentMethodId)} className="gap-2">
+                  {PAYMENT_METHODS.map((m) => (
+                    <label
+                      key={m.id}
+                      htmlFor={`pay-${m.id}`}
+                      className={cn("flex cursor-pointer items-start gap-3 rounded-xl border p-3", method === m.id ? "border-primary bg-primary/5" : "hover:bg-muted/40")}
+                    >
+                      <RadioGroupItem id={`pay-${m.id}`} value={m.id} className="mt-0.5" />
+                      <span className="flex flex-col">
+                        <span className="text-sm font-medium">{m.label}</span>
+                        <span className="text-muted-foreground text-xs">{m.hint}</span>
+                      </span>
+                    </label>
+                  ))}
+                </RadioGroup>
+              ) : (
+                <p className="text-muted-foreground text-xs">Metode pembayaran (QRIS, GoPay, virtual account, dan lainnya) dipilih di jendela Midtrans berikutnya.</p>
+              )}
               <DialogFooter>
                 <Button variant="outline" onClick={() => setSelected(null)} disabled={pending}>
                   Batal
