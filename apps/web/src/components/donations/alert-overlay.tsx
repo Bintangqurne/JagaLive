@@ -4,6 +4,7 @@ import { formatRupiah } from "@jagalive/shared";
 import * as React from "react";
 
 import type { OverlayAlert } from "@/lib/donations/overlay-types";
+import { donationSpeech } from "@/lib/donations/terbilang";
 
 declare global {
   interface Window {
@@ -115,7 +116,8 @@ export function AlertOverlay({ token, preview = false }: { token: string; previe
         const alert = queue.current.shift()!;
         setCurrent(alert);
         setVisible(true);
-        const spoken = alert.speak && alert.message ? speak(`${alert.name} memberi ${formatRupiah(alert.amount)}. ${alert.message}`) : Promise.resolve();
+        // Nominal diucapkan dengan kata ("dua puluh lima ribu rupiah"), bukan "R P dua lima titik nol nol nol".
+        const spoken = alert.speak && alert.message ? speak(donationSpeech(alert.name, alert.amount, alert.message)) : Promise.resolve();
         await Promise.all([wait(alert.durationSec * 1000), spoken]);
         setVisible(false);
         await wait(700);
