@@ -111,6 +111,12 @@ enum BillingCycle {
   YEARLY
 }
 
+enum DonationStatus {
+  PENDING
+  PAID
+  FAILED
+}
+
 enum TransactionStatus {
   PENDING
   PAID
@@ -139,6 +145,8 @@ model User {
   channels      Channel[]
   subscription  Subscription?
   youtubeConnection YoutubeConnection?
+  donationPage      DonationPage?
+  donationsReceived Donation[]        @relation("DonationRecipient")
   transactions  Transaction[]
   auditLogs     AdminAuditLog[]
   createdRules  GlobalRule[]
@@ -463,4 +471,59 @@ model AdminAuditLog {
 
   @@index([adminId, createdAt])
   @@index([createdAt])
+}
+
+/// Halaman donasi publik milik kreator (mirip Saweria) + pengaturan alert/overlay OBS.
+model DonationPage {
+  userId           String    @id
+  /// Bagian URL publik: /d/<slug>. Unik, huruf kecil.
+  slug             String    @unique
+  displayName      String
+  bio              String?
+  /// Donasi minimal (Rp).
+  minAmount        Int       @default(5000)
+  /// Rahasia di URL overlay OBS (/overlay/<token>/...). Siapa pun yang memegangnya bisa melihat alert.
+  overlayToken     String    @unique
+  ttsEnabled       Boolean   @default(true)
+  ttsMinAmount     Int       @default(10000)
+  alertMinAmount   Int       @default(0)
+  alertDurationSec Int       @default(8)
+  goalTitle        String?
+  goalAmount       Int?
+  goalStartedAt    DateTime?
+  isActive         Boolean   @default(true)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Satu donasi dari penonton ke kreator. Dibayar lewat Midtrans (Sandbox); pesan diperiksa mesin anti-judol.
+model Donation {
+  id               String         @id @default(cuid())
+  recipientId      String
+  /// Nomor order Midtrans, awalan DN- (paket memakai JL-).
+  orderId          String         @unique
+  donorName        String
+  donorEmail       String?
+  amount           Int
+  message          String         @default("")
+  /// Pesan terdeteksi judol/spam: tetap tampil sebagai alert, tetapi isinya disembunyikan dan tidak dibacakan.
+  messageHidden    Boolean        @default(false)
+  /// Nama donatur terdeteksi spam: diganti "Seseorang" di alert.
+  nameHidden       Boolean        @default(false)
+  moderationReason String?
+  status           DonationStatus @default(PENDING)
+  paymentMethod    String?
+  paidAt           DateTime?
+  /// Kapan alert ini harus (ulang) ditampilkan di overlay: diisi saat lunas dan saat kreator menekan Putar ulang.
+  alertAt          DateTime?
+  /// Alert uji dari dashboard: tampil di overlay tetapi tidak dihitung (target, leaderboard, saldo).
+  isTest           Boolean        @default(false)
+  createdAt        DateTime       @default(now())
+
+  recipient User @relation("DonationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, status, paidAt])
+  @@index([recipientId, alertAt])
 }

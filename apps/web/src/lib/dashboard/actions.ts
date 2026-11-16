@@ -10,7 +10,7 @@ import { requireOnboardedCreator } from "@/lib/auth/dal";
 import { generateOrderId, paymentGateway, periodEnd } from "@/lib/billing/gateway";
 import { createSnapTransaction, midtransConfig, MidtransError, type PaymentOutcome } from "@/lib/billing/midtrans";
 import type { SnapPayload } from "@/lib/billing/snap-client";
-import { applyPaidTransaction, failTransaction, settlePackageOrder } from "@/lib/billing/settle";
+import { applyPaidTransaction, failTransaction, settleOrder } from "@/lib/billing/settle";
 import { getActiveRules } from "@/lib/detection/rules-store";
 import { brandOptionsOf, findActiveSession, findActiveYoutubeSession, reapStaleSessions } from "@/lib/live/engine";
 import { unbanOnUndo } from "@/lib/live/youtube";
@@ -346,7 +346,7 @@ export async function confirmPayment(orderId: string): Promise<ActionResult<{ ou
   if (!tx) return fail("Transaksi tidak ditemukan.");
   if (tx.status !== "PENDING") return { ok: true, outcome: tx.status === "PAID" ? "PAID" : "FAILED" };
 
-  const result = await settlePackageOrder(id.data);
+  const result = await settleOrder(id.data);
   if ("error" in result) {
     return fail(
       result.error === "amount-mismatch"

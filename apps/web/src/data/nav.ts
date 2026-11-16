@@ -1,6 +1,7 @@
 import {
   BarChart3,
   CreditCard,
+  Heart,
   History,
   LayoutDashboard,
   Package,
@@ -27,6 +28,7 @@ export const creatorNav: NavGroup[] = [
       { title: "Sesi Live", url: "/dashboard/sessions", icon: History },
       { title: "Log Moderasi", url: "/dashboard/logs", icon: ScrollText },
       { title: "Analitik", url: "/dashboard/analytics", icon: BarChart3 },
+      { title: "Donasi", url: "/dashboard/donations", icon: Heart },
     ],
   },
   {

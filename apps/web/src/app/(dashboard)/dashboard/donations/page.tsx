@@ -1,0 +1,63 @@
+import { prisma } from "@jagalive/db";
+import type { Metadata } from "next";
+
+import { DonationSettings } from "@/components/dashboard/donation-settings";
+import { DonationsTable, type DonationRow } from "@/components/dashboard/donations-table";
+import { EnableDonations } from "@/components/dashboard/enable-donations";
+import { PageHeader } from "@/components/dashboard/page-header";
+import { requireOnboardedCreator } from "@/lib/auth/dal";
+
+export const metadata: Metadata = { title: "Donasi" };
+
+export default async function DonationsPage() {
+  const user = await requireOnboardedCreator();
+  const page = await prisma.donationPage.findUnique({ where: { userId: user.id } });
+  const baseUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/+$/, "");
+
+  const donations = page
+    ? await prisma.donation.findMany({ where: { recipientId: user.id }, orderBy: { createdAt: "desc" }, take: 30 })
+    : [];
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader title="Donasi" description="Halaman donasi untuk penonton, alert di layar live, dan riwayat donasi." />
+      {page ? (
+        <>
+          <DonationSettings
+            baseUrl={baseUrl}
+            overlayToken={page.overlayToken}
+            defaultValues={{
+              slug: page.slug,
+              displayName: page.displayName,
+              bio: page.bio ?? "",
+              minAmount: page.minAmount,
+              isActive: page.isActive,
+              ttsEnabled: page.ttsEnabled,
+              ttsMinAmount: page.ttsMinAmount,
+              alertMinAmount: page.alertMinAmount,
+              alertDurationSec: page.alertDurationSec,
+            }}
+          />
+          <DonationsTable
+            rows={donations.map(
+              (d): DonationRow => ({
+                id: d.id,
+                donorName: d.donorName,
+                amount: d.amount,
+                message: d.message,
+                messageHidden: d.messageHidden,
+                nameHidden: d.nameHidden,
+                moderationReason: d.moderationReason,
+                status: d.status,
+                isTest: d.isTest,
+                createdAt: d.createdAt.toISOString(),
+              }),
+            )}
+          />
+        </>
+      ) : (
+        <EnableDonations />
+      )}
+    </div>
+  );
+}

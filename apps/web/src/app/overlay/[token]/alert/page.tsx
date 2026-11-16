@@ -1,0 +1,22 @@
+import { prisma } from "@jagalive/db";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+
+import { AlertOverlay } from "@/components/donations/alert-overlay";
+
+// Halaman untuk browser source OBS: rahasia di URL, tidak diindeks, latar transparan.
+export const metadata: Metadata = { title: "Alert donasi", robots: { index: false, follow: false } };
+export const dynamic = "force-dynamic";
+
+export default async function AlertOverlayPage({ params }: PageProps<"/overlay/[token]/alert">) {
+  const { token } = await params;
+  const page = await prisma.donationPage.findUnique({ where: { overlayToken: token }, select: { userId: true } });
+  if (!page) notFound();
+
+  return (
+    <>
+      <style>{`html, body { background: transparent !important; overflow: hidden; }`}</style>
+      <AlertOverlay token={token} />
+    </>
+  );
+}

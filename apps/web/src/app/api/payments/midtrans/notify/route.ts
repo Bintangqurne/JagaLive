@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { midtransConfig, verifyNotificationSignature } from "@/lib/billing/midtrans";
-import { settlePackageOrder } from "@/lib/billing/settle";
+import { settleOrder } from "@/lib/billing/settle";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   }
 
   const orderId = String(body.order_id);
-  const result = await settlePackageOrder(orderId);
+  const result = await settleOrder(orderId);
   if ("error" in result) {
     // Order tak dikenal: jawab 200 agar Midtrans berhenti mengulang. Gangguan sementara: 500 agar dicoba lagi.
     if (result.error === "gateway") return NextResponse.json({ error: "Gagal memeriksa status." }, { status: 500 });

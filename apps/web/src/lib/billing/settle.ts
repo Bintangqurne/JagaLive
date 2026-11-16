@@ -2,6 +2,8 @@ import "server-only";
 
 import { prisma } from "@jagalive/db";
 
+import { applyPaidDonation, failDonation } from "@/lib/donations/settle";
+
 import { periodEnd } from "./gateway";
 import { getTransactionStatus, mapStatus, midtransConfig, type PaymentOutcome } from "./midtrans";
 
@@ -61,15 +63,22 @@ export async function failTransaction(orderId: string): Promise<SettleResult | n
 
 export type SettleError = "unknown-order" | "amount-mismatch" | "gateway";
 
+/** Awalan nomor order donasi (paket memakai JL-). */
+export const DONATION_ORDER_PREFIX = "DN-";
+
 /**
- * Cocokkan satu order paket dengan status terbaru di Midtrans lalu terapkan. Dipakai webhook dan tombol konfirmasi
- * setelah Snap. Jumlah dari Midtrans harus sama dengan yang tersimpan di database; bila beda, tidak diterapkan.
+ * Cocokkan satu order (paket atau donasi, dibedakan dari awalan nomor order) dengan status terbaru di Midtrans lalu
+ * terapkan. Dipakai webhook dan konfirmasi dari browser. Jumlah dari Midtrans harus sama dengan yang tersimpan di
+ * database; bila beda, tidak diterapkan.
  */
-export async function settlePackageOrder(orderId: string): Promise<SettleResult | { error: SettleError }> {
+export async function settleOrder(orderId: string): Promise<SettleResult | { error: SettleError }> {
   const config = midtransConfig();
   if (!config) return { error: "gateway" };
-  const tx = await prisma.transaction.findUnique({ where: { orderId }, select: { amount: true } });
-  if (!tx) return { error: "unknown-order" };
+  const isDonation = orderId.startsWith(DONATION_ORDER_PREFIX);
+  const record = isDonation
+    ? await prisma.donation.findUnique({ where: { orderId }, select: { amount: true } })
+    : await prisma.transaction.findUnique({ where: { orderId }, select: { amount: true } });
+  if (!record) return { error: "unknown-order" };
 
   let status;
   try {
@@ -79,9 +88,12 @@ export async function settlePackageOrder(orderId: string): Promise<SettleResult 
   }
   const outcome = mapStatus(status.transactionStatus, status.fraudStatus);
   if (outcome === "PAID") {
-    if (status.grossAmount !== tx.amount) return { error: "amount-mismatch" };
-    return (await applyPaidTransaction(orderId, { paymentType: status.paymentType })) ?? { error: "unknown-order" };
+    if (status.grossAmount !== record.amount) return { error: "amount-mismatch" };
+    const applied = isDonation
+      ? await applyPaidDonation(orderId, status.paymentType)
+      : await applyPaidTransaction(orderId, { paymentType: status.paymentType });
+    return applied ?? { error: "unknown-order" };
   }
-  if (outcome === "FAILED") return (await failTransaction(orderId)) ?? { error: "unknown-order" };
+  if (outcome === "FAILED") return (isDonation ? await failDonation(orderId) : await failTransaction(orderId)) ?? { error: "unknown-order" };
   return { outcome: "PENDING", applied: false };
 }
