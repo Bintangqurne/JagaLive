@@ -16,7 +16,7 @@ export default async function LeaderboardOverlayPage({ params, searchParams }: P
 
   return (
     <>
-      <style>{`html, body { background: transparent !important; overflow: hidden; }`}</style>
+      <style>{`html, body { background: transparent !important; overflow: hidden; } nextjs-portal { display: none !important; }`}</style>
       <LeaderboardOverlay token={token} period={parsePeriod(typeof query.period === "string" ? query.period : null)} />
     </>
   );

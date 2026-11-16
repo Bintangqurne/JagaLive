@@ -14,7 +14,7 @@ export default async function GoalOverlayPage({ params }: PageProps<"/overlay/[t
 
   return (
     <>
-      <style>{`html, body { background: transparent !important; overflow: hidden; }`}</style>
+      <style>{`html, body { background: transparent !important; overflow: hidden; } nextjs-portal { display: none !important; }`}</style>
       <GoalOverlay token={token} />
     </>
   );
