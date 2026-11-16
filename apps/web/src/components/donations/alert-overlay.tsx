@@ -5,37 +5,108 @@ import * as React from "react";
 
 import type { OverlayAlert } from "@/lib/donations/overlay-types";
 
+declare global {
+  interface Window {
+    /** Disuntikkan OBS Studio ke browser source; OBS mengizinkan suara tanpa klik. */
+    obsstudio?: unknown;
+  }
+}
+
+const noopSubscribe = () => () => {};
+
+/** Suara bahasa Indonesia bila terpasang; null = pakai suara bawaan browser/sistem. */
+function pickVoice(): SpeechSynthesisVoice | null {
+  const voices = window.speechSynthesis.getVoices();
+  return voices.find((v) => v.lang.toLowerCase().replace("_", "-").startsWith("id")) ?? null;
+}
+
 /**
  * Tampilan alert donasi untuk browser source OBS. Berlangganan SSE, memutar alert satu per satu, dan membacakan pesan
  * (Web Speech API, bahasa Indonesia) bila diizinkan. Latar transparan.
+ *
+ * Suara: Chrome/Brave memblokir speechSynthesis sampai halaman pernah diklik/diketik. Di browser biasa (bukan OBS)
+ * overlay menampilkan tombol untuk mengaktifkan suara, dan hasil TTS terakhir ditampilkan supaya tidak gagal diam-diam.
  */
 export function AlertOverlay({ token, preview = false }: { token: string; preview?: boolean }) {
   const [current, setCurrent] = React.useState<OverlayAlert | null>(null);
   const [visible, setVisible] = React.useState(false);
   /** Status sambungan ke server; hanya ditampilkan pada mode pratinjau (di dashboard). */
   const [connected, setConnected] = React.useState(false);
+  /** Catatan hasil TTS terakhir (hanya tampil di browser biasa/pratinjau, tidak di OBS). */
+  const [ttsNote, setTtsNote] = React.useState<string | null>(null);
+  // Keadaan browser dibaca lewat useSyncExternalStore: di server dianggap OBS/sudah aktif (tanpa tombol), sehingga
+  // tidak ada beda hasil render server dan klien.
+  const isObs = React.useSyncExternalStore(noopSubscribe, () => typeof window.obsstudio !== "undefined", () => true);
+  const initiallyActive = React.useSyncExternalStore(
+    noopSubscribe,
+    () => (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive ?? true,
+    () => true,
+  );
+  const [clicked, setClicked] = React.useState(false);
+  /** Browser menolak bicara ("not-allowed") meski dikira sudah aktif. */
+  const [blocked, setBlocked] = React.useState(false);
+  const needsClick = !isObs && !clicked && (blocked || !initiallyActive);
   const queue = React.useRef<OverlayAlert[]>([]);
   const seen = React.useRef(new Set<string>());
   const busy = React.useRef(false);
 
+  const speak = React.useCallback((text: string): Promise<void> => {
+    return new Promise((resolve) => {
+      if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+        setTtsNote("Browser ini tidak mendukung text-to-speech.");
+        return resolve();
+      }
+      const synth = window.speechSynthesis;
+      // Chrome kadang "macet" setelah lama diam; bersihkan antrean lama sebelum bicara.
+      synth.cancel();
+      synth.resume();
+      const utterance = new SpeechSynthesisUtterance(text);
+      const voice = pickVoice();
+      if (voice) utterance.voice = voice;
+      utterance.lang = voice?.lang ?? "id-ID";
+      utterance.rate = 1;
+      let settled = false;
+      const done = () => {
+        if (!settled) {
+          settled = true;
+          resolve();
+        }
+      };
+      utterance.onstart = () => setTtsNote(`Suara: dibacakan (${voice ? voice.name : "suara bawaan; suara Bahasa Indonesia tidak terpasang"})`);
+      utterance.onend = done;
+      utterance.onerror = (event) => {
+        if (event.error === "not-allowed") {
+          setBlocked(true);
+          setClicked(false);
+          setTtsNote("Suara diblokir browser: klik halaman ini sekali.");
+        } else if (event.error !== "interrupted" && event.error !== "canceled") {
+          setTtsNote(`Suara gagal: ${event.error}`);
+        }
+        done();
+      };
+      synth.speak(utterance);
+      // Jaga-jaga bila onend tidak pernah terpanggil.
+      setTimeout(done, 30_000);
+    });
+  }, []);
+
+  // Daftar suara dimuat asinkron di Chrome; memicu pemuatan lebih awal.
+  React.useEffect(() => {
+    window.speechSynthesis?.getVoices();
+    const onVoices = () => window.speechSynthesis?.getVoices();
+    window.speechSynthesis?.addEventListener?.("voiceschanged", onVoices);
+    return () => window.speechSynthesis?.removeEventListener?.("voiceschanged", onVoices);
+  }, []);
+
+  function enableSound() {
+    setClicked(true);
+    setBlocked(false);
+    void speak("Suara aktif.");
+  }
+
   React.useEffect(() => {
     let cancelled = false;
     const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-    function speak(text: string): Promise<void> {
-      return new Promise((resolve) => {
-        if (typeof window === "undefined" || !("speechSynthesis" in window)) return resolve();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = "id-ID";
-        const voice = window.speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith("id"));
-        if (voice) utterance.voice = voice;
-        utterance.onend = () => resolve();
-        utterance.onerror = () => resolve();
-        window.speechSynthesis.speak(utterance);
-        // Jaga-jaga bila onend tidak pernah terpanggil.
-        setTimeout(resolve, 30_000);
-      });
-    }
 
     async function drain() {
       if (busy.current) return;
@@ -90,7 +161,9 @@ export function AlertOverlay({ token, preview = false }: { token: string; previe
       source.close();
       window.speechSynthesis?.cancel();
     };
-  }, [token]);
+  }, [token, speak]);
+
+  const showHelp = !isObs;
 
   return (
     <div className="pointer-events-none flex min-h-screen items-end justify-center p-8" data-testid="overlay-root">
@@ -103,6 +176,24 @@ export function AlertOverlay({ token, preview = false }: { token: string; previe
           {connected ? "● Terhubung" : "○ Menyambung…"}
         </span>
       ) : null}
+
+      {showHelp && needsClick ? (
+        <button
+          type="button"
+          onClick={enableSound}
+          className="pointer-events-auto absolute top-2 left-1/2 -translate-x-1/2 rounded-full bg-[#FD6118] px-4 py-2 text-sm font-semibold text-white shadow-lg"
+          data-testid="enable-sound"
+        >
+          🔊 Klik sekali untuk mengaktifkan suara
+        </button>
+      ) : null}
+
+      {showHelp && ttsNote ? (
+        <span className="absolute top-2 right-2 max-w-[60%] rounded-full bg-black/60 px-2.5 py-1 text-right text-xs text-white" data-testid="tts-note">
+          {ttsNote}
+        </span>
+      ) : null}
+
       {current ? (
         <div
           key={current.key}
