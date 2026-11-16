@@ -54,3 +54,14 @@ export type CreateDonationValues = z.infer<typeof createDonationSchema>;
 /** Teks pengganti di alert untuk pesan/nama yang tidak boleh ditampilkan. */
 export const HIDDEN_MESSAGE_TEXT = "Pesan ini tidak dapat ditampilkan";
 export const HIDDEN_NAME_TEXT = "Seseorang";
+
+export const MAX_GOAL = 1_000_000_000;
+
+/** Target donasi: nominal kosong (null) berarti target dihapus. */
+export const donationGoalSchema = z.object({
+  title: z.string().trim().max(60, "Judul maksimal 60 karakter."),
+  amount: z.union([z.null(), z.number({ error: "Target harus berupa angka." }).int("Target harus bilangan bulat.").min(10_000, "Target minimal Rp10.000.").max(MAX_GOAL, "Target terlalu besar.")]),
+  /** Mulai menghitung dari nol lagi (dihitung dari sekarang). */
+  restart: z.boolean(),
+});
+export type DonationGoalValues = z.infer<typeof donationGoalSchema>;

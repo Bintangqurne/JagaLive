@@ -1,11 +1,13 @@
 import { prisma } from "@jagalive/db";
 import type { Metadata } from "next";
 
+import { DonationGoal } from "@/components/dashboard/donation-goal";
 import { DonationSettings } from "@/components/dashboard/donation-settings";
 import { DonationsTable, type DonationRow } from "@/components/dashboard/donations-table";
 import { EnableDonations } from "@/components/dashboard/enable-donations";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { requireOnboardedCreator } from "@/lib/auth/dal";
+import { goalProgress } from "@/lib/donations/stats";
 
 export const metadata: Metadata = { title: "Donasi" };
 
@@ -14,6 +16,7 @@ export default async function DonationsPage() {
   const page = await prisma.donationPage.findUnique({ where: { userId: user.id } });
   const baseUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/+$/, "");
 
+  const progress = page ? await goalProgress(user.id) : null;
   const donations = page
     ? await prisma.donation.findMany({ where: { recipientId: user.id }, orderBy: { createdAt: "desc" }, take: 30 })
     : [];
@@ -37,6 +40,13 @@ export default async function DonationsPage() {
               alertMinAmount: page.alertMinAmount,
               alertDurationSec: page.alertDurationSec,
             }}
+          />
+          <DonationGoal
+            baseUrl={baseUrl}
+            overlayToken={page.overlayToken}
+            progress={progress}
+            defaultTitle={page.goalTitle ?? ""}
+            defaultAmount={page.goalAmount}
           />
           <DonationsTable
             rows={donations.map(

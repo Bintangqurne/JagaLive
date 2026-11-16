@@ -27,7 +27,7 @@ async function copy(text: string) {
   }
 }
 
-function UrlRow({ label, url, hint, secret }: { label: string; url: string; hint?: string; secret?: boolean }) {
+export function UrlRow({ label, url, hint, secret }: { label: string; url: string; hint?: string; secret?: boolean }) {
   return (
     <Field>
       <FieldLabel>{label}</FieldLabel>

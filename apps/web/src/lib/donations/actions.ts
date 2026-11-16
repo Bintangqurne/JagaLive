@@ -12,7 +12,7 @@ import type { SnapPayload } from "@/lib/billing/snap-client";
 
 import { generateDonationOrderId, generateOverlayToken, slugFromName } from "./ids";
 import { moderateDonation } from "./moderate";
-import { createDonationSchema, donationPageSchema, type CreateDonationValues, type DonationPageValues } from "./schemas";
+import { createDonationSchema, donationGoalSchema, donationPageSchema, type CreateDonationValues, type DonationGoalValues, type DonationPageValues } from "./schemas";
 import { applyPaidDonation, failDonation } from "./settle";
 
 export type DonationActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -156,6 +156,26 @@ export async function saveDonationPage(input: DonationPageValues): Promise<Donat
   } catch (error) {
     if ((error as { code?: string }).code === "P2002") return fail("Nama halaman (slug) itu sudah dipakai kreator lain.");
     throw error;
+  }
+  refresh();
+  return OK;
+}
+
+/** Atur target donasi. Nominal kosong menghapus target; "restart" memulai hitungan dari sekarang. */
+export async function saveDonationGoal(input: DonationGoalValues): Promise<DonationActionResult> {
+  const user = await requireOnboardedCreator();
+  const parsed = donationGoalSchema.safeParse(input);
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Target tidak valid.");
+  const page = await prisma.donationPage.findUnique({ where: { userId: user.id }, select: { goalStartedAt: true } });
+  if (!page) return fail("Aktifkan halaman donasi terlebih dahulu.");
+  const { title, amount, restart } = parsed.data;
+  if (amount === null) {
+    await prisma.donationPage.update({ where: { userId: user.id }, data: { goalTitle: null, goalAmount: null, goalStartedAt: null } });
+  } else {
+    await prisma.donationPage.update({
+      where: { userId: user.id },
+      data: { goalTitle: title || null, goalAmount: amount, goalStartedAt: restart || !page.goalStartedAt ? new Date() : page.goalStartedAt },
+    });
   }
   refresh();
   return OK;
