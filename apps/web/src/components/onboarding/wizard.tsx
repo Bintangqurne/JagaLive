@@ -381,7 +381,7 @@ export function OnboardingWizard({
                 <RadioGroupItem id={`channel-${channel.optionId}`} value={channel.optionId} />
                 {channel.thumbnail ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={channel.thumbnail} alt="" className="size-12 rounded-full object-cover" />
+                  <img src={channel.thumbnail} alt="" referrerPolicy="no-referrer" className="size-12 rounded-full object-cover" />
                 ) : (
                   <span className="bg-muted flex size-12 items-center justify-center rounded-full text-sm font-semibold uppercase">
                     {channel.title.slice(0, 2)}
@@ -457,7 +457,7 @@ export function OnboardingWizard({
               >
                 <RadioGroupItem id={`channel-${channel.optionId}`} value={channel.optionId} />
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={channel.thumbnail} alt="" className="size-12 rounded-full object-cover" />
+                <img src={channel.thumbnail} alt="" referrerPolicy="no-referrer" className="size-12 rounded-full object-cover" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{channel.title}</p>
                   <p className="text-muted-foreground truncate text-sm">

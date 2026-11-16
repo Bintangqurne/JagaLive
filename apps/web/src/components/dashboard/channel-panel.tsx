@@ -99,7 +99,7 @@ export function ChannelPanel({ channel, youtube = null }: ChannelPanelProps) {
       <Card>
         <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <Avatar className="size-14 rounded-lg">
-            <AvatarImage src={channel.thumbnail ?? undefined} alt="" />
+            <AvatarImage src={channel.thumbnail ?? undefined} alt="" referrerPolicy="no-referrer" />
             <AvatarFallback className="rounded-lg">{channel.title.slice(0, 2).toUpperCase()}</AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1 space-y-1">
