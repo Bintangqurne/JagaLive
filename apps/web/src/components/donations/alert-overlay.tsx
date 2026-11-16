@@ -50,8 +50,29 @@ export function AlertOverlay({ token }: { token: string }) {
       busy.current = false;
     }
 
-    const source = new EventSource(`/api/overlay/${encodeURIComponent(token)}/stream`);
+    // Posisi terakhir yang sudah diterima disimpan di browser. Bila tab dimuat ulang, "tidur", atau OBS menyegarkan
+    // sumber browser, alert yang terlewat (maksimal 5 menit terakhir, dibatasi server) tetap diputar.
+    const storageKey = `jagalive-overlay-cursor:${token}`;
+    const remember = (event: Event) => {
+      const id = Number((event as MessageEvent).lastEventId);
+      if (!Number.isFinite(id) || id <= 0) return;
+      try {
+        localStorage.setItem(storageKey, String(id));
+      } catch {
+        // penyimpanan diblokir; overlay tetap jalan tanpa pemulihan
+      }
+    };
+    let since = 0;
+    try {
+      since = Number(localStorage.getItem(storageKey)) || 0;
+    } catch {
+      since = 0;
+    }
+    const source = new EventSource(`/api/overlay/${encodeURIComponent(token)}/stream${since > 0 ? `?since=${since}` : ""}`);
+    source.addEventListener("ready", remember);
+    source.addEventListener("tick", remember);
     source.addEventListener("alert", (event) => {
+      remember(event);
       const alert = JSON.parse((event as MessageEvent<string>).data) as OverlayAlert;
       if (seen.current.has(alert.key)) return;
       seen.current.add(alert.key);

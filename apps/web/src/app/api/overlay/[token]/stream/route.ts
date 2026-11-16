@@ -12,6 +12,8 @@ const TICK_MS = 1_000;
 const MAX_CONNECTION_MS = 50_000;
 const HEARTBEAT_MS = 10_000;
 const MAX_BATCH = 20;
+/** Seberapa jauh ke belakang alert yang terlewat (saat overlay dimuat ulang) masih diputar. */
+const MAX_BACKFILL_MS = 5 * 60_000;
 
 const encoder = new TextEncoder();
 const frame = (event: string, data: unknown, id?: number) =>
@@ -23,9 +25,14 @@ export async function GET(request: Request, { params }: RouteContext<"/api/overl
   const page = await prisma.donationPage.findUnique({ where: { overlayToken: token } });
   if (!page) return new Response("Overlay tidak ditemukan.", { status: 404 });
 
-  // Tanpa Last-Event-ID (koneksi pertama) mulai dari sekarang: alert lama tidak diputar ulang saat OBS dibuka.
-  const lastId = Number(request.headers.get("last-event-id"));
-  let cursor = Number.isFinite(lastId) && lastId > 0 ? lastId : Date.now();
+  // Posisi awal: Last-Event-ID (sambung ulang otomatis EventSource) atau ?since= (overlay dimuat ulang; disimpan di
+  // browser). Tanpa keduanya mulai dari sekarang, jadi alert lama tidak diputar ulang saat OBS dibuka pertama kali.
+  // Alert yang terlewat dibatasi paling lama 5 menit ke belakang supaya alert basi tidak muncul tiba-tiba.
+  const now = Date.now();
+  const fromHeader = Number(request.headers.get("last-event-id"));
+  const fromQuery = Number(new URL(request.url).searchParams.get("since"));
+  const resume = [fromHeader, fromQuery].find((n) => Number.isFinite(n) && n > 0 && n <= now);
+  let cursor = resume !== undefined ? Math.max(resume, now - MAX_BACKFILL_MS) : now;
 
   let closed = false;
   const stream = new ReadableStream<Uint8Array>({
