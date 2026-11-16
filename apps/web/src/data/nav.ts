@@ -13,6 +13,7 @@ import {
   ShieldAlert,
   SlidersHorizontal,
   Users,
+  Wallet,
 } from "lucide-react";
 
 import type { NavGroup } from "@/components/layout/types";
@@ -49,6 +50,7 @@ export const adminNav: NavGroup[] = [
       { title: "Pengguna", url: "/admin/users", icon: Users },
       { title: "Paket", url: "/admin/plans", icon: Package },
       { title: "Transaksi", url: "/admin/transactions", icon: Receipt },
+      { title: "Penarikan", url: "/admin/payouts", icon: Wallet },
     ],
   },
   {

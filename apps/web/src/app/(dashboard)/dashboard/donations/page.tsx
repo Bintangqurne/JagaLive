@@ -5,8 +5,10 @@ import { DonationGoal } from "@/components/dashboard/donation-goal";
 import { DonationSettings } from "@/components/dashboard/donation-settings";
 import { DonationsTable, type DonationRow } from "@/components/dashboard/donations-table";
 import { EnableDonations } from "@/components/dashboard/enable-donations";
+import { PayoutPanel, type PayoutRow } from "@/components/dashboard/payout-panel";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { requireOnboardedCreator } from "@/lib/auth/dal";
+import { loadBalance } from "@/lib/donations/balance-server";
 import { goalProgress } from "@/lib/donations/stats";
 
 export const metadata: Metadata = { title: "Donasi" };
@@ -17,6 +19,9 @@ export default async function DonationsPage() {
   const baseUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/+$/, "");
 
   const progress = page ? await goalProgress(user.id) : null;
+  const [balance, payouts] = page
+    ? await Promise.all([loadBalance(user.id), prisma.payout.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 20 })])
+    : [null, []];
   const donations = page
     ? await prisma.donation.findMany({ where: { recipientId: user.id }, orderBy: { createdAt: "desc" }, take: 30 })
     : [];
@@ -48,6 +53,14 @@ export default async function DonationsPage() {
             defaultTitle={page.goalTitle ?? ""}
             defaultAmount={page.goalAmount}
           />
+          {balance ? (
+            <PayoutPanel
+              balance={balance}
+              payouts={payouts.map(
+                (x): PayoutRow => ({ id: x.id, amount: x.amount, fee: x.fee, destination: x.destination, status: x.status, note: x.note, createdAt: x.createdAt.toISOString() }),
+              )}
+            />
+          ) : null}
           <DonationsTable
             rows={donations.map(
               (d): DonationRow => ({

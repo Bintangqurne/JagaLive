@@ -377,3 +377,38 @@ export async function testMessage(message: string): Promise<AdminResult<{ normal
   };
 }
 
+
+// ───────────────────────────── Penarikan donasi (simulasi) ─────────────────────────────
+
+/** Cairkan penarikan (simulasi: hanya mengubah status). Hanya dari REQUESTED, dan hanya satu pemanggil yang berhasil. */
+export async function approvePayout(payoutId: string): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idSchema.safeParse(payoutId);
+  if (!id.success) return fail("Penarikan tidak ditemukan.");
+  const payout = await prisma.payout.findUnique({ where: { id: id.data }, include: { user: { select: { email: true } } } });
+  if (!payout) return fail("Penarikan tidak ditemukan.");
+  const claimed = await prisma.payout.updateMany({ where: { id: payout.id, status: "REQUESTED" }, data: { status: "COMPLETED", processedAt: new Date() } });
+  if (claimed.count === 0) return fail("Penarikan sudah diproses.");
+  await logAudit(admin.id, "payout.approve", payout.user.email, { amount: payout.amount, fee: payout.fee, destination: payout.destination });
+  refresh();
+  return OK;
+}
+
+/** Tolak penarikan dengan alasan; saldo kreator otomatis kembali (penarikan ditolak tidak dihitung). */
+export async function rejectPayout(payoutId: string, reason: string): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idSchema.safeParse(payoutId);
+  const why = z.string().trim().min(3, "Alasan minimal 3 karakter.").max(200, "Alasan maksimal 200 karakter.").safeParse(reason);
+  if (!id.success) return fail("Penarikan tidak ditemukan.");
+  if (!why.success) return fail(why.error.issues[0]?.message ?? "Alasan tidak valid.");
+  const payout = await prisma.payout.findUnique({ where: { id: id.data }, include: { user: { select: { email: true } } } });
+  if (!payout) return fail("Penarikan tidak ditemukan.");
+  const claimed = await prisma.payout.updateMany({
+    where: { id: payout.id, status: "REQUESTED" },
+    data: { status: "REJECTED", processedAt: new Date(), note: why.data },
+  });
+  if (claimed.count === 0) return fail("Penarikan sudah diproses.");
+  await logAudit(admin.id, "payout.reject", payout.user.email, { amount: payout.amount, reason: why.data });
+  refresh();
+  return OK;
+}

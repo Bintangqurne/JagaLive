@@ -300,3 +300,64 @@ export async function getAuditLogs(take = 100): Promise<AuditRow[]> {
     metadata: a.metadata,
   }));
 }
+
+// ───────────────────────────── Penarikan donasi ─────────────────────────────
+
+export interface AdminPayoutRow {
+  id: string;
+  createdAt: string;
+  userName: string;
+  userEmail: string;
+  amount: number;
+  fee: number;
+  destination: string;
+  status: "REQUESTED" | "COMPLETED" | "REJECTED";
+  note: string | null;
+  processedAt: string | null;
+}
+
+export async function getPayouts(take = 300): Promise<AdminPayoutRow[]> {
+  const rows = await prisma.payout.findMany({
+    orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+    take,
+    include: { user: { select: { name: true, email: true } } },
+  });
+  return rows.map((p) => ({
+    id: p.id,
+    createdAt: p.createdAt.toISOString(),
+    userName: p.user.name,
+    userEmail: p.user.email,
+    amount: p.amount,
+    fee: p.fee,
+    destination: p.destination,
+    status: p.status,
+    note: p.note,
+    processedAt: p.processedAt?.toISOString() ?? null,
+  }));
+}
+
+export interface DonationOverview {
+  /** Donasi lunas sungguhan 30 hari terakhir (bukan alert uji). */
+  gross30d: number;
+  count30d: number;
+  /** Biaya platform 5% dari donasi 30 hari. */
+  fee30d: number;
+  pendingPayouts: number;
+  pendingPayoutAmount: number;
+}
+
+export async function getDonationOverview(now = new Date()): Promise<DonationOverview> {
+  const since = new Date(now.getTime() - 30 * 86_400_000);
+  const [donations, pending] = await Promise.all([
+    prisma.donation.aggregate({ where: { status: "PAID", isTest: false, paidAt: { gte: since } }, _sum: { amount: true }, _count: true }),
+    prisma.payout.aggregate({ where: { status: "REQUESTED" }, _sum: { amount: true }, _count: true }),
+  ]);
+  const gross30d = donations._sum.amount ?? 0;
+  return {
+    gross30d,
+    count30d: donations._count,
+    fee30d: Math.round((gross30d * 5) / 100),
+    pendingPayouts: pending._count,
+    pendingPayoutAmount: pending._sum.amount ?? 0,
+  };
+}

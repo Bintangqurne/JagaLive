@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { getBusinessOverview } from "@/lib/admin/queries";
+import { getBusinessOverview, getDonationOverview } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/auth/dal";
 import { formatDate, formatNumber } from "@/lib/dashboard/format";
 
@@ -20,7 +20,7 @@ export const metadata: Metadata = { title: "Ringkasan Bisnis" };
 
 export default async function AdminOverviewPage() {
   await requireAdmin();
-  const o = await getBusinessOverview();
+  const [o, donations] = await Promise.all([getBusinessOverview(), getDonationOverview()]);
   const totalPlanUsers = Math.max(1, o.planMix.reduce((n, p) => n + p.users, 0));
 
   return (
@@ -82,6 +82,30 @@ export default async function AdminOverviewPage() {
               <div>
                 <p className="text-muted-foreground text-xs">Spam dihapus</p>
                 <p className="text-lg font-semibold tabular-nums">{formatNumber(o.platform30d.spam)}</p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Donasi 30 hari</CardTitle>
+              <CardDescription>Donasi lunas ke kreator (simulasi, bukan pendapatan paket).</CardDescription>
+            </CardHeader>
+            <CardContent className="grid grid-cols-2 gap-3 text-sm" data-testid="donation-overview">
+              <div>
+                <p className="text-muted-foreground text-xs">Total donasi ({formatNumber(donations.count30d)})</p>
+                <p className="text-lg font-semibold tabular-nums">{formatRupiah(donations.gross30d)}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground text-xs">Biaya platform 5%</p>
+                <p className="text-lg font-semibold tabular-nums">{formatRupiah(donations.fee30d)}</p>
+              </div>
+              <div className="col-span-2">
+                <Link href="/admin/payouts" className="text-primary text-xs underline underline-offset-4">
+                  {donations.pendingPayouts > 0
+                    ? `${donations.pendingPayouts} penarikan menunggu (${formatRupiah(donations.pendingPayoutAmount)})`
+                    : "Tidak ada penarikan menunggu"}
+                </Link>
               </div>
             </CardContent>
           </Card>

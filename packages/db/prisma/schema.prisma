@@ -117,6 +117,12 @@ enum DonationStatus {
   FAILED
 }
 
+enum PayoutStatus {
+  REQUESTED
+  COMPLETED
+  REJECTED
+}
+
 enum TransactionStatus {
   PENDING
   PAID
@@ -147,6 +153,7 @@ model User {
   youtubeConnection YoutubeConnection?
   donationPage      DonationPage?
   donationsReceived Donation[]        @relation("DonationRecipient")
+  payouts           Payout[]
   transactions  Transaction[]
   auditLogs     AdminAuditLog[]
   createdRules  GlobalRule[]
@@ -526,4 +533,26 @@ model Donation {
 
   @@index([recipientId, status, paidAt])
   @@index([recipientId, alertAt])
+}
+
+/// Penarikan saldo donasi (SIMULASI: tidak ada transfer sungguhan). Admin menyetujui atau menolak.
+model Payout {
+  id          String       @id @default(cuid())
+  userId      String
+  /// Nominal yang dipotong dari saldo (termasuk biaya penarikan).
+  amount      Int
+  /// Biaya penarikan; kreator "menerima" amount - fee.
+  fee         Int
+  /// Tujuan yang aman ditampilkan, mis. "BCA ••••1234 a.n. Raka". Nomor lengkap sengaja tidak disimpan.
+  destination String
+  status      PayoutStatus @default(REQUESTED)
+  /// Catatan admin (mis. alasan penolakan).
+  note        String?
+  createdAt   DateTime     @default(now())
+  processedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
 }
