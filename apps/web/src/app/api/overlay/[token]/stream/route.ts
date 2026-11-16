@@ -1,5 +1,6 @@
 import { prisma } from "@jagalive/db";
 
+import { ALERT_SOUND_IDS, type AlertSoundId } from "@/lib/donations/alert-sounds";
 import type { OverlayAlert } from "@/lib/donations/overlay-types";
 import { HIDDEN_MESSAGE_TEXT, HIDDEN_NAME_TEXT } from "@/lib/donations/schemas";
 
@@ -22,7 +23,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function GET(request: Request, { params }: RouteContext<"/api/overlay/[token]/stream">) {
   const { token } = await params;
-  const page = await prisma.donationPage.findUnique({ where: { overlayToken: token } });
+  const page = await prisma.donationPage.findUnique({ where: { overlayToken: token }, omit: { customSound: true } });
   if (!page) return new Response("Overlay tidak ditemukan.", { status: 404 });
 
   // Posisi awal: Last-Event-ID (sambung ulang otomatis EventSource) atau ?since= (overlay dimuat ulang; disimpan di
@@ -54,7 +55,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/overl
       let lastBeat = Date.now();
       while (!closed && !request.signal.aborted && Date.now() - started < MAX_CONNECTION_MS) {
         // Pengaturan dibaca ulang tiap putaran: perubahan TTS/durasi berlaku tanpa menyambung ulang.
-        const current = await prisma.donationPage.findUnique({ where: { overlayToken: token } });
+        const current = await prisma.donationPage.findUnique({ where: { overlayToken: token }, omit: { customSound: true } });
         if (!current) {
           send(frame("gone", {}));
           break;
@@ -82,6 +83,10 @@ export async function GET(request: Request, { params }: RouteContext<"/api/overl
             hiddenText: HIDDEN_MESSAGE_TEXT,
             speak: current.ttsEnabled && d.amount >= current.ttsMinAmount && !d.messageHidden && text.length > 0,
             durationSec: current.alertDurationSec,
+            sound: (ALERT_SOUND_IDS as readonly string[]).includes(current.alertSound) ? (current.alertSound as AlertSoundId) : "ting",
+            soundVolume: current.alertSoundVolume,
+            soundVersion: current.updatedAt.getTime(),
+            ttsVolume: current.ttsVolume,
           };
           if (!send(frame("alert", alert, at))) break;
           cursor = Math.max(cursor, at);

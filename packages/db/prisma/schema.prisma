@@ -495,6 +495,18 @@ model DonationPage {
   ttsMinAmount     Int       @default(10000)
   alertMinAmount   Int       @default(0)
   alertDurationSec Int       @default(8)
+  /// Efek suara saat alert muncul: none | ting | koin | lonceng | fanfare | custom.
+  alertSound       String    @default("ting")
+  /// Volume efek suara 0–100.
+  alertSoundVolume Int       @default(80)
+  /// Suara unggahan kreator (dipakai bila alertSound = custom). Maks 1 MB, MP3/WAV/OGG.
+  customSound      Bytes?
+  customSoundType  String?
+  customSoundName  String?
+  /// Nama suara Google untuk pembaca; null = otomatis (perempuan terbaik).
+  ttsVoice         String?
+  /// Volume pembaca 0–100.
+  ttsVolume        Int       @default(100)
   goalTitle        String?
   goalAmount       Int?
   goalStartedAt    DateTime?

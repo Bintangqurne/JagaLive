@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(_request: Request, { params }: RouteContext<"/api/overlay/[token]/tts/[donationId]">) {
   const { token, donationId } = await params;
-  const page = await prisma.donationPage.findUnique({ where: { overlayToken: token } });
+  const page = await prisma.donationPage.findUnique({ where: { overlayToken: token }, omit: { customSound: true } });
   if (!page) return new Response("Overlay tidak ditemukan.", { status: 404 });
 
   const donation = await prisma.donation.findFirst({ where: { id: donationId, recipientId: page.userId, status: "PAID" } });
@@ -23,7 +23,7 @@ export async function GET(_request: Request, { params }: RouteContext<"/api/over
   }
 
   const name = donation.nameHidden ? HIDDEN_NAME_TEXT : donation.donorName;
-  const speech = await synthesizeSpeech(donationSpeech(name, donation.amount, message));
+  const speech = await synthesizeSpeech(donationSpeech(name, donation.amount, message), process.env, fetch, { voice: page.ttsVoice });
   if (!speech) return new Response("Layanan suara tidak tersedia.", { status: 503 });
 
   return new Response(speech.audio, {

@@ -12,7 +12,16 @@ import type { SnapPayload } from "@/lib/billing/snap-client";
 
 import { generateDonationOrderId, generateOverlayToken, slugFromName } from "./ids";
 import { moderateDonation } from "./moderate";
-import { createDonationSchema, donationGoalSchema, donationPageSchema, type CreateDonationValues, type DonationGoalValues, type DonationPageValues } from "./schemas";
+import {
+  alertSoundSchema,
+  createDonationSchema,
+  donationGoalSchema,
+  donationPageSchema,
+  type AlertSoundValues,
+  type CreateDonationValues,
+  type DonationGoalValues,
+  type DonationPageValues,
+} from "./schemas";
 import { applyPaidDonation, failDonation } from "./settle";
 
 export type DonationActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -61,7 +70,7 @@ export async function createDonation(input: CreateDonationValues): Promise<Donat
 
   if (!allowOrder(await clientKey())) return fail("Terlalu banyak percobaan donasi. Coba lagi beberapa menit lagi.");
 
-  const page = await prisma.donationPage.findUnique({ where: { slug }, include: { user: { select: { status: true } } } });
+  const page = await prisma.donationPage.findUnique({ where: { slug }, omit: { customSound: true }, include: { user: { select: { status: true } } } });
   if (!page || !page.isActive || page.user.status !== "ACTIVE") return fail("Halaman donasi tidak ditemukan atau sedang tidak aktif.");
   if (amount < page.minAmount) return fail(`Donasi minimal Rp${page.minAmount.toLocaleString("id-ID")}.`);
 
@@ -230,6 +239,32 @@ export async function sendTestAlert(input: { message: string; amount: number }):
       alertAt: now,
       isTest: true,
     },
+  });
+  refresh();
+  return OK;
+}
+
+/** Simpan pengaturan suara alert (efek saat muncul, volume, suara pembaca). */
+export async function saveAlertSound(input: AlertSoundValues): Promise<DonationActionResult> {
+  const user = await requireOnboardedCreator();
+  const parsed = alertSoundSchema.safeParse(input);
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Pengaturan suara tidak valid.");
+  const page = await prisma.donationPage.findUnique({ where: { userId: user.id }, select: { customSound: true } });
+  if (!page) return fail("Aktifkan halaman donasi terlebih dahulu.");
+  if (parsed.data.alertSound === "custom" && !page.customSound) return fail("Unggah suara sendiri terlebih dahulu.");
+  await prisma.donationPage.update({ where: { userId: user.id }, data: parsed.data });
+  refresh();
+  return OK;
+}
+
+/** Hapus suara unggahan; bila sedang dipakai, efek kembali ke "Ting". */
+export async function removeCustomSound(): Promise<DonationActionResult> {
+  const user = await requireOnboardedCreator();
+  const page = await prisma.donationPage.findUnique({ where: { userId: user.id }, select: { alertSound: true } });
+  if (!page) return fail("Aktifkan halaman donasi terlebih dahulu.");
+  await prisma.donationPage.update({
+    where: { userId: user.id },
+    data: { customSound: null, customSoundType: null, customSoundName: null, ...(page.alertSound === "custom" ? { alertSound: "ting" } : {}) },
   });
   refresh();
   return OK;

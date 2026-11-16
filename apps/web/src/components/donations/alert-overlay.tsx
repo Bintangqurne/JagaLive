@@ -4,6 +4,7 @@ import { formatRupiah } from "@jagalive/shared";
 import * as React from "react";
 
 import type { OverlayAlert } from "@/lib/donations/overlay-types";
+import { playPresetSound, playUrl } from "@/lib/donations/alert-sounds";
 import { donationSpeech } from "@/lib/donations/terbilang";
 
 declare global {
@@ -58,9 +59,10 @@ export function AlertOverlay({ token, preview = false }: { token: string; previe
   const audioFor = React.useRef(new Map<string, Promise<{ url: string; provider: string } | null>>());
 
   /** Putar audio; true bila selesai diputar, false bila gagal (lalu dipakai suara browser). */
-  const playAudio = React.useCallback((url: string, provider: string): Promise<boolean> => {
+  const playAudio = React.useCallback((url: string, provider: string, volume: number): Promise<boolean> => {
     return new Promise((resolve) => {
       const audio = new Audio(url);
+      audio.volume = Math.min(1, Math.max(0, volume / 100));
       let settled = false;
       const done = (ok: boolean) => {
         if (!settled) {
@@ -72,7 +74,7 @@ export function AlertOverlay({ token, preview = false }: { token: string; previe
       audio.onerror = () => done(false);
       audio
         .play()
-        .then(() => setTtsNote(provider === "google" ? "Suara: Google, perempuan (Bahasa Indonesia)" : "Suara: Bahasa Indonesia (server JagaLive)"))
+        .then(() => setTtsNote(provider === "google" ? "Suara: Google (Bahasa Indonesia)" : "Suara: Bahasa Indonesia (server JagaLive)"))
         .catch((error: unknown) => {
           if (error instanceof DOMException && error.name === "NotAllowedError") {
             setBlocked(true);
@@ -85,7 +87,7 @@ export function AlertOverlay({ token, preview = false }: { token: string; previe
     });
   }, []);
 
-  const speak = React.useCallback((text: string): Promise<void> => {
+  const speak = React.useCallback((text: string, volume = 100): Promise<void> => {
     return new Promise((resolve) => {
       if (typeof window === "undefined" || !("speechSynthesis" in window)) {
         setTtsNote("Browser ini tidak mendukung text-to-speech.");
@@ -100,6 +102,7 @@ export function AlertOverlay({ token, preview = false }: { token: string; previe
       if (voice) utterance.voice = voice;
       utterance.lang = voice?.lang ?? "id-ID";
       utterance.rate = 1;
+      utterance.volume = Math.min(1, Math.max(0, volume / 100));
       let settled = false;
       const done = () => {
         if (!settled) {
@@ -165,18 +168,26 @@ export function AlertOverlay({ token, preview = false }: { token: string; previe
         const alert = queue.current.shift()!;
         setCurrent(alert);
         setVisible(true);
-        // Utama: audio Bahasa Indonesia dari server. Cadangan: suara browser. Nominal diucapkan dengan kata
-        // ("dua puluh lima ribu rupiah"), bukan "R P dua lima titik nol nol nol".
-        const spoken =
-          alert.speak && alert.message
-            ? (async () => {
-                const got = await (audioFor.current.get(alert.key) ?? Promise.resolve(null));
-                audioFor.current.delete(alert.key);
-                const played = got ? await playAudio(got.url, got.provider) : false;
-                if (got) URL.revokeObjectURL(got.url);
-                if (!played) await speak(donationSpeech(alert.name, alert.amount, alert.message));
-              })()
-            : Promise.resolve();
+        // Urutan: efek suara pilihan kreator, lalu pembaca. Pembaca utama: audio Bahasa Indonesia dari server;
+        // cadangan: suara browser. Nominal diucapkan dengan kata ("dua puluh lima ribu rupiah").
+        const spoken = (async () => {
+          if (alert.sound === "custom") {
+            const result = await playUrl(`/api/overlay/${encodeURIComponent(token)}/sound?v=${alert.soundVersion}`, alert.soundVolume);
+            if (result === "blocked") {
+              setBlocked(true);
+              setClicked(false);
+              setTtsNote("Suara diblokir browser: klik halaman ini sekali.");
+            }
+          } else {
+            await playPresetSound(alert.sound, alert.soundVolume);
+          }
+          if (!alert.speak || !alert.message) return;
+          const got = await (audioFor.current.get(alert.key) ?? Promise.resolve(null));
+          audioFor.current.delete(alert.key);
+          const played = got ? await playAudio(got.url, got.provider, alert.ttsVolume) : false;
+          if (got) URL.revokeObjectURL(got.url);
+          if (!played) await speak(donationSpeech(alert.name, alert.amount, alert.message), alert.ttsVolume);
+        })();
         await Promise.all([wait(alert.durationSec * 1000), spoken]);
         setVisible(false);
         await wait(700);

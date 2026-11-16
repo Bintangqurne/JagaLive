@@ -49,7 +49,8 @@ export function pickFemaleVoice(voices: GoogleVoice[]): string | null {
 
 let googleVoice: { key: string; name: string | null; at: number } | null = null;
 
-async function resolveGoogleVoice(key: string, env: Env, fetchImpl: typeof fetch): Promise<string | null> {
+async function resolveGoogleVoice(key: string, env: Env, fetchImpl: typeof fetch, preferred?: string | null): Promise<string | null> {
+  if (preferred) return preferred;
   if (env.GOOGLE_TTS_VOICE?.trim()) return env.GOOGLE_TTS_VOICE.trim();
   if (googleVoice && googleVoice.key === key && Date.now() - googleVoice.at < 6 * 60 * 60_000) return googleVoice.name;
   const response = await fetchImpl(`${GOOGLE_API}/voices?languageCode=id-ID&key=${encodeURIComponent(key)}`, { signal: AbortSignal.timeout(10_000) });
@@ -60,10 +61,10 @@ async function resolveGoogleVoice(key: string, env: Env, fetchImpl: typeof fetch
   return name;
 }
 
-async function googleSpeech(text: string, env: Env, fetchImpl: typeof fetch): Promise<SpeechAudio | null> {
+async function googleSpeech(text: string, env: Env, fetchImpl: typeof fetch, preferred?: string | null): Promise<SpeechAudio | null> {
   const key = env.GOOGLE_TTS_API_KEY?.trim();
   if (!key) return null;
-  const voice = await resolveGoogleVoice(key, env, fetchImpl);
+  const voice = await resolveGoogleVoice(key, env, fetchImpl, preferred);
   if (!voice) return null;
   const response = await fetchImpl(`${GOOGLE_API}/text:synthesize?key=${encodeURIComponent(key)}`, {
     method: "POST",
@@ -91,16 +92,31 @@ async function localSpeech(text: string, env: Env, fetchImpl: typeof fetch): Pro
   return { audio: await response.arrayBuffer(), contentType: "audio/wav", provider: "local" };
 }
 
-export async function synthesizeSpeech(text: string, env: Env = process.env, fetchImpl: typeof fetch = fetch): Promise<SpeechAudio | null> {
+export interface SpeechOptions {
+  /** Suara Google pilihan kreator; null/undefined = otomatis (perempuan terbaik). */
+  voice?: string | null;
+}
+
+export async function synthesizeSpeech(
+  text: string,
+  env: Env = process.env,
+  fetchImpl: typeof fetch = fetch,
+  options: SpeechOptions = {},
+): Promise<SpeechAudio | null> {
   if (!text.trim()) return null;
-  const hit = cache.get(text);
+  const cacheKey = `${options.voice ?? "auto"}|${text}`;
+  const hit = cache.get(cacheKey);
   if (hit) return hit;
-  for (const provider of [googleSpeech, localSpeech]) {
+  const providers = [
+    () => googleSpeech(text, env, fetchImpl, options.voice),
+    () => localSpeech(text, env, fetchImpl),
+  ];
+  for (const provider of providers) {
     try {
-      const result = await provider(text, env, fetchImpl);
+      const result = await provider();
       if (result) {
         if (cache.size >= CACHE_SIZE) cache.delete(cache.keys().next().value as string);
-        cache.set(text, result);
+        cache.set(cacheKey, result);
         return result;
       }
     } catch {
@@ -110,8 +126,45 @@ export async function synthesizeSpeech(text: string, env: Env = process.env, fet
   return null;
 }
 
+export interface VoiceOption {
+  name: string;
+  gender: "FEMALE" | "MALE" | "NEUTRAL";
+  /** Label ramah, mis. "Achernar · perempuan · Chirp3 HD". */
+  label: string;
+}
+
+/** Daftar suara Google id-ID untuk dipilih kreator (perempuan dulu, lalu kualitas terbaik). Kosong bila tanpa kunci. */
+let voiceList: { key: string; voices: VoiceOption[]; at: number } | null = null;
+
+export async function listGoogleVoices(env: Env = process.env, fetchImpl: typeof fetch = fetch): Promise<VoiceOption[]> {
+  const key = env.GOOGLE_TTS_API_KEY?.trim();
+  if (!key) return [];
+  if (voiceList && voiceList.key === key && Date.now() - voiceList.at < 6 * 60 * 60_000) return voiceList.voices;
+  try {
+    const response = await fetchImpl(`${GOOGLE_API}/voices?languageCode=id-ID&key=${encodeURIComponent(key)}`, { signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) return [];
+    const body = (await response.json()) as { voices?: GoogleVoice[] };
+    const voices = (body.voices ?? [])
+      .filter((v) => (v.languageCodes ?? []).some((code) => code.toLowerCase() === "id-id"))
+      .map((v) => {
+        const gender = v.ssmlGender === "FEMALE" || v.ssmlGender === "MALE" ? v.ssmlGender : "NEUTRAL";
+        const parts = v.name.replace(/^id-ID-/, "").split("-");
+        const tier = parts.slice(0, -1).join(" ");
+        const nick = parts.at(-1) ?? v.name;
+        const genderLabel = gender === "FEMALE" ? "perempuan" : gender === "MALE" ? "laki-laki" : "netral";
+        return { name: v.name, gender, label: `${nick} · ${genderLabel} · ${tier || "Standar"}` } satisfies VoiceOption;
+      })
+      .sort((a, b) => (a.gender === "FEMALE" ? 0 : 1) - (b.gender === "FEMALE" ? 0 : 1) || voiceRank(a.name) - voiceRank(b.name) || a.name.localeCompare(b.name));
+    voiceList = { key, voices, at: Date.now() };
+    return voices;
+  } catch {
+    return [];
+  }
+}
+
 /** Untuk pengujian. */
 export function resetSpeechCache() {
   cache.clear();
   googleVoice = null;
+  voiceList = null;
 }

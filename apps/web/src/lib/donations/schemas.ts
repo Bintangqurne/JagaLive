@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { ALERT_SOUND_IDS } from "./alert-sounds";
+
 export const MIN_DONATION_FLOOR = 1_000;
 export const MAX_DONATION = 10_000_000;
 export const MAX_MESSAGE_LENGTH = 255;
@@ -65,3 +67,13 @@ export const donationGoalSchema = z.object({
   restart: z.boolean(),
 });
 export type DonationGoalValues = z.infer<typeof donationGoalSchema>;
+
+/** Pengaturan suara alert: efek saat muncul dan suara pembaca. */
+export const alertSoundSchema = z.object({
+  alertSound: z.enum(ALERT_SOUND_IDS),
+  alertSoundVolume: z.number().int().min(0).max(100),
+  /** Nama suara Google, mis. id-ID-Chirp3-HD-Achernar; null = otomatis (perempuan terbaik). */
+  ttsVoice: z.union([z.null(), z.string().regex(/^[a-z]{2,3}-[A-Z]{2}-[A-Za-z0-9-]{1,60}$/, "Nama suara tidak valid.")]),
+  ttsVolume: z.number().int().min(0).max(100),
+});
+export type AlertSoundValues = z.infer<typeof alertSoundSchema>;
