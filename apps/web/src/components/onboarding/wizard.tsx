@@ -583,7 +583,7 @@ export function OnboardingWizard({
                   render={({ field }) => (
                     <Field>
                       <FieldLabel>Aksi otomatis (eskalasi per pelanggar dalam satu sesi live)</FieldLabel>
-                      <RadioGroup value={field.value} onValueChange={field.onChange} className="grid gap-3 md:grid-cols-3">
+                      <RadioGroup value={field.value} onValueChange={field.onChange} className="grid gap-3 sm:grid-cols-2">
                         {POLICY_PRESET_IDS.map((id) => (
                           <label
                             key={id}

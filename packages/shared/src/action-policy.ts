@@ -37,7 +37,7 @@ export const DEFAULT_ACTION_POLICY: ActionPolicy = {
   ],
 };
 
-export const POLICY_PRESET_IDS = ["standar", "lembut", "tegas"] as const;
+export const POLICY_PRESET_IDS = ["standar", "hapus", "lembut", "tegas"] as const;
 export type PolicyPresetId = (typeof POLICY_PRESET_IDS)[number];
 
 /** Pilihan kebijakan siap pakai untuk wizard onboarding dan pengaturan moderasi. */
@@ -49,6 +49,12 @@ export const ACTION_POLICY_PRESETS: Record<
     label: "Standar",
     description: "Hapus pesan, lalu timeout 5 menit, lalu ban.",
     policy: DEFAULT_ACTION_POLICY,
+  },
+  hapus: {
+    label: "Hapus saja",
+    description: "Selalu hapus pesannya saja, tanpa timeout atau ban. Hemat kuota YouTube.",
+    // Langkah terakhir berlaku untuk semua pelanggaran berikutnya, jadi satu langkah = selalu hapus.
+    policy: { steps: [{ action: "DELETE" }] },
   },
   lembut: {
     label: "Lembut",

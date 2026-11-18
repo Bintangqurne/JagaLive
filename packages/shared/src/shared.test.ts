@@ -67,6 +67,12 @@ describe("preset kebijakan", () => {
     expect(detectPolicyPreset("bukan kebijakan")).toBe("kustom");
   });
 
+  it("preset 'hapus' selalu menghapus, tidak pernah timeout atau ban", () => {
+    const policy = ACTION_POLICY_PRESETS.hapus.policy;
+    for (const n of [1, 2, 3, 10]) expect(resolveAction(policy, n, false)).toEqual({ action: "DELETE" });
+    expect(detectPolicyPreset(policy)).toBe("hapus");
+  });
+
   it("preset 'tegas' langsung ban pada pelanggaran kedua", () => {
     expect(resolveAction(ACTION_POLICY_PRESETS.tegas.policy, 2, false).action).toBe("BAN");
   });

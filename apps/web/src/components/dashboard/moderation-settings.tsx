@@ -101,7 +101,7 @@ export function SettingsForm({ defaultValues }: { defaultValues: SettingsFormVal
               render={({ field }) => (
                 <Field>
                   <FieldLabel>Aksi otomatis (eskalasi per pelanggar dalam satu sesi live)</FieldLabel>
-                  <RadioGroup value={field.value} onValueChange={field.onChange} className="grid gap-3 md:grid-cols-3">
+                  <RadioGroup value={field.value} onValueChange={field.onChange} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                     {policyIds.map((id) => (
                       <label
                         key={id}
