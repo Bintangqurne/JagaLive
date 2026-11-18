@@ -13,11 +13,14 @@ import type { SnapPayload } from "@/lib/billing/snap-client";
 import { SMALL_DONATION_LIMIT, SMALL_DONATION_PAYMENTS } from "./balance";
 import { generateDonationOrderId, generateOverlayToken, slugFromName } from "./ids";
 import { moderateDonation } from "./moderate";
+import { IMAGE_SLOTS } from "./alert-style";
 import {
+  alertAppearanceSchema,
   alertSoundSchema,
   createDonationSchema,
   donationGoalSchema,
   donationPageSchema,
+  type AlertAppearanceValues,
   type AlertSoundValues,
   type CreateDonationValues,
   type DonationGoalValues,
@@ -257,6 +260,27 @@ export async function saveAlertSound(input: AlertSoundValues): Promise<DonationA
   if (!page) return fail("Aktifkan halaman donasi terlebih dahulu.");
   if (parsed.data.alertSound === "custom" && !page.customSound) return fail("Unggah suara sendiri terlebih dahulu.");
   await prisma.donationPage.update({ where: { userId: user.id }, data: parsed.data });
+  refresh();
+  return OK;
+}
+
+/** Simpan tampilan alert (posisi, warna, animasi, ukuran, batas gambar spesial). */
+export async function saveAlertAppearance(input: AlertAppearanceValues): Promise<DonationActionResult> {
+  const user = await requireOnboardedCreator();
+  const parsed = alertAppearanceSchema.safeParse(input);
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Pengaturan tampilan tidak valid.");
+  const page = await prisma.donationPage.findUnique({ where: { userId: user.id }, select: { userId: true } });
+  if (!page) return fail("Aktifkan halaman donasi terlebih dahulu.");
+  await prisma.donationPage.update({ where: { userId: user.id }, data: { ...parsed.data, alertColor: parsed.data.alertColor.toUpperCase() } });
+  refresh();
+  return OK;
+}
+
+/** Hapus gambar alert pada slot (default | special). */
+export async function removeAlertImage(slot: string): Promise<DonationActionResult> {
+  const user = await requireOnboardedCreator();
+  if (!(IMAGE_SLOTS as readonly string[]).includes(slot)) return fail("Slot gambar tidak dikenal.");
+  await prisma.alertMedia.deleteMany({ where: { userId: user.id, slot } });
   refresh();
   return OK;
 }

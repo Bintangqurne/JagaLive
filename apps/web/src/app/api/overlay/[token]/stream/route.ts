@@ -1,6 +1,7 @@
 import { prisma } from "@jagalive/db";
 
 import { ALERT_SOUND_IDS, type AlertSoundId } from "@/lib/donations/alert-sounds";
+import { pickImageSlot, toAlertStyle, type ImageSlot } from "@/lib/donations/alert-style";
 import type { OverlayAlert } from "@/lib/donations/overlay-types";
 import { HIDDEN_MESSAGE_TEXT, HIDDEN_NAME_TEXT } from "@/lib/donations/schemas";
 
@@ -70,6 +71,13 @@ export async function GET(request: Request, { params }: RouteContext<"/api/overl
           orderBy: { alertAt: "asc" },
           take: MAX_BATCH,
         });
+        // Gambar yang tersedia hanya dibaca bila ada alert yang akan dikirim (tanpa data biner).
+        const media =
+          rows.length > 0
+            ? await prisma.alertMedia.findMany({ where: { userId: current.userId }, select: { slot: true, updatedAt: true } })
+            : [];
+        const mediaVersion = new Map(media.map((m) => [m.slot as ImageSlot, m.updatedAt.getTime()]));
+        const style = toAlertStyle(current);
         for (const d of rows) {
           const at = d.alertAt!.getTime();
           const text = d.message.trim();
@@ -87,7 +95,11 @@ export async function GET(request: Request, { params }: RouteContext<"/api/overl
             soundVolume: current.alertSoundVolume,
             soundVersion: current.updatedAt.getTime(),
             ttsVolume: current.ttsVolume,
+            style,
+            imageUrl: null,
           };
+          const slot = pickImageSlot(d.amount, current.specialImageMinAmount, [...mediaVersion.keys()]);
+          if (slot) alert.imageUrl = `/api/overlay/${encodeURIComponent(token)}/image/${slot}?v=${mediaVersion.get(slot)}`;
           if (!send(frame("alert", alert, at))) break;
           cursor = Math.max(cursor, at);
         }

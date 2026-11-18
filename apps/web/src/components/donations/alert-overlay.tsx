@@ -3,6 +3,7 @@
 import { formatRupiah } from "@jagalive/shared";
 import * as React from "react";
 
+import { DEFAULT_ALERT_STYLE, hiddenTransform } from "@/lib/donations/alert-style";
 import type { OverlayAlert } from "@/lib/donations/overlay-types";
 import { playPresetSound, playUrl } from "@/lib/donations/alert-sounds";
 import { donationSpeech } from "@/lib/donations/terbilang";
@@ -15,6 +16,16 @@ declare global {
 }
 
 const noopSubscribe = () => () => {};
+
+/** Gelapkan warna hex (0–1) untuk ujung gradien kartu; tanpa color-mix supaya jalan di browser OBS lama. */
+function shade(hex: string, amount: number): string {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const channel = (shift: number) => Math.round(((n >> shift) & 0xff) * (1 - amount));
+  return `rgb(${channel(16)}, ${channel(8)}, ${channel(0)})`;
+}
+
+const ALIGN = { top: "items-start", center: "items-center", bottom: "items-end" } as const;
+const ORIGIN = { top: "top center", center: "center", bottom: "bottom center" } as const;
 
 /** Nama suara yang cenderung perempuan (Google Bahasa Indonesia di Chrome, suara Windows/Edge perempuan). */
 const FEMALE_HINT = /google|gadis|female|wanita|perempuan|zira|aria|jenny/i;
@@ -235,6 +246,8 @@ export function AlertOverlay({ token, preview = false }: { token: string; previe
             .catch(() => null),
         );
       }
+      // Muat gambar lebih dulu supaya langsung tampil saat alert muncul.
+      if (alert.imageUrl) new Image().src = alert.imageUrl;
       queue.current.push(alert);
       void drain();
     });
@@ -247,9 +260,14 @@ export function AlertOverlay({ token, preview = false }: { token: string; previe
   }, [token, speak, playAudio]);
 
   const showHelp = !isObs;
+  // Alert dari server versi lama (tanpa gaya) tetap tampil dengan gaya bawaan.
+  const style = current?.style ?? DEFAULT_ALERT_STYLE;
+  const scale = style.scale / 100;
+  const shown = `scale(${scale})`;
+  const hidden = style.animation === "pop" ? `scale(${0.6 * scale})` : `${hiddenTransform(style.animation, style.position)} scale(${scale})`;
 
   return (
-    <div className="pointer-events-none flex min-h-screen items-end justify-center p-8" data-testid="overlay-root">
+    <div className={`pointer-events-none flex min-h-screen justify-center p-8 ${ALIGN[style.position]}`} data-testid="overlay-root" data-position={style.position}>
       {preview ? (
         <span
           className="absolute top-2 left-2 rounded-full bg-black/60 px-2.5 py-1 text-xs text-white"
@@ -282,13 +300,19 @@ export function AlertOverlay({ token, preview = false }: { token: string; previe
           key={current.key}
           data-testid="overlay-alert"
           data-hidden={current.hidden ? "true" : "false"}
+          data-animation={style.animation}
           className="w-full max-w-xl overflow-hidden rounded-2xl text-white shadow-2xl transition-all duration-500"
           style={{
             opacity: visible ? 1 : 0,
-            transform: visible ? "translateY(0) scale(1)" : "translateY(24px) scale(0.96)",
-            background: "linear-gradient(135deg, #0567FB 0%, #2F7BFF 60%, #FD6118 140%)",
+            transform: visible ? shown : hidden,
+            transformOrigin: ORIGIN[style.position],
+            background: `linear-gradient(135deg, ${style.color} 0%, ${shade(style.color, 0.25)} 70%, ${shade(style.color, 0.45)} 100%)`,
           }}
         >
+          {current.imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- gambar unggahan kreator (GIF animasi), bukan aset statis
+            <img src={current.imageUrl} alt="" className="mx-auto mt-4 max-h-48 w-auto max-w-[85%] object-contain" data-testid="overlay-image" />
+          ) : null}
           <div className="px-6 pt-5 pb-2 text-center">
             <p className="text-lg font-semibold" data-testid="overlay-name">
               {current.name} <span className="font-normal opacity-90">memberi</span>

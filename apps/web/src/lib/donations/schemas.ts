@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { ALERT_SOUND_IDS } from "./alert-sounds";
+import { ALERT_ANIMATIONS, ALERT_POSITIONS, HEX_COLOR, MAX_SCALE, MIN_SCALE } from "./alert-style";
 
 export const MIN_DONATION_FLOOR = 1_000;
 export const MAX_DONATION = 10_000_000;
@@ -77,3 +78,13 @@ export const alertSoundSchema = z.object({
   ttsVolume: z.number().int().min(0).max(100),
 });
 export type AlertSoundValues = z.infer<typeof alertSoundSchema>;
+
+export const alertAppearanceSchema = z.object({
+  alertPosition: z.enum(ALERT_POSITIONS),
+  alertColor: z.string().regex(HEX_COLOR, "Warna harus berupa kode #RRGGBB."),
+  alertAnimation: z.enum(ALERT_ANIMATIONS),
+  alertScale: z.number().int().min(MIN_SCALE, `Ukuran minimal ${MIN_SCALE}%.`).max(MAX_SCALE, `Ukuran maksimal ${MAX_SCALE}%.`),
+  /** null = tanpa gambar spesial. */
+  specialImageMinAmount: z.number().int("Harus bilangan bulat.").min(1_000, "Minimal Rp1.000.").max(100_000_000).nullable(),
+});
+export type AlertAppearanceValues = z.infer<typeof alertAppearanceSchema>;

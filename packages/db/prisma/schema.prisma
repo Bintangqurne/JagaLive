@@ -509,6 +509,16 @@ model DonationPage {
   ttsVoice         String?
   /// Volume pembaca 0–100.
   ttsVolume        Int       @default(100)
+  /// Tampilan alert: posisi di layar (top | center | bottom).
+  alertPosition    String    @default("bottom")
+  /// Warna utama kartu alert (hex #RRGGBB).
+  alertColor       String    @default("#0567FB")
+  /// Animasi masuk: slide | pop | fade.
+  alertAnimation   String    @default("slide")
+  /// Ukuran kartu alert dalam persen (70–150).
+  alertScale       Int       @default(100)
+  /// Nominal minimal agar gambar slot "special" dipakai (null = tidak ada gambar spesial).
+  specialImageMinAmount Int?
   goalTitle        String?
   goalAmount       Int?
   goalStartedAt    DateTime?
@@ -516,7 +526,23 @@ model DonationPage {
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  media AlertMedia[]
+}
+
+/// Gambar/GIF alert unggahan kreator. Tabel terpisah supaya data biner tidak ikut terbaca di query halaman donasi.
+model AlertMedia {
+  userId    String
+  /// default = semua donasi; special = donasi ≥ DonationPage.specialImageMinAmount.
+  slot      String
+  data      Bytes
+  type      String
+  name      String
+  updatedAt DateTime @updatedAt
+
+  page DonationPage @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@id([userId, slot])
 }
 
 /// Satu donasi dari penonton ke kreator. Dibayar lewat Midtrans (Sandbox); pesan diperiksa mesin anti-judol.

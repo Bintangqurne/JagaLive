@@ -1,4 +1,5 @@
 import type { AlertSoundId } from "./alert-sounds";
+import type { AlertStyle } from "./alert-style";
 
 /** Isi event "alert" pada aliran SSE overlay (dibuat di api/overlay/[token]/stream, dipakai komponen overlay). */
 export interface OverlayAlert {
@@ -21,4 +22,8 @@ export interface OverlayAlert {
   soundVersion: number;
   /** Volume pembaca 0–100. */
   ttsVolume: number;
+  /** Tampilan kartu (posisi, warna, animasi, ukuran). */
+  style: AlertStyle;
+  /** URL gambar/GIF yang tampil bersama alert, atau null. */
+  imageUrl: string | null;
 }
