@@ -397,3 +397,9 @@ export async function getBillingData(userId: string) {
   ]);
   return { plans, transactions };
 }
+
+/** Apakah channel pengguna sedang live (dipantau)? Dipakai untuk menyalakan pembaruan otomatis di log/analitik. */
+export async function hasActiveSession(userId: string): Promise<boolean> {
+  const session = await prisma.liveSession.findFirst({ where: { channel: { userId }, status: "ACTIVE" }, select: { id: true } });
+  return session !== null;
+}

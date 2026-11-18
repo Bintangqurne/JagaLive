@@ -1,8 +1,11 @@
-﻿import { AlertTriangle, Play, Radio } from "lucide-react";
+import { prisma } from "@jagalive/db";
+import { AlertTriangle, Play, Radio } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { AutoRefresh } from "@/components/dashboard/auto-refresh";
 import { SpamTrendChart } from "@/components/dashboard/charts";
+import { DonationLeaderboard } from "@/components/dashboard/donation-leaderboard";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { QuotaCard } from "@/components/dashboard/quota-card";
 import { RecentSessions } from "@/components/dashboard/recent-sessions";
@@ -13,6 +16,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { requireOnboardedCreator } from "@/lib/auth/dal";
 import { formatNumber } from "@/lib/dashboard/format";
 import { getChannel, getOverview, getQuota } from "@/lib/dashboard/queries";
+import { leaderboards } from "@/lib/donations/summary";
 import { startSimulation } from "@/lib/live/actions";
 
 export const metadata: Metadata = { title: "Ringkasan" };
@@ -25,7 +29,13 @@ const CONNECTION_BADGE = {
 
 export default async function DashboardPage() {
   const user = await requireOnboardedCreator();
-  const [channel, quota, overview] = await Promise.all([getChannel(user.id), getQuota(user.id), getOverview(user.id)]);
+  const [channel, quota, overview, donationPage] = await Promise.all([
+    getChannel(user.id),
+    getQuota(user.id),
+    getOverview(user.id),
+    prisma.donationPage.findUnique({ where: { userId: user.id }, select: { userId: true } }),
+  ]);
+  const boards = donationPage ? await leaderboards(user.id) : null;
 
   const status = CONNECTION_BADGE[channel?.connectionStatus ?? "PENDING_MOD"];
   const connected = channel?.connectionStatus === "CONNECTED";
@@ -61,6 +71,9 @@ export default async function DashboardPage() {
           ) : null
         }
       />
+
+      {/* Selama live, angka ringkasan ikut bergerak tanpa memuat ulang manual. */}
+      {overview.activeSessionId ? <AutoRefresh intervalMs={15_000} /> : null}
 
       {!connected ? (
         <div role="alert" className="border-destructive/40 bg-destructive/10 flex items-start gap-2 rounded-xl border px-4 py-3 text-sm">
@@ -115,30 +128,33 @@ export default async function DashboardPage() {
         <QuotaCard quota={quota} />
       </div>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div className="space-y-1">
-            <CardTitle className="text-lg">Sesi terbaru</CardTitle>
-            <CardDescription>
-              {overview.pendingReports > 0
-                ? `${overview.pendingReports} laporan salah deteksi menunggu ditinjau.`
-                : "Lima sesi live terakhir di channelmu."}
-            </CardDescription>
-          </div>
-          <Button asChild variant="outline" size="sm">
-            <Link href="/dashboard/sessions">Lihat semua</Link>
-          </Button>
-        </CardHeader>
-        <CardContent>
-          {overview.recent.length > 0 ? (
-            <RecentSessions sessions={overview.recent} />
-          ) : (
-            <p className="text-muted-foreground py-8 text-center text-sm">
-              Belum ada sesi. Mulai Live Simulasi untuk melihat JagaLive bekerja.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className={boards ? "lg:col-span-2" : "lg:col-span-3"}>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div className="space-y-1">
+              <CardTitle className="text-lg">Sesi terbaru</CardTitle>
+              <CardDescription>
+                {overview.pendingReports > 0
+                  ? `${overview.pendingReports} laporan salah deteksi menunggu ditinjau.`
+                  : "Lima sesi live terakhir di channelmu."}
+              </CardDescription>
+            </div>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/dashboard/sessions">Lihat semua</Link>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {overview.recent.length > 0 ? (
+              <RecentSessions sessions={overview.recent} />
+            ) : (
+              <p className="text-muted-foreground py-8 text-center text-sm">
+                Belum ada sesi. Mulai Live Simulasi untuk melihat JagaLive bekerja.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+        {boards ? <DonationLeaderboard data={boards} showLink className="h-fit" /> : null}
+      </div>
     </div>
   );
 }

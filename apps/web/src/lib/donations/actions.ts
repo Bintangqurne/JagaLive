@@ -30,7 +30,7 @@ const fail = (error: string): { ok: false; error: string } => ({ ok: false, erro
 const OK = { ok: true } as const;
 
 function refresh() {
-  revalidatePath("/dashboard/donations");
+  revalidatePath("/dashboard/donations", "layout");
 }
 
 // ───────────────────────────── Penonton (publik, tanpa login) ─────────────────────────────

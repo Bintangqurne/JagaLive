@@ -35,7 +35,7 @@ export async function requestPayout(input: PayoutRequestValues): Promise<PayoutA
         },
         { isolationLevel: "Serializable" },
       );
-      if (result.ok) revalidatePath("/dashboard/donations");
+      if (result.ok) revalidatePath("/dashboard/donations", "layout");
       return result;
     } catch (error) {
       // P2034: konflik serialisasi; coba lagi dengan saldo terbaru.

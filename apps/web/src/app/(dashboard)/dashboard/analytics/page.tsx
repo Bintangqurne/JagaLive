@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { AutoRefresh } from "@/components/dashboard/auto-refresh";
 import { ActionsPerDayChart, HoursChart } from "@/components/dashboard/charts";
 import { LockedCard } from "@/components/dashboard/locked-card";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -9,6 +10,7 @@ import { requireOnboardedCreator } from "@/lib/auth/dal";
 import { getEntitlements } from "@/lib/billing/entitlements";
 import { getAnalytics } from "@/lib/dashboard/analytics";
 import { formatNumber, LAYER_LABEL } from "@/lib/dashboard/format";
+import { hasActiveSession } from "@/lib/dashboard/queries";
 
 export const metadata: Metadata = { title: "Analitik" };
 
@@ -29,7 +31,7 @@ export default async function AnalyticsPage() {
     );
   }
 
-  const data = await getAnalytics(user.id, entitlements.retentionCutoff);
+  const [data, live] = await Promise.all([getAnalytics(user.id, entitlements.retentionCutoff), hasActiveSession(user.id)]);
   const maxPattern = Math.max(1, ...data.patterns.map((p) => p.count));
   const maxLayer = Math.max(1, ...data.layers.map((l) => l.count));
 
@@ -37,8 +39,10 @@ export default async function AnalyticsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Analitik"
-        description={`Ringkasan ${data.days} hari terakhir dari semua sesi. Log yang lebih tua dari masa simpan paket ${entitlements.planName} (${entitlements.logRetentionDays} hari) tidak ikut dihitung.`}
+        description={`Ringkasan ${data.days} hari terakhir dari semua sesi. Log yang lebih tua dari masa simpan paket ${entitlements.planName} (${entitlements.logRetentionDays} hari) tidak ikut dihitung.${live ? " Sedang live: diperbarui otomatis tiap 30 detik." : ""}`}
       />
+      {/* Agregat 30 hari berubah pelan; cukup diperbarui jarang selama live supaya tidak membebani database. */}
+      {live ? <AutoRefresh intervalMs={30_000} /> : null}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatsCard title="Pesan terdeteksi" description="Semua pesan yang ditindak atau ditandai dalam 30 hari." value={formatNumber(data.totals.detected)} changePercent={null} hint={`di ${formatNumber(data.totals.sessions)} sesi`} />

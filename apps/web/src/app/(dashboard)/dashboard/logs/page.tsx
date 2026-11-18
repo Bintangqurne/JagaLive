@@ -2,13 +2,14 @@ import { Download, Info, Lock } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { AutoRefresh } from "@/components/dashboard/auto-refresh";
 import { LogsTable } from "@/components/dashboard/logs-table";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { Button } from "@/components/ui/button";
 import { requireOnboardedCreator } from "@/lib/auth/dal";
 import { getEntitlements } from "@/lib/billing/entitlements";
 import { formatNumber } from "@/lib/dashboard/format";
-import { getLogs, LOG_LIMIT } from "@/lib/dashboard/queries";
+import { getLogs, hasActiveSession, LOG_LIMIT } from "@/lib/dashboard/queries";
 
 export const metadata: Metadata = { title: "Log Moderasi" };
 
@@ -17,7 +18,7 @@ export default async function LogsPage({ searchParams }: PageProps<"/dashboard/l
   const params = await searchParams;
   const sessionId = typeof params.session === "string" ? params.session : undefined;
   const entitlements = await getEntitlements(user.id);
-  const { rows, truncated, hiddenByRetention } = await getLogs(user.id, entitlements.retentionCutoff);
+  const [{ rows, truncated, hiddenByRetention }, live] = await Promise.all([getLogs(user.id, entitlements.retentionCutoff), hasActiveSession(user.id)]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -42,6 +43,16 @@ export default async function LogsPage({ searchParams }: PageProps<"/dashboard/l
           )
         }
       />
+      {live ? (
+        <>
+          {/* Selama live, tindakan baru dari worker langsung muncul tanpa memuat ulang manual. */}
+          <AutoRefresh intervalMs={5_000} />
+          <p className="flex items-center gap-2 text-xs font-medium text-emerald-600 dark:text-emerald-400" data-testid="logs-live">
+            <span className="size-2 animate-pulse rounded-full bg-emerald-500" aria-hidden="true" />
+            Sedang live: log diperbarui otomatis tiap 5 detik.
+          </p>
+        </>
+      ) : null}
       {truncated ? (
         <p className="text-muted-foreground flex items-center gap-2 text-xs">
           <Info className="size-4" aria-hidden="true" />

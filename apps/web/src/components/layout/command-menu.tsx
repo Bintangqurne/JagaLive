@@ -61,13 +61,15 @@ export function CommandProvider({ area, children }: { area: ShellVariant; childr
             <CommandEmpty>Tidak ada hasil.</CommandEmpty>
             {navByVariant[area].map((group) => (
               <CommandGroup key={group.title} heading={group.title}>
-                {group.items.map((item) =>
-                  item.url ? (
-                    <CommandItem key={item.url} value={item.title} onSelect={() => run(() => router.push(item.url))}>
-                      <ArrowRight className="text-muted-foreground/80 mr-2 size-3" />
-                      {item.title}
-                    </CommandItem>
-                  ) : null,
+                {group.items.flatMap((item) =>
+                  (item.url ? [{ title: item.title, url: item.url }] : (item.items ?? []).map((sub) => ({ title: `${item.title} › ${sub.title}`, url: sub.url }))).map(
+                    (link) => (
+                      <CommandItem key={link.url} value={link.title} onSelect={() => run(() => router.push(link.url))}>
+                        <ArrowRight className="text-muted-foreground/80 mr-2 size-3" />
+                        {link.title}
+                      </CommandItem>
+                    ),
+                  ),
                 )}
               </CommandGroup>
             ))}

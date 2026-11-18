@@ -27,6 +27,6 @@ export async function POST(request: Request) {
     where: { userId: user.id },
     data: { customSound: bytes, customSoundType: check.type, customSoundName: name, alertSound: "custom" },
   });
-  revalidatePath("/dashboard/donations");
+  revalidatePath("/dashboard/donations", "layout");
   return NextResponse.json({ ok: true, name, type: check.type });
 }

@@ -11,6 +11,14 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarMenu,
@@ -26,8 +34,10 @@ import { Badge } from "../ui/badge";
 import { type NavGroup, NavItem } from "./types";
 
 export function NavGroup({ title, items }: NavGroup) {
-  const { setOpenMobile } = useSidebar();
+  const { setOpenMobile, state, isMobile } = useSidebar();
   const pathname = usePathname();
+  // Sidebar ringkas (ikon saja) menyembunyikan submenu, jadi submenu dibuka sebagai dropdown di samping ikon.
+  const collapsed = state === "collapsed" && !isMobile;
   return (
     <SidebarGroup>
       <SidebarGroupLabel>{title}</SidebarGroupLabel>
@@ -47,6 +57,33 @@ export function NavGroup({ title, items }: NavGroup) {
                     {item.badge && <NavBadge>{item.badge}</NavBadge>}
                   </Link>
                 </SidebarMenuButton>
+              </SidebarMenuItem>
+            );
+          }
+          if (collapsed) {
+            return (
+              <SidebarMenuItem key={item.title}>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <SidebarMenuButton tooltip={item.title} isActive={checkIsActive(pathname, item)}>
+                      {item.icon && <item.icon />}
+                      <span>{item.title}</span>
+                      <ChevronRight className="ml-auto" />
+                    </SidebarMenuButton>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent side="right" align="start" sideOffset={4}>
+                    <DropdownMenuLabel>{item.title}</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    {item.items.map((subItem) => (
+                      <DropdownMenuItem key={subItem.title} asChild>
+                        <Link href={subItem.url} className={checkIsActive(pathname, subItem) ? "bg-secondary" : ""}>
+                          {subItem.icon && <subItem.icon />}
+                          <span>{subItem.title}</span>
+                        </Link>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </SidebarMenuItem>
             );
           }
