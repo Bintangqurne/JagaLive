@@ -29,8 +29,9 @@ const { values } = parseArgs({
     video: { type: "string" },
     "dry-run": { type: "boolean", default: false },
     once: { type: "boolean", default: false },
-    "min-interval": { type: "string", default: "5000" },
-    "wait-interval": { type: "string", default: "30000" },
+    // 10 dtk ≈ 1.800 unit/jam: kuota harian 10.000 cukup untuk ±3 jam live plus tindakan.
+    "min-interval": { type: "string", default: "10000" },
+    "wait-interval": { type: "string", default: "60000" },
     "scan-interval": { type: "string", default: "30000" },
     "quota-budget": { type: "string" },
     "token-file": { type: "string" },

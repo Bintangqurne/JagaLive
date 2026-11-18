@@ -96,8 +96,8 @@ Pilihan lain:
 | `--dry-run` | Catat saja, tanpa menghapus/timeout/ban di YouTube |
 | `--video <id>` | Pantau video tertentu (akun yang login harus pemilik atau moderator channel itu) |
 | `--once` | Berhenti setelah satu siaran selesai |
-| `--min-interval <ms>` | Jeda minimum antar-baca chat (bawaan 5000) |
-| `--wait-interval <ms>` | Jeda mengecek apakah sudah live (bawaan 30000) |
+| `--min-interval <ms>` | Jeda minimum antar-baca chat (bawaan 10000) |
+| `--wait-interval <ms>` | Jeda mengecek apakah sudah live (bawaan 60000) |
 | `--quota-budget <unit>` | Anggaran kuota API harian worker (bawaan 10000) |
 
 ## 4. Checklist uji dengan siaran sungguhan
@@ -122,7 +122,7 @@ Proyek Google Cloud baru mendapat **10.000 unit per hari** (reset tengah malam w
 | Mencabut timeout/ban (`liveChatBans.delete`) | 200 |
 | Cari siaran, info channel/video | 1 |
 
-Membaca chat tiap 5 detik memakai ±3.600 unit per jam, jadi kuota harian cukup untuk ±2 jam pemantauan ditambah beberapa puluh tindakan. Untuk sesi lebih panjang, naikkan `--min-interval` (mis. `10000` ≈ 1.800 unit per jam). Worker mencatat perkiraan pemakaiannya di `apps/worker/.secrets/quota.json` dan berhenti sebelum melewati `--quota-budget`; angka resmi ada di Google Cloud Console → *APIs & Services → Quotas*. Bila kuota sudah hampir habis, timeout/ban yang tidak terkirim tercatat *Gagal* dengan alasan kuota.
+Membaca chat tiap 10 detik (bawaan) memakai ±1.800 unit per jam, jadi kuota harian cukup untuk ±3 jam pemantauan ditambah beberapa puluh tindakan. Untuk respons lebih cepat turunkan `--min-interval` (mis. `5000` ≈ 3.600 unit per jam, ±2 jam pemantauan). Worker mencatat perkiraan pemakaiannya di `apps/worker/.secrets/quota.json` dan berhenti sebelum melewati `--quota-budget`; angka resmi ada di Google Cloud Console → *APIs & Services → Quotas*. Bila kuota sudah hampir habis, timeout/ban yang tidak terkirim tercatat *Gagal* dengan alasan kuota.
 
 ## Uji tanpa akun Google (server palsu)
 
