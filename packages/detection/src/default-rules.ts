@@ -113,6 +113,18 @@ const REGEXES: RuleSeed[] = [
   re("[a-z0-9-]*(slot|toto|gacor|bet)\\d{2,4}\\b", 0.7, "Nama situs bergaya judol"),
   re("@[a-z0-9_]*(jp|slot|toto|gacor|bet|wd)\\d{2,4}\\b", 0.7, "Handle kontak admin situs judol"),
   re("[a-z0-9-]+\\d{2,3}\\s*(\\.|dot)\\s*(com|net|xyz|vip|bio|site|info)", 0.6),
+  // Ajakan setor/main di "nama + angka" (ALEXIS777, GACOR52). Kata kerja umum ("pakai rtx4090") sengaja ringan:
+  // zona abu-abu, diputuskan model AI.
+  re("\\b(dp|depo|deposit)\\s*(di|ke)\\s*[a-z]+\\d{2,4}\\b", 0.9, "Ajakan deposit di situs bernama+angka"),
+  re("\\b(main|daftar|gabung|join|pakai|pake|coba)\\s*(di|ke)?\\s*[a-z]{3,}\\d{3,4}\\b", 0.4, "Ajakan ke nama+angka; ambigu (rtx4090)"),
+  re("\\b[a-z]{3,}(111|222|333|444|555|666|777|888|999)\\d?\\b", 0.4, "Nama bergaya situs judol dengan angka kembar (alexis777)"),
+  // Iming-iming uang. "dp" juga berarti uang muka (dp motor), jadi ringan.
+  re("\\b(depo|deposit)\\s*\\d+\\s*(jt|juta)", 0.75),
+  re("\\bdp\\s*\\d+\\s*(rb|ribu|k|jt|juta)", 0.4, "Ambigu: DP = uang muka"),
+  re("(untung|cuan|profit|wd|cair|menang)\\s*\\d+\\s*(rb|ribu|k|jt|juta)", 0.6, "Klaim hasil uang"),
+  re("(dijamin|pasti|auto)\\s*(untung|profit|cair|kaya|balik\\s*modal)", 0.8),
+  // Nama game slot + pujian ("zeuss enak", "olympus lagi pecah"); huruf boleh diulang.
+  re("\\b(z+e+u+s+|o+l+y+m+p+u+s+|mahjong|bonanza|starlight|princess|spaceman|aviator)\\s*(lagi\\s*)?(enak|gacor|pecah|maxwin|meledak|x\\s?\\d{2,})", 0.6, "Juga dipakai untuk hero game (zeus dota)"),
 ];
 
 const DOMAINS: RuleSeed[] = [
@@ -160,6 +172,34 @@ const ALLOW_RULES: RuleSeed[] = [
     effect: "ALLOW",
     weight: 1,
     note: "Istilah game/hardware",
+  },
+  {
+    pattern: "gacor\\s*(banget|bgt|parah|abis|amat)?\\s*(main(nya)?|gameplay(nya)?|skill(nya)?|aim(nya)?)",
+    type: "REGEX",
+    effect: "ALLOW",
+    weight: 1,
+    note: "Pujian ke streamer: gacor banget mainnya",
+  },
+  {
+    pattern: "(main(nya)?|gameplay(nya)?|aim(nya)?)\\s*(lagi\\s*)?gacor",
+    type: "REGEX",
+    effect: "ALLOW",
+    weight: 1,
+    note: "Pujian ke streamer: mainnya gacor",
+  },
+  {
+    pattern: "(jangan|stop|hindari|bahaya|haram|say\\s*no\\s*to)\\s*(main\\s*)?(judi|judol|slot)|(judi|judol)\\s*(itu\\s*)?(jangan|haram|bahaya|merusak)",
+    type: "REGEX",
+    effect: "ALLOW",
+    weight: 1,
+    note: "Ajakan menjauhi judi",
+  },
+  {
+    pattern: "(maxwin|rtp|scatter|gacor)\\s*(itu\\s*)?apa(an)?|apa(an)?\\s*(itu\\s*)?(maxwin|rtp|scatter)",
+    type: "REGEX",
+    effect: "ALLOW",
+    weight: 1,
+    note: "Bertanya arti istilah",
   },
 ];
 

@@ -40,7 +40,7 @@ describe("skor & ambang", () => {
   });
 
   it("sensitivitas STRICT menjaring pesan ambigu yang lolos di NORMAL", () => {
-    const message = "gacor banget mainnya bang";
+    const message = "wah gacor bang";
     expect(analyze(message, { sensitivity: "RELAXED" }).isSpam).toBe(false);
     expect(analyze(message, normal).isSpam).toBe(false);
     expect(analyze(message, { sensitivity: "STRICT" }).isSpam).toBe(true);
@@ -91,9 +91,9 @@ describe("whitelist", () => {
   });
 
   it("whitelist kata channel mengecualikan frasa tersebut", () => {
-    const message = "gacor banget mainnya bang";
+    const message = "wah gacor bang";
     expect(analyze(message, { sensitivity: "STRICT" }).isSpam).toBe(true);
-    expect(analyze(message, { sensitivity: "STRICT", channelWhitelist: ["gacor banget"] }).isSpam).toBe(false);
+    expect(analyze(message, { sensitivity: "STRICT", channelWhitelist: ["wah gacor"] }).isSpam).toBe(false);
   });
 
   it("frasa whitelist tidak bisa dipakai menyelundupkan spam", () => {

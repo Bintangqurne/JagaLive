@@ -99,7 +99,7 @@ describe("penilai AI", () => {
 
 describe("Mode Darurat", () => {
   const SPAM = "maxwin togel gacor hari ini";
-  const GRAY = "gacor banget mainnya bang"; // skor 0,55: di bawah ambang Normal (0,65), di atas Ketat (0,45)
+  const GRAY = "wah gacor bang"; // skor 0,55: di bawah ambang Normal (0,65), di atas Ketat (0,45)
 
   it("serangan memicu mode darurat; pesan abu-abu ditandai hanya selama mode aktif", async () => {
     const pipeline = new MessagePipeline(config({ emergencyMode: true }));

@@ -21,7 +21,7 @@ describe("seed data", () => {
 
   it("punya ±100 global rules dengan pola unik per tipe", () => {
     expect(data.globalRules.length).toBeGreaterThanOrEqual(90);
-    expect(data.globalRules.length).toBeLessThanOrEqual(115);
+    expect(data.globalRules.length).toBeLessThanOrEqual(130);
     expect(unique(data.globalRules.map((r) => `${r.type}:${r.pattern}`))).toBe(true);
   });
 
