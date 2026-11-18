@@ -3,6 +3,15 @@ import "server-only";
 import { prisma } from "@jagalive/db";
 
 import { HIDDEN_NAME_TEXT } from "./schemas";
+
+export interface RecentDonation {
+  name: string;
+  amount: number;
+  /** null bila kosong atau disembunyikan moderasi (pesan judol tidak pernah tampil di running text). */
+  message: string | null;
+}
+
+const TICKER_MESSAGE_MAX = 80;
 import { periodStart, type Period } from "./period";
 
 export interface GoalProgress {
@@ -46,4 +55,22 @@ export async function leaderboard(userId: string, period: Period, limit = 5, now
     take: limit,
   });
   return groups.map((g) => ({ name: g.nameHidden ? HIDDEN_NAME_TEXT : g.donorName, total: g._sum.amount ?? 0 }));
+}
+
+/** Donasi lunas terbaru untuk running text. Nama/pesan yang disembunyikan moderasi tetap tersamar. */
+export async function recentDonations(userId: string, limit = 8): Promise<RecentDonation[]> {
+  const rows = await prisma.donation.findMany({
+    where: { recipientId: userId, ...real },
+    orderBy: { paidAt: "desc" },
+    take: limit,
+    select: { donorName: true, nameHidden: true, amount: true, message: true, messageHidden: true },
+  });
+  return rows.map((d) => {
+    const text = d.message.trim();
+    return {
+      name: d.nameHidden ? HIDDEN_NAME_TEXT : d.donorName,
+      amount: d.amount,
+      message: d.messageHidden || !text ? null : text.length > TICKER_MESSAGE_MAX ? `${text.slice(0, TICKER_MESSAGE_MAX - 1)}…` : text,
+    };
+  });
 }

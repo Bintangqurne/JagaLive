@@ -3,12 +3,16 @@
 import * as React from "react";
 
 import type { Period } from "@/lib/donations/period";
-import type { GoalProgress, LeaderboardEntry } from "@/lib/donations/stats";
+import type { GoalProgress, LeaderboardEntry, RecentDonation } from "@/lib/donations/stats";
 
 export interface OverlayStats {
   goal: GoalProgress | null;
   leaderboard: LeaderboardEntry[];
   period: Period;
+  /** Donasi terbaru (running text). */
+  recent: RecentDonation[];
+  /** Warna alert pilihan kreator. */
+  color: string;
 }
 
 /** Ambil data widget dari server tiap `intervalMs`; kegagalan sesaat diabaikan (tampilan terakhir dipertahankan). */

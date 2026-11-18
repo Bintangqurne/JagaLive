@@ -46,7 +46,7 @@ export function DonationGoal({ baseUrl, overlayToken, progress, defaultTitle, de
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">Target donasi & leaderboard</CardTitle>
+        <CardTitle className="text-lg">Target donasi, leaderboard & running text</CardTitle>
         <CardDescription>Tampilkan progres target dan donatur teratas di layar live, sebagai browser source terpisah di OBS.</CardDescription>
       </CardHeader>
       <CardContent>
@@ -80,6 +80,12 @@ export function DonationGoal({ baseUrl, overlayToken, progress, defaultTitle, de
             label="URL leaderboard"
             url={`${baseUrl}/overlay/${overlayToken}/leaderboard?period=month`}
             hint="Ganti period=month dengan day (hari ini) atau all (sepanjang waktu)."
+            secret
+          />
+          <UrlRow
+            label="URL running text"
+            url={`${baseUrl}/overlay/${overlayToken}/ticker?period=month`}
+            hint="Teks berjalan donasi terbaru, donatur teratas, dan target. Di OBS: lebar 1920, tinggi 60, taruh di bawah layar."
             secret
           />
         </FieldGroup>
