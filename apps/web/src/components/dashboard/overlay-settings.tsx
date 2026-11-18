@@ -106,6 +106,12 @@ export function OverlaySettings({
               url={`${baseUrl}/overlay/${overlayToken}/alert`}
               secret
             />
+            <UrlRow
+              label="URL live chat bersih"
+              url={`${baseUrl}/overlay/${overlayToken}/chat`}
+              hint="Live chat yang sudah disaring JagaLive: spam judol tidak pernah tampil. Di OBS: lebar 450, tinggi 600. Tambah ?max=15 untuk jumlah pesan."
+              secret
+            />
             <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
               <Field className="flex-1">
                 <FieldLabel htmlFor="test-message">Pesan alert uji</FieldLabel>

@@ -43,7 +43,7 @@ export function ObsGuide() {
     <Card>
       <CardHeader>
         <CardTitle className="text-lg">Pasang di OBS</CardTitle>
-        <CardDescription>Empat langkah, cukup sekali. Target donasi dan leaderboard dipasang dengan cara yang sama.</CardDescription>
+        <CardDescription>Empat langkah, cukup sekali. Target donasi, leaderboard, running text, dan live chat bersih dipasang dengan cara yang sama (ukurannya ada di keterangan tiap URL).</CardDescription>
       </CardHeader>
       <CardContent>
         <ol className="grid gap-4 sm:grid-cols-2">
