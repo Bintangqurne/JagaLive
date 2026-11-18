@@ -25,7 +25,7 @@ export interface QuotaInfo {
   /** null = tanpa batas */
   totalSeconds: number | null;
   /** Fitur paket, untuk ditampilkan di Billing. */
-  features: { aiDetection: boolean; analytics: boolean; maxChannels: number; logRetentionDays: number };
+  features: { aiDetection: boolean; analytics: boolean; maxChannels: number; logRetentionDays: number; donationFeePercent: number };
 }
 
 export const getQuota = cache(async (userId: string): Promise<QuotaInfo> => {
@@ -46,6 +46,7 @@ export const getQuota = cache(async (userId: string): Promise<QuotaInfo> => {
       analytics: plan.analytics,
       maxChannels: plan.maxChannels,
       logRetentionDays: plan.logRetentionDays,
+      donationFeePercent: plan.donationFeePercent,
     },
   };
 });

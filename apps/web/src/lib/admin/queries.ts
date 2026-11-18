@@ -1,6 +1,7 @@
 import "server-only";
 
 import { prisma } from "@jagalive/db";
+import { PLAN_DEFINITIONS } from "@jagalive/shared";
 
 import { syncExpiredSubscriptions } from "@/lib/billing/subscription";
 
@@ -146,7 +147,7 @@ export async function getUsers(): Promise<AdminUserRow[]> {
     planName: u.role === "ADMIN" ? "—" : (u.subscription?.plan.name ?? "Free"),
     planStatus: u.subscription?.status ?? null,
     usedSeconds: u.subscription?.liveSecondsUsed ?? 0,
-    quotaHours: u.subscription ? u.subscription.plan.liveHoursQuota : 10,
+    quotaHours: u.subscription ? u.subscription.plan.liveHoursQuota : PLAN_DEFINITIONS[0]!.liveHoursQuota,
     channelCount: u.channels.length,
     sessionCount: u.channels.reduce((n, c) => n + c._count.sessions, 0),
     createdAt: u.createdAt.toISOString(),
@@ -170,6 +171,7 @@ export interface AdminPlanRow {
   aiDetection: boolean;
   logRetentionDays: number;
   analytics: boolean;
+  donationFeePercent: number;
   sortOrder: number;
   isActive: boolean;
   subscribers: number;
@@ -340,7 +342,7 @@ export interface DonationOverview {
   /** Donasi lunas sungguhan 30 hari terakhir (bukan alert uji). */
   gross30d: number;
   count30d: number;
-  /** Biaya platform 5% dari donasi 30 hari. */
+  /** Biaya platform (tarif berjenjang per paket, dikunci per donasi) dari donasi 30 hari. */
   fee30d: number;
   pendingPayouts: number;
   pendingPayoutAmount: number;
@@ -349,14 +351,14 @@ export interface DonationOverview {
 export async function getDonationOverview(now = new Date()): Promise<DonationOverview> {
   const since = new Date(now.getTime() - 30 * 86_400_000);
   const [donations, pending] = await Promise.all([
-    prisma.donation.aggregate({ where: { status: "PAID", isTest: false, paidAt: { gte: since } }, _sum: { amount: true }, _count: true }),
+    prisma.donation.aggregate({ where: { status: "PAID", isTest: false, paidAt: { gte: since } }, _sum: { amount: true, platformFee: true }, _count: true }),
     prisma.payout.aggregate({ where: { status: "REQUESTED" }, _sum: { amount: true }, _count: true }),
   ]);
   const gross30d = donations._sum.amount ?? 0;
   return {
     gross30d,
     count30d: donations._count,
-    fee30d: Math.round((gross30d * 5) / 100),
+    fee30d: donations._sum.platformFee ?? 0,
     pendingPayouts: pending._count,
     pendingPayoutAmount: pending._sum.amount ?? 0,
   };

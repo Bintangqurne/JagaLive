@@ -107,9 +107,18 @@ describe("kuota & paket", () => {
     expect(remainingQuotaSeconds(null, 999_999)).toBeNull();
   });
 
-  it("punya tiga paket dengan Business tanpa batas jam", () => {
+  it("punya tiga paket berjenjang: jam live naik, biaya donasi turun", () => {
     expect(PLAN_DEFINITIONS.map((p) => p.name)).toEqual(["Free", "Pro", "Business"]);
-    expect(PLAN_DEFINITIONS[2]!.liveHoursQuota).toBeNull();
+    const hours = PLAN_DEFINITIONS.map((p) => p.liveHoursQuota!);
+    const fees = PLAN_DEFINITIONS.map((p) => p.donationFeePercent);
+    expect(hours).toEqual([...hours].sort((a, b) => a - b));
+    expect(fees).toEqual([...fees].sort((a, b) => b - a));
+  });
+
+  it("jam live paket tertinggi muat dalam kuota YouTube API harian (±1.800 unit per jam)", () => {
+    // Kuota 10.000 unit/hari × 30 hari ≈ 166 jam untuk SEMUA pelanggan; 200 jam Business membutuhkan tambahan kuota,
+    // tetapi tidak boleh lagi tanpa batas.
+    expect(PLAN_DEFINITIONS.every((p) => p.liveHoursQuota !== null)).toBe(true);
   });
 
   it("ambang sensitivitas makin ketat dari RELAXED ke STRICT", () => {

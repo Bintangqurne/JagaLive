@@ -1,3 +1,4 @@
+import { PLAN_DEFINITIONS } from '@jagalive/shared';
 import { Check } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -9,7 +10,7 @@ import { googleConfig } from '@/lib/auth/google';
 
 export const metadata: Metadata = { title: 'Daftar' };
 
-const BENEFITS = ['Gratis 10 jam live per bulan (paket Free)', 'Tanpa kartu kredit', 'Hubungkan channel YouTube-mu di langkah berikutnya'];
+const BENEFITS = [`Gratis ${PLAN_DEFINITIONS[0]!.liveHoursQuota} jam live per bulan (paket Free)`, 'Tanpa kartu kredit', 'Hubungkan channel YouTube-mu di langkah berikutnya'];
 
 // Pendaftaran memakai akun Google: tanpa password baru, dan akun yang sama nanti dipakai menghubungkan channel YouTube.
 export default async function RegisterPage() {

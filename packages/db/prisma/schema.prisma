@@ -417,6 +417,8 @@ model Plan {
   aiDetection      Boolean @default(false)
   logRetentionDays Int
   analytics        Boolean @default(false)
+  /// Persen biaya platform dari donasi yang diterima kreator berpaket ini (paket lebih tinggi = lebih murah).
+  donationFeePercent Int   @default(5)
   sortOrder        Int     @default(0)
   isActive         Boolean @default(true)
 
@@ -539,6 +541,8 @@ model Donation {
   alertAt          DateTime?
   /// Alert uji dari dashboard: tampil di overlay tetapi tidak dihitung (target, leaderboard, saldo).
   isTest           Boolean        @default(false)
+  /// Biaya platform (Rupiah) dikunci saat lunas menurut paket kreator saat itu; null = belum lunas.
+  platformFee      Int?
   createdAt        DateTime       @default(now())
 
   recipient User @relation("DonationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)

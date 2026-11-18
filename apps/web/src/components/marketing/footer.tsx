@@ -1,3 +1,4 @@
+import { PLAN_DEFINITIONS } from '@jagalive/shared';
 import { Clapperboard, Gamepad2, GraduationCap, Mic, Music, Trophy } from 'lucide-react';
 import Link from 'next/link';
 
@@ -63,7 +64,7 @@ const Footer = () => {
           </Button>
         </div>
 
-        <p className="mt-3 text-sm">Gratis 10 jam live per bulan · Tanpa kartu kredit</p>
+        <p className="mt-3 text-sm">Gratis {PLAN_DEFINITIONS[0]!.liveHoursQuota} jam live per bulan · Tanpa kartu kredit</p>
       </div>
 
       <div className="container-marketing mt-20 flex flex-col-reverse justify-between gap-8 text-xs lg:mt-30 lg:flex-row">

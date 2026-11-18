@@ -12,6 +12,7 @@ export const planFormSchema = z
     liveHoursQuota: z.number().int("Harus bilangan bulat.").min(1, "Minimal 1 jam.").max(100_000).nullable(),
     maxChannels: z.number().int("Harus bilangan bulat.").min(1, "Minimal 1.").max(1000),
     logRetentionDays: z.number().int("Harus bilangan bulat.").min(1, "Minimal 1 hari.").max(3650),
+    donationFeePercent: z.number().int("Harus bilangan bulat.").min(0, "Tidak boleh negatif.").max(20, "Maksimal 20%."),
     aiDetection: z.boolean(),
     analytics: z.boolean(),
     sortOrder: z.number().int().min(0).max(1000),

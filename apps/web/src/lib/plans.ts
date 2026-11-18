@@ -12,6 +12,7 @@ export interface PublicPlan {
   aiDetection: boolean;
   logRetentionDays: number;
   analytics: boolean;
+  donationFeePercent: number;
 }
 
 /**

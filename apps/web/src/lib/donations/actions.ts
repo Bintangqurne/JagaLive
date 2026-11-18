@@ -10,6 +10,7 @@ import { createSnapTransaction, midtransConfig, MidtransError, type PaymentOutco
 import { settleOrder } from "@/lib/billing/settle";
 import type { SnapPayload } from "@/lib/billing/snap-client";
 
+import { SMALL_DONATION_LIMIT, SMALL_DONATION_PAYMENTS } from "./balance";
 import { generateDonationOrderId, generateOverlayToken, slugFromName } from "./ids";
 import { moderateDonation } from "./moderate";
 import {
@@ -101,6 +102,8 @@ export async function createDonation(input: CreateDonationValues): Promise<Donat
         amount,
         customer: { name: donorName, email: donorEmail || undefined },
         item: { id: `donasi-${page.slug}`, name: `Donasi untuk ${page.displayName}` },
+        // Donasi kecil hanya QRIS/e-wallet: biaya tetap VA (±Rp4.000) lebih besar dari biaya platform.
+        ...(amount < SMALL_DONATION_LIMIT ? { enabledPayments: SMALL_DONATION_PAYMENTS } : {}),
       });
       return { ok: true, orderId: donation.orderId, snap: { token: snap.token, clientKey: config.clientKey, snapJsUrl: config.snapJsUrl } };
     } catch (error) {
@@ -238,6 +241,7 @@ export async function sendTestAlert(input: { message: string; amount: number }):
       paidAt: now,
       alertAt: now,
       isTest: true,
+      platformFee: 0,
     },
   });
   refresh();

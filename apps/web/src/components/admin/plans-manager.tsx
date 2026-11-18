@@ -27,9 +27,10 @@ const EMPTY: PlanFormValues = {
   description: "",
   priceMonthly: 0,
   priceYearly: 0,
-  liveHoursQuota: 10,
+  liveHoursQuota: 5,
   maxChannels: 1,
   logRetentionDays: 7,
+  donationFeePercent: 5,
   aiDetection: false,
   analytics: false,
   sortOrder: 10,
@@ -44,6 +45,7 @@ const toForm = (p: AdminPlanRow): PlanFormValues => ({
   liveHoursQuota: p.liveHoursQuota,
   maxChannels: p.maxChannels,
   logRetentionDays: p.logRetentionDays,
+  donationFeePercent: p.donationFeePercent,
   aiDetection: p.aiDetection,
   analytics: p.analytics,
   sortOrder: p.sortOrder,
@@ -129,6 +131,11 @@ function PlanDialog({ plan, open, onOpenChange }: { plan: AdminPlanRow | null; o
                 <FieldLabel htmlFor="plan-ret">Retensi log (hari)</FieldLabel>
                 <Input id="plan-ret" type="number" inputMode="numeric" {...form.register("logRetentionDays", number)} />
                 <FieldError errors={[form.formState.errors.logRetentionDays]} />
+              </Field>
+              <Field data-invalid={!!form.formState.errors.donationFeePercent}>
+                <FieldLabel htmlFor="plan-fee">Biaya donasi (%)</FieldLabel>
+                <Input id="plan-fee" type="number" inputMode="numeric" {...form.register("donationFeePercent", number)} />
+                <FieldError errors={[form.formState.errors.donationFeePercent]} />
               </Field>
             </div>
 
@@ -255,6 +262,7 @@ export function PlansManager({ plans }: { plans: AdminPlanRow[] }) {
                 <TableHead className="hidden xl:table-cell">AI</TableHead>
                 <TableHead className="hidden xl:table-cell">Analitik</TableHead>
                 <TableHead className="hidden xl:table-cell">Log</TableHead>
+                <TableHead className="hidden xl:table-cell">Donasi</TableHead>
                 <TableHead className="text-right">Pelanggan</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="w-10" />
@@ -278,6 +286,7 @@ export function PlansManager({ plans }: { plans: AdminPlanRow[] }) {
                     <Flag on={p.analytics} />
                   </TableCell>
                   <TableCell className="hidden xl:table-cell">{p.logRetentionDays} hr</TableCell>
+                  <TableCell className="hidden xl:table-cell">{p.donationFeePercent}%</TableCell>
                   <TableCell className="text-right tabular-nums">{p.subscribers}</TableCell>
                   <TableCell>{p.isActive ? <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">Aktif</Badge> : <Badge variant="secondary">Nonaktif</Badge>}</TableCell>
                   <TableCell>

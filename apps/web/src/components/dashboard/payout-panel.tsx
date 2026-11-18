@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDate } from "@/lib/dashboard/format";
-import { MIN_PAYOUT, PAYOUT_FEE, PLATFORM_FEE_PERCENT, type Balance } from "@/lib/donations/balance";
+import { MIN_PAYOUT, PAYOUT_FEE, type Balance } from "@/lib/donations/balance";
 import { requestPayout } from "@/lib/donations/payout-actions";
 import { PAYOUT_PROVIDERS } from "@/lib/donations/payout-schemas";
 
@@ -34,7 +34,7 @@ const STATUS: Record<PayoutRow["status"], { label: string; className: string }> 
   REJECTED: { label: "Ditolak", className: "bg-destructive/15 text-destructive" },
 };
 
-export function PayoutPanel({ balance, payouts }: { balance: Balance; payouts: PayoutRow[] }) {
+export function PayoutPanel({ balance, payouts, planName, feePercent }: { balance: Balance; payouts: PayoutRow[]; planName: string; feePercent: number }) {
   const router = useRouter();
   const [pending, startTransition] = React.useTransition();
   const [provider, setProvider] = React.useState<string>("");
@@ -69,14 +69,14 @@ export function PayoutPanel({ balance, payouts }: { balance: Balance; payouts: P
           Saldo & penarikan
         </CardTitle>
         <CardDescription>
-          Simulasi: tidak ada transfer uang sungguhan. Biaya platform {PLATFORM_FEE_PERCENT}% dari donasi, biaya penarikan {formatRupiah(PAYOUT_FEE)}.
+          Simulasi: tidak ada transfer uang sungguhan. Biaya platform paket {planName} {feePercent}% dari donasi (dikunci saat donasi lunas), biaya penarikan {formatRupiah(PAYOUT_FEE)}.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
         <div className="grid gap-3 sm:grid-cols-4" data-testid="balance-summary">
           <Stat label="Saldo tersedia" value={formatRupiah(balance.available)} testId="balance-available" strong />
           <Stat label="Total donasi" value={formatRupiah(balance.gross)} testId="balance-gross" />
-          <Stat label={`Biaya platform ${PLATFORM_FEE_PERCENT}%`} value={formatRupiah(balance.platformFee)} testId="balance-fee" />
+          <Stat label="Biaya platform" value={formatRupiah(balance.platformFee)} testId="balance-fee" />
           <Stat label="Sudah ditarik / diproses" value={formatRupiah(balance.completed + balance.requested)} testId="balance-withdrawn" />
         </div>
 

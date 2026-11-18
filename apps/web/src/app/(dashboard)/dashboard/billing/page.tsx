@@ -38,6 +38,7 @@ export default async function BillingPage() {
           aiDetection: p.aiDetection,
           logRetentionDays: p.logRetentionDays,
           analytics: p.analytics,
+          donationFeePercent: p.donationFeePercent,
         }))}
         currentPlanName={quota.planName}
         currentCycle={quota.cycle}

@@ -1,6 +1,6 @@
 "use client";
 
-import { formatRupiah } from "@jagalive/shared";
+import { formatRupiah, PLAN_DEFINITIONS } from "@jagalive/shared";
 import { CheckCircle2, Check, Loader2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -33,6 +33,7 @@ export interface BillingPlan {
   aiDetection: boolean;
   logRetentionDays: number;
   analytics: boolean;
+  donationFeePercent: number;
 }
 
 export interface BillingTransaction {
@@ -62,6 +63,8 @@ const STATUS_BADGE: Record<BillingTransaction["status"], { label: string; classN
   REFUNDED: { label: "Dikembalikan", className: "bg-secondary text-secondary-foreground" },
 };
 
+const FREE_PLAN = PLAN_DEFINITIONS[0]!;
+
 const price = (plan: BillingPlan, cycle: Cycle) => (cycle === "YEARLY" ? plan.priceYearly : plan.priceMonthly);
 
 function planFeatures(plan: BillingPlan): { text: string; included: boolean }[] {
@@ -71,6 +74,7 @@ function planFeatures(plan: BillingPlan): { text: string; included: boolean }[] 
     { text: "Deteksi berbasis AI", included: plan.aiDetection },
     { text: `Riwayat log ${plan.logRetentionDays} hari`, included: true },
     { text: "Analitik lanjutan", included: plan.analytics },
+    { text: `Biaya donasi ${plan.donationFeePercent}%`, included: true },
   ];
 }
 
@@ -348,7 +352,7 @@ export function BillingPanel({ plans, currentPlanName, currentCycle, transaction
         open={downgradeOpen}
         onOpenChange={setDowngradeOpen}
         title="Turun ke paket Free?"
-        desc="Fitur Pro hilang dan kuota jam live mengikuti paket Free (10 jam per bulan). Pemakaian periode ini tetap dihitung. Tidak ada pengembalian dana pada simulasi ini."
+        desc={`Fitur berbayar hilang, kuota jam live mengikuti paket Free (${FREE_PLAN.liveHoursQuota} jam per bulan), dan biaya donasi kembali ${FREE_PLAN.donationFeePercent}%. Pemakaian periode ini tetap dihitung. Tidak ada pengembalian dana pada simulasi ini.`}
         confirmText="Turun ke Free"
         destructive
         isLoading={pending}

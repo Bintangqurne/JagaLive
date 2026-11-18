@@ -3,6 +3,7 @@ import "server-only";
 import { prisma } from "@jagalive/db";
 
 import type { PaymentOutcome } from "@/lib/billing/midtrans";
+import { platformFeeForRecipient } from "./fees";
 import { moderateDonation } from "./moderate";
 
 export interface DonationSettleResult {
@@ -27,10 +28,14 @@ export async function applyPaidDonation(orderId: string, paymentType?: string, n
     reason: "Moderasi gagal; pesan disembunyikan sementara",
   }));
 
+  // Biaya dikunci menurut paket kreator saat lunas; naik/turun paket kemudian tidak mengubah donasi lama.
+  const platformFee = donation.isTest ? 0 : await platformFeeForRecipient(donation.recipientId, donation.amount);
+
   const claimed = await prisma.donation.updateMany({
     where: { id: donation.id, status: "PENDING" },
     data: {
       status: "PAID",
+      platformFee,
       paidAt: now,
       alertAt: now,
       messageHidden: moderation.messageHidden,

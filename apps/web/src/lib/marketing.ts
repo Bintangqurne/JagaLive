@@ -98,11 +98,15 @@ export const FAQ = [
   },
   {
     q: "Bagaimana kuota jam live dihitung?",
-    a: "Kuota hanya berkurang selama JagaLive memantau live chatmu. Paket Free memberi 10 jam per bulan, Pro 100 jam, dan Business tanpa batas. Jika kuota habis di tengah live, moderasi berhenti dan kamu mendapat pemberitahuan.",
+    a: "Kuota hanya berkurang selama JagaLive memantau live chatmu. Paket Free memberi 5 jam per bulan, Pro 40 jam, dan Business 200 jam. Jam live dibatasi karena setiap menit pemantauan memakai kuota YouTube API. Jika kuota habis di tengah live, moderasi berhenti dan kamu mendapat pemberitahuan.",
   },
   {
     q: "Pesan penonton apa saja yang disimpan?",
     a: "Hanya pesan yang ditindak (hapus, timeout, ban) atau ditandai, lengkap dengan alasan deteksinya. Log disimpan sesuai masa retensi paketmu: 7 hari untuk Free, 90 hari untuk Pro, dan 365 hari untuk Business.",
+  },
+  {
+    q: "Berapa biaya fitur donasi?",
+    a: "Biaya platform dipotong dari donasi yang kamu terima: 5% di paket Free, 4% di Pro, dan 3% di Business, dikunci saat donasi lunas. Donasi di bawah Rp50.000 dibayar lewat QRIS atau e-wallet supaya biaya transaksinya tetap kecil.",
   },
   {
     q: "Berapa lama setup-nya?",

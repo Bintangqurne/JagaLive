@@ -97,7 +97,7 @@ export default async function AdminOverviewPage() {
                 <p className="text-lg font-semibold tabular-nums">{formatRupiah(donations.gross30d)}</p>
               </div>
               <div>
-                <p className="text-muted-foreground text-xs">Biaya platform 5%</p>
+                <p className="text-muted-foreground text-xs">Biaya platform (3–5% per paket)</p>
                 <p className="text-lg font-semibold tabular-nums">{formatRupiah(donations.fee30d)}</p>
               </div>
               <div className="col-span-2">

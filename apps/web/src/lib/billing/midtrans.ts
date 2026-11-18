@@ -60,6 +60,8 @@ export interface SnapRequest {
   item: { id: string; name: string };
   /** Halaman tujuan setelah pembayaran di halaman Midtrans (bukan popup). */
   finishUrl?: string;
+  /** Batasi metode bayar di Snap (kode Midtrans, mis. "other_qris", "gopay"); kosong = semua metode aktif. */
+  enabledPayments?: readonly string[];
 }
 
 export interface SnapResult {
@@ -76,6 +78,7 @@ export async function createSnapTransaction(config: MidtransConfig, request: Sna
       customer_details: { first_name: request.customer.name.slice(0, 60), ...(request.customer.email ? { email: request.customer.email } : {}) },
       item_details: [{ id: request.item.id, price: request.amount, quantity: 1, name: request.item.name.slice(0, 50) }],
       ...(request.finishUrl ? { callbacks: { finish: request.finishUrl } } : {}),
+      ...(request.enabledPayments?.length ? { enabled_payments: request.enabledPayments } : {}),
     }),
     signal: AbortSignal.timeout(15_000),
   });
