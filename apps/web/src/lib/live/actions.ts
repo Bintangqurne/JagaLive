@@ -115,16 +115,22 @@ export async function startYoutubeMonitoring(): Promise<void> {
 }
 
 /**
- * "Cek sekarang": worker langsung mencari siaran live (biasanya hanya tiap beberapa menit untuk menghemat kuota),
- * lalu mengecek tiap menit selama 15 menit berikutnya. Dibatasi sekali per 10 detik supaya tidak memboroskan kuota.
+ * Saklar bot. Aktif: worker mencari siaran live tiap menit lalu memantaunya. Mati: worker tidak memanggil YouTube
+ * API sama sekali (0 unit kuota) dan siaran yang sedang dipantau dihentikan.
  */
-export async function requestLiveCheck(): Promise<void> {
+export async function setBotEnabled(enabled: boolean): Promise<void> {
   const user = await requireOnboardedCreator();
-  const now = new Date();
-  await prisma.channel.updateMany({
-    where: { userId: user.id, OR: [{ liveCheckRequestedAt: null }, { liveCheckRequestedAt: { lt: new Date(now.getTime() - 10_000) } }] },
-    data: { liveCheckRequestedAt: now },
-  });
+  const on = z.boolean().parse(enabled);
+  const channels = await prisma.channel.findMany({ where: { userId: user.id }, select: { id: true } });
+  await prisma.channel.updateMany({ where: { userId: user.id }, data: { botEnabled: on } });
+  if (!on) {
+    const active = await prisma.liveSession.findMany({
+      where: { channelId: { in: channels.map((c) => c.id) }, isSimulated: false, status: "ACTIVE" },
+      select: { id: true },
+    });
+    const now = new Date();
+    for (const session of active) await endSession(session.id, now, "bot-off");
+  }
   revalidatePath("/dashboard", "layout");
 }
 

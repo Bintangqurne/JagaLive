@@ -170,8 +170,8 @@ export function ChannelPanel({ channel, youtube = null }: ChannelPanelProps) {
             <FieldContent>
               <FieldLabel htmlFor="autoStart">Mulai otomatis saat live dimulai</FieldLabel>
               <FieldDescription>
-                Bot mendeteksi live-mu dan langsung memantau chat tanpa kamu perlu menekan tombol apa pun. Bila dimatikan,
-                mulai pemantauan lewat tombol Mulai pantau di Live Monitor.
+                Saat bot dinyalakan (kartu bot di atas), siaran yang ditemukan langsung dipantau. Bila dimatikan, mulai
+                pemantauan lewat tombol Mulai pantau di Live Monitor.
               </FieldDescription>
             </FieldContent>
           </Field>

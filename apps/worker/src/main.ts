@@ -32,8 +32,6 @@ const { values } = parseArgs({
     // 10 dtk ≈ 1.800 unit/jam: kuota harian 10.000 cukup untuk ±3 jam live plus tindakan.
     "min-interval": { type: "string", default: "10000" },
     "wait-interval": { type: "string", default: "60000" },
-    // Menunggu siaran tanpa "Cek sekarang": 5 mnt ≈ 288 unit/hari per channel (bukan 1.440 bila tiap menit).
-    "idle-interval": { type: "string", default: "300000" },
     "scan-interval": { type: "string", default: "30000" },
     "quota-budget": { type: "string" },
     "token-file": { type: "string" },
@@ -44,7 +42,6 @@ const budget = Number(values["quota-budget"] ?? process.env.YOUTUBE_QUOTA_BUDGET
 const intervals = {
   minIntervalMs: Math.max(1000, Number(values["min-interval"])),
   waitIntervalMs: Math.max(1000, Number(values["wait-interval"])),
-  idleIntervalMs: Math.max(1000, Number(values["idle-interval"])),
 };
 
 /** Ctrl+C pertama menghentikan dengan rapi (sesi ditutup); yang kedua memaksa keluar. */

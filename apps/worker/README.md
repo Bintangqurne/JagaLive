@@ -11,7 +11,7 @@ Tanpa deploy: worker, web, dan Postgres berjalan di komputer lokal.
 | **Multi-channel** (bawaan) | `npm run worker` | Semua channel yang kreatornya sudah menekan **Hubungkan YouTube** di web. Worker membaca izin terenkripsi dari database (butuh `GOOGLE_CLIENT_ID/SECRET` klien Web dan `TOKEN_ENCRYPTION_KEY` yang sama dengan web), memantau setiap channel sendiri-sendiri, memindai ulang daftar tiap 30 detik (`--scan-interval`), dan berhenti memantau channel yang diputuskan. Izin yang dicabut hanya menghentikan channel itu, dan dicoba lagi otomatis setelah kreator menghubungkan ulang. Kuota YouTube API dihitung bersama untuk semua channel. |
 | **Lokal** | `npm run worker:auth` sekali, lalu `npm run worker -- --email <akun JagaLive>` | Uji cepat satu channel dengan token di `apps/worker/.secrets/` (klien Desktop `YOUTUBE_CLIENT_ID/SECRET`), termasuk `--video` untuk channel tempat akunmu menjadi moderator. |
 
-Opsi `--dry-run`, `--min-interval`, `--wait-interval`, `--idle-interval`, dan `--quota-budget` berlaku di kedua mode.
+Opsi `--dry-run`, `--min-interval`, `--wait-interval`, dan `--quota-budget` berlaku di kedua mode.
 
 ## Dikendalikan dari dashboard
 
@@ -19,13 +19,14 @@ Begitu worker berjalan, kreator tidak perlu menyentuh terminal lagi:
 
 | Di dashboard | Yang terjadi |
 |---|---|
-| Kartu **Bot @JagaLiveBot** (Live Monitor, Channel & Bot) | Status bot: online/offline, menunggu siaran, memantau, atau dijeda (beserta alasannya), plus pemakaian kuota YouTube API hari ini |
+| Kartu **Bot @JagaLiveBot** (Live Monitor, Channel & Bot) | Status bot: aktif/mati/offline, menunggu siaran, memantau, atau dijeda (beserta alasannya), plus pemakaian kuota YouTube API hari ini |
+| Tombol **Nyalakan bot / Matikan bot** | Mati (bawaan): worker tidak memanggil YouTube API sama sekali, 0 unit kuota. Nyala: siaran live dicari tiap `--wait-interval` (1 unit per cek) lalu dipantau. Bot mati sendiri setelah siaran selesai, jadi nyalakan sebelum tiap live. Mematikan bot saat live menghentikan pemantauan; menyalakannya lagi melanjutkan siaran yang sama |
 | **Live Monitor** saat kamu live | Chat siaran asli mengalir seperti Live Simulasi: spam dicoret, label *Merek*/*Banjir*/*AI*, status per tindakan (*Mengirim ke YouTube…* → *di YouTube* / *Gagal di YouTube*), pesan pemilik channel dan moderator diberi label dan tidak bisa ditindak |
 | Tombol hapus / timeout / ban pada pesan | Dicatat lalu dijalankan worker di YouTube dalam ±1–2 detik |
 | **Tandai bukan spam**, atau **Undo/Unban** di Log Moderasi | Timeout/ban dicabut di YouTube (`liveChatBans.delete`). Pesan yang sudah dihapus tidak bisa dikembalikan karena YouTube tidak menyediakannya |
 | **Berhenti** | Bot berhenti memantau siaran itu |
 | **Mulai pantau** (muncul bila ada siaran live yang belum dipantau) | Bot memantau siaran itu, melanjutkan dari posisi chat terakhir sehingga pesan lama tidak dinilai dua kali |
-| Sakelar **Mulai otomatis saat live dimulai** (Channel & Bot) | Menyala: siaran baru langsung dipantau. Mati: bot menunggu kamu menekan *Mulai pantau* |
+| Sakelar **Mulai otomatis saat live dimulai** (Channel & Bot) | Berlaku saat bot menyala. Menyala: siaran yang ditemukan langsung dipantau. Mati: bot menunggu kamu menekan *Mulai pantau* |
 | **Putuskan channel** / akun disuspend admin | Bot berhenti memantau sampai koneksi dites ulang |
 
 Dashboard dan worker hanya berbagi database: perintah dari dashboard berupa baris data (log *Menunggu dikirim*, pencabutan ban, sesi baru/ditutup), dan worker memeriksanya tiap detik. Chat penonton disimpan sementara (300 pesan terakhir per sesi) untuk Live Monitor dan dihapus saat sesi berakhir; pesan yang ditindak tetap ada di Log Moderasi.
@@ -97,8 +98,7 @@ Pilihan lain:
 | `--video <id>` | Pantau video tertentu (akun yang login harus pemilik atau moderator channel itu) |
 | `--once` | Berhenti setelah satu siaran selesai |
 | `--min-interval <ms>` | Jeda minimum antar-baca chat (bawaan 10000) |
-| `--wait-interval <ms>` | Jeda mengecek apakah sudah live setelah kreator menekan **Cek sekarang** (selama 15 menit) dan untuk `--video` (bawaan 60000) |
-| `--idle-interval <ms>` | Jeda mengecek apakah sudah live saat tidak ada permintaan (bawaan 300000). Tiap cek 1 unit kuota: tiap 5 menit ≈ 288 unit/hari per channel, tiap menit ≈ 1.440 |
+| `--wait-interval <ms>` | Jeda mengecek apakah sudah live selama bot menyala (bawaan 60000; tiap cek 1 unit kuota). Saat bot dimatikan dari dashboard tidak ada pengecekan sama sekali; `--video` mengabaikan sakelar bot |
 | `--quota-budget <unit>` | Anggaran kuota API harian worker (bawaan 10000) |
 
 ## 4. Checklist uji dengan siaran sungguhan

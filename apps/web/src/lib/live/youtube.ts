@@ -176,19 +176,23 @@ export interface BotStatus {
   secondsSinceSeen: number | null;
   /** Ada siaran live yang bisa mulai dipantau lewat tombol "Mulai pantau". */
   canStart: boolean;
-  /** Worker sedang menunggu siaran: tombol "Cek sekarang" membuatnya langsung mencari. */
-  canCheckNow: boolean;
+  /** Saklar bot di dashboard. Mati: worker tidak memanggil YouTube API sama sekali. */
+  enabled: boolean;
+  /** Saklar bisa diubah (channel terhubung). */
+  canToggle: boolean;
 }
 
 export async function getBotStatus(userId: string, now = new Date()): Promise<BotStatus> {
   const channel = await prisma.channel.findFirst({
     where: { userId },
     orderBy: { createdAt: "asc" },
-    select: { connectionStatus: true, heartbeat: true },
+    select: { connectionStatus: true, botEnabled: true, heartbeat: true },
   });
+  const enabled = channel?.botEnabled ?? false;
+  const canToggle = channel?.connectionStatus === "CONNECTED";
   const beat = channel?.heartbeat;
   if (!beat) {
-    return { online: false, state: "NEVER", detail: null, title: null, videoId: null, quotaUsed: 0, quotaBudget: 10_000, secondsSinceSeen: null, canStart: false, canCheckNow: false };
+    return { online: false, state: "NEVER", detail: null, title: null, videoId: null, quotaUsed: 0, quotaBudget: 10_000, secondsSinceSeen: null, canStart: false, enabled, canToggle };
   }
   const secondsSinceSeen = Math.max(0, Math.round((now.getTime() - beat.lastSeenAt.getTime()) / 1000));
   const online = beat.state !== "OFFLINE" && beat.state !== "ERROR" && secondsSinceSeen * 1000 <= WORKER_ONLINE_MS;
@@ -201,7 +205,8 @@ export async function getBotStatus(userId: string, now = new Date()): Promise<Bo
     quotaUsed: beat.quotaUsed,
     quotaBudget: beat.quotaBudget,
     secondsSinceSeen,
-    canStart: online && beat.state === "PAUSED" && beat.liveChatId !== null && channel.connectionStatus === "CONNECTED",
-    canCheckNow: online && beat.state === "WAITING" && channel.connectionStatus === "CONNECTED",
+    canStart: enabled && online && beat.state === "PAUSED" && beat.liveChatId !== null && channel.connectionStatus === "CONNECTED",
+    enabled,
+    canToggle,
   };
 }

@@ -1,22 +1,29 @@
-import { BOT_HANDLE } from "@jagalive/shared";
-import { Bot, Play, RefreshCw } from "lucide-react";
+import { BOT_HANDLE, BOT_OFF_DETAIL } from "@jagalive/shared";
+import { Bot, Play, Power, PowerOff } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { formatNumber } from "@/lib/dashboard/format";
-import { requestLiveCheck, startYoutubeMonitoring } from "@/lib/live/actions";
+import { setBotEnabled, startYoutubeMonitoring } from "@/lib/live/actions";
 import type { BotStatus } from "@/lib/live/youtube";
 import { cn } from "@/lib/utils";
 
 function describeState(status: BotStatus): string {
+  if (status.state === "OFFLINE" || status.state === "NEVER" || status.state === "ERROR") return describeWorker(status);
+  if (!status.enabled) return "Bot mati, tidak memakai kuota YouTube API. Nyalakan sebelum kamu mulai live; bot mati sendiri setelah siaran selesai.";
+  if (status.detail === BOT_OFF_DETAIL) return "Bot dinyalakan; mencari siaran live…";
+  return describeWorker(status);
+}
+
+function describeWorker(status: BotStatus): string {
   const title = status.title ? `“${status.title}”` : "Siaran";
   switch (status.state) {
     case "MONITORING":
       return `Memantau ${title}. Spam dihapus langsung di YouTube.`;
     case "WAITING":
-      return status.detail ?? "Menunggu siaran live di channel-mu. Pemantauan mulai otomatis begitu kamu live.";
+      return status.detail ?? "Menunggu siaran live di channel-mu (dicek tiap menit). Pemantauan mulai begitu kamu live.";
     case "PAUSED":
       return status.title ? `${title} sedang live, tetapi tidak dipantau: ${status.detail ?? "dijeda"}.` : (status.detail ?? "Pemantauan dijeda.");
     case "ERROR":
@@ -47,12 +54,12 @@ export function BotStatusCard({ status, compact = false }: { status: BotStatus; 
               <Badge
                 className={cn(
                   "px-1.5 py-0 text-[10px]",
-                  status.online ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" : status.state === "ERROR" ? "bg-destructive/15 text-destructive" : "",
+                  status.online && status.enabled ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" : status.state === "ERROR" ? "bg-destructive/15 text-destructive" : "",
                 )}
-                variant={status.online || status.state === "ERROR" ? "default" : "secondary"}
+                variant={(status.online && status.enabled) || status.state === "ERROR" ? "default" : "secondary"}
                 data-testid="bot-online"
               >
-                {status.online ? "Online" : status.state === "ERROR" ? "Berhenti" : "Offline"}
+                {status.online ? (status.enabled ? "Aktif" : "Mati") : status.state === "ERROR" ? "Berhenti" : "Offline"}
               </Badge>
             </CardTitle>
             <CardDescription className="text-xs" data-testid="bot-detail">
@@ -60,21 +67,24 @@ export function BotStatusCard({ status, compact = false }: { status: BotStatus; 
             </CardDescription>
           </div>
         </div>
-        {status.canStart ? (
-          <form action={startYoutubeMonitoring}>
-            <Button type="submit" size="sm" data-testid="bot-start">
-              <Play />
-              Mulai pantau
-            </Button>
-          </form>
-        ) : status.canCheckNow ? (
-          <form action={requestLiveCheck}>
-            <Button type="submit" size="sm" variant="outline" data-testid="bot-check-now">
-              <RefreshCw />
-              Cek sekarang
-            </Button>
-          </form>
-        ) : null}
+        <div className="flex items-center gap-2">
+          {status.canStart ? (
+            <form action={startYoutubeMonitoring}>
+              <Button type="submit" size="sm" data-testid="bot-start">
+                <Play />
+                Mulai pantau
+              </Button>
+            </form>
+          ) : null}
+          {status.canToggle ? (
+            <form action={setBotEnabled.bind(null, !status.enabled)}>
+              <Button type="submit" size="sm" variant={status.enabled ? "outline" : "default"} data-testid="bot-toggle" data-enabled={status.enabled ? "true" : "false"}>
+                {status.enabled ? <PowerOff /> : <Power />}
+                {status.enabled ? "Matikan bot" : "Nyalakan bot"}
+              </Button>
+            </form>
+          ) : null}
+        </div>
       </CardHeader>
       {compact || status.state === "NEVER" ? null : (
         <CardContent className="grid gap-4 pb-4 sm:grid-cols-2">

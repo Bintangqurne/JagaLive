@@ -64,4 +64,5 @@ export const END_REASON_LABEL: Record<string, string> = {
   stopped: "Worker dimatikan",
   suspended: "Akun disuspend",
   disconnected: "Channel diputuskan",
+  "bot-off": "Bot dimatikan",
 };

@@ -52,3 +52,6 @@ export const ONBOARDING_STEPS = [
   "tes-koneksi",
 ] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
+
+/** Keterangan detak worker saat saklar bot dimatikan kreator. */
+export const BOT_OFF_DETAIL = "Bot dimatikan";

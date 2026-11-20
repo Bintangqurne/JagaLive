@@ -85,7 +85,8 @@ export type SessionEndReason =
   | "api-quota" // kuota YouTube Data API habis
   | "stopped" // worker dihentikan (Ctrl+C)
   | "suspended" // akun disuspend admin
-  | "disconnected"; // channel diputuskan
+  | "disconnected" // channel diputuskan
+  | "bot-off"; // saklar bot dimatikan (siaran yang sama dipantau lagi begitu bot diaktifkan)
 
 /** Siaran yang sesinya berakhir karena alasan ini tidak dibuka ulang otomatis oleh worker. */
 export const FINAL_END_REASONS: ReadonlySet<string> = new Set<SessionEndReason>([
