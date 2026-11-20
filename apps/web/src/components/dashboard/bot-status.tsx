@@ -1,12 +1,12 @@
 import { BOT_HANDLE } from "@jagalive/shared";
-import { Bot, Play } from "lucide-react";
+import { Bot, Play, RefreshCw } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { formatNumber } from "@/lib/dashboard/format";
-import { startYoutubeMonitoring } from "@/lib/live/actions";
+import { requestLiveCheck, startYoutubeMonitoring } from "@/lib/live/actions";
 import type { BotStatus } from "@/lib/live/youtube";
 import { cn } from "@/lib/utils";
 
@@ -65,6 +65,13 @@ export function BotStatusCard({ status, compact = false }: { status: BotStatus; 
             <Button type="submit" size="sm" data-testid="bot-start">
               <Play />
               Mulai pantau
+            </Button>
+          </form>
+        ) : status.canCheckNow ? (
+          <form action={requestLiveCheck}>
+            <Button type="submit" size="sm" variant="outline" data-testid="bot-check-now">
+              <RefreshCw />
+              Cek sekarang
             </Button>
           </form>
         ) : null}

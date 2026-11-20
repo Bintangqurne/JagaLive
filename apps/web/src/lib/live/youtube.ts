@@ -176,6 +176,8 @@ export interface BotStatus {
   secondsSinceSeen: number | null;
   /** Ada siaran live yang bisa mulai dipantau lewat tombol "Mulai pantau". */
   canStart: boolean;
+  /** Worker sedang menunggu siaran: tombol "Cek sekarang" membuatnya langsung mencari. */
+  canCheckNow: boolean;
 }
 
 export async function getBotStatus(userId: string, now = new Date()): Promise<BotStatus> {
@@ -186,7 +188,7 @@ export async function getBotStatus(userId: string, now = new Date()): Promise<Bo
   });
   const beat = channel?.heartbeat;
   if (!beat) {
-    return { online: false, state: "NEVER", detail: null, title: null, videoId: null, quotaUsed: 0, quotaBudget: 10_000, secondsSinceSeen: null, canStart: false };
+    return { online: false, state: "NEVER", detail: null, title: null, videoId: null, quotaUsed: 0, quotaBudget: 10_000, secondsSinceSeen: null, canStart: false, canCheckNow: false };
   }
   const secondsSinceSeen = Math.max(0, Math.round((now.getTime() - beat.lastSeenAt.getTime()) / 1000));
   const online = beat.state !== "OFFLINE" && beat.state !== "ERROR" && secondsSinceSeen * 1000 <= WORKER_ONLINE_MS;
@@ -200,5 +202,6 @@ export async function getBotStatus(userId: string, now = new Date()): Promise<Bo
     quotaBudget: beat.quotaBudget,
     secondsSinceSeen,
     canStart: online && beat.state === "PAUSED" && beat.liveChatId !== null && channel.connectionStatus === "CONNECTED",
+    canCheckNow: online && beat.state === "WAITING" && channel.connectionStatus === "CONNECTED",
   };
 }

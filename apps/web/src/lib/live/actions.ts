@@ -2,6 +2,7 @@
 
 import { prisma } from "@jagalive/db";
 import { randomInt } from "node:crypto";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
@@ -111,6 +112,20 @@ export async function startYoutubeMonitoring(): Promise<void> {
     },
   });
   redirect(LIVE_PATH);
+}
+
+/**
+ * "Cek sekarang": worker langsung mencari siaran live (biasanya hanya tiap beberapa menit untuk menghemat kuota),
+ * lalu mengecek tiap menit selama 15 menit berikutnya. Dibatasi sekali per 10 detik supaya tidak memboroskan kuota.
+ */
+export async function requestLiveCheck(): Promise<void> {
+  const user = await requireOnboardedCreator();
+  const now = new Date();
+  await prisma.channel.updateMany({
+    where: { userId: user.id, OR: [{ liveCheckRequestedAt: null }, { liveCheckRequestedAt: { lt: new Date(now.getTime() - 10_000) } }] },
+    data: { liveCheckRequestedAt: now },
+  });
+  revalidatePath("/dashboard", "layout");
 }
 
 const sessionIdSchema = z.string().min(5).max(64);

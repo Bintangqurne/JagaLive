@@ -11,7 +11,7 @@ Tanpa deploy: worker, web, dan Postgres berjalan di komputer lokal.
 | **Multi-channel** (bawaan) | `npm run worker` | Semua channel yang kreatornya sudah menekan **Hubungkan YouTube** di web. Worker membaca izin terenkripsi dari database (butuh `GOOGLE_CLIENT_ID/SECRET` klien Web dan `TOKEN_ENCRYPTION_KEY` yang sama dengan web), memantau setiap channel sendiri-sendiri, memindai ulang daftar tiap 30 detik (`--scan-interval`), dan berhenti memantau channel yang diputuskan. Izin yang dicabut hanya menghentikan channel itu, dan dicoba lagi otomatis setelah kreator menghubungkan ulang. Kuota YouTube API dihitung bersama untuk semua channel. |
 | **Lokal** | `npm run worker:auth` sekali, lalu `npm run worker -- --email <akun JagaLive>` | Uji cepat satu channel dengan token di `apps/worker/.secrets/` (klien Desktop `YOUTUBE_CLIENT_ID/SECRET`), termasuk `--video` untuk channel tempat akunmu menjadi moderator. |
 
-Opsi `--dry-run`, `--min-interval`, `--wait-interval`, dan `--quota-budget` berlaku di kedua mode.
+Opsi `--dry-run`, `--min-interval`, `--wait-interval`, `--idle-interval`, dan `--quota-budget` berlaku di kedua mode.
 
 ## Dikendalikan dari dashboard
 
@@ -97,7 +97,8 @@ Pilihan lain:
 | `--video <id>` | Pantau video tertentu (akun yang login harus pemilik atau moderator channel itu) |
 | `--once` | Berhenti setelah satu siaran selesai |
 | `--min-interval <ms>` | Jeda minimum antar-baca chat (bawaan 10000) |
-| `--wait-interval <ms>` | Jeda mengecek apakah sudah live (bawaan 60000) |
+| `--wait-interval <ms>` | Jeda mengecek apakah sudah live setelah kreator menekan **Cek sekarang** (selama 15 menit) dan untuk `--video` (bawaan 60000) |
+| `--idle-interval <ms>` | Jeda mengecek apakah sudah live saat tidak ada permintaan (bawaan 300000). Tiap cek 1 unit kuota: tiap 5 menit ≈ 288 unit/hari per channel, tiap menit ≈ 1.440 |
 | `--quota-budget <unit>` | Anggaran kuota API harian worker (bawaan 10000) |
 
 ## 4. Checklist uji dengan siaran sungguhan

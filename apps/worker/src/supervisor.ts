@@ -14,7 +14,7 @@ import { TokenError, TokenProvider } from "./youtube/token";
  * mengganggu channel lain.
  */
 
-export interface SupervisorOptions extends Pick<WorkerOptions, "dryRun" | "minIntervalMs" | "waitIntervalMs"> {
+export interface SupervisorOptions extends Pick<WorkerOptions, "dryRun" | "minIntervalMs" | "waitIntervalMs" | "idleIntervalMs"> {
   /** Jeda memindai ulang daftar channel terhubung (ms). */
   scanIntervalMs: number;
 }

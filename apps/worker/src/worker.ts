@@ -40,8 +40,13 @@ export interface WorkerOptions {
   dryRun: boolean;
   /** Jeda minimum antar-polling (ms); YouTube juga memberi jeda lewat pollingIntervalMillis. */
   minIntervalMs: number;
-  /** Jeda saat menunggu siaran dimulai (ms). */
+  /** Jeda saat menunggu siaran dimulai (ms), dipakai setelah kreator menekan "Cek sekarang" dan untuk --video. */
   waitIntervalMs: number;
+  /**
+   * Jeda saat menunggu siaran tanpa permintaan dari kreator (ms). Tiap cek memakai 1 unit kuota, jadi cek tiap
+   * menit sepanjang hari menghabiskan ±1.440 unit per channel walau tidak ada yang live. Bawaan: sama dengan waitIntervalMs.
+   */
+  idleIntervalMs?: number;
   /** Berhenti setelah satu siaran selesai. */
   once: boolean;
 }
@@ -58,6 +63,8 @@ const FEED_LIMIT = 300;
 const HEARTBEAT_MS = 5_000;
 /** Selama jeda, perintah dari dashboard (aksi manual, Berhenti, Mulai pantau) diperiksa sesering ini. */
 const COMMAND_POLL_MS = 1_000;
+/** Setelah kreator menekan "Cek sekarang", siaran dicari tiap waitIntervalMs selama jangka ini. */
+export const FAST_CHECK_WINDOW_MS = 15 * 60_000;
 /** Galat yang berarti chat ini tidak bisa dipantau lagi. */
 const CHAT_GONE = new Set(["liveChatEnded", "liveChatNotFound", "liveChatDisabled", "forbidden", "insufficientPermissions"]);
 
@@ -194,7 +201,7 @@ export class LiveWorker {
       try {
         const flags = await prisma.channel.findUnique({
           where: { id: channelId },
-          select: { connectionStatus: true, autoStart: true, user: { select: { status: true } } },
+          select: { connectionStatus: true, autoStart: true, liveCheckRequestedAt: true, user: { select: { status: true } } },
         });
         if (!flags) throw new Error("Channel tidak ditemukan lagi di database.");
         // Undo dari Log Moderasi (siaran mana pun) tetap dikerjakan walau sedang tidak memantau.
@@ -214,6 +221,7 @@ export class LiveWorker {
         }
 
         let target: LiveChatTarget | null;
+        const searchedAt = new Date();
         try {
           target = await this.findTarget();
         } catch (error) {
@@ -231,9 +239,26 @@ export class LiveWorker {
         backoff = 2_000;
 
         if (!target) {
-          notice(this.options.videoId ? `Video ${this.options.videoId} belum live; menunggu…` : "Belum ada siaran live di channel ini; menunggu…");
-          await this.beat({ state: "WAITING" });
-          await this.idle(this.options.waitIntervalMs, async () => false);
+          const every = this.waitingInterval(flags.liveCheckRequestedAt);
+          notice(
+            this.options.videoId
+              ? `Video ${this.options.videoId} belum live; menunggu…`
+              : `Belum ada siaran live di channel ini; dicek lagi tiap ${describeInterval(every)}…`,
+          );
+          const waiting: Beat = {
+            state: "WAITING",
+            detail:
+              every > this.options.waitIntervalMs
+                ? `Belum ada siaran live. Untuk menghemat kuota, dicek tiap ${describeInterval(every)}; tekan Cek sekarang setelah kamu mulai live.`
+                : null,
+          };
+          await this.beat(waiting);
+          // Detak tetap dikirim selama jeda panjang (dashboard menganggap worker offline setelah 60 dtk tanpa detak),
+          // dan "Cek sekarang" di dashboard membangunkan worker dalam ±1 detik.
+          await this.idle(every, async () => {
+            await this.beat(waiting);
+            return this.liveCheckRequestedSince(channelId, searchedAt);
+          });
           continue;
         }
 
@@ -301,6 +326,19 @@ export class LiveWorker {
     if (latest?.endReason && FINAL_END_REASONS.has(latest.endReason)) return SKIP_TEXT[latest.endReason] ?? "sesinya sudah ditutup";
     if (!autoStart) return AUTO_START_OFF;
     return null;
+  }
+
+  /** Jeda cek siaran berikutnya: cepat bila kreator baru saja menekan "Cek sekarang", hemat bila tidak. */
+  private waitingInterval(requestedAt: Date | null): number {
+    const fast = this.options.waitIntervalMs;
+    const idle = Math.max(fast, this.options.idleIntervalMs ?? fast);
+    if (this.options.videoId) return fast;
+    return requestedAt && Date.now() - requestedAt.getTime() < FAST_CHECK_WINDOW_MS ? fast : idle;
+  }
+
+  private async liveCheckRequestedSince(channelId: string, since: Date): Promise<boolean> {
+    const channel = await prisma.channel.findUnique({ where: { id: channelId }, select: { liveCheckRequestedAt: true } });
+    return !!channel?.liveCheckRequestedAt && channel.liveCheckRequestedAt > since;
   }
 
   private async hasActiveSession(channelId: string, liveChatId: string): Promise<boolean> {
@@ -717,4 +755,8 @@ export function toFeedRows(items: readonly LiveChatMessageResource[]): Omit<Pris
     });
   }
   return rows;
+}
+
+function describeInterval(ms: number): string {
+  return ms % 60_000 === 0 ? `${ms / 60_000} menit` : `${Math.round(ms / 1000)} detik`;
 }

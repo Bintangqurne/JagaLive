@@ -185,6 +185,8 @@ model Channel {
   thumbnail         String?
   connectionStatus  ConnectionStatus @default(PENDING_MOD)
   autoStart         Boolean          @default(true)
+  /// Kreator menekan "Cek sekarang": worker mencari siaran segera, lalu mengecek tiap menit selama 15 menit.
+  liveCheckRequestedAt DateTime?
   createdAt         DateTime         @default(now())
 
   user             User                @relation(fields: [userId], references: [id], onDelete: Cascade)
