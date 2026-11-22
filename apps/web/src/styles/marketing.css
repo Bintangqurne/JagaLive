@@ -103,3 +103,101 @@ html.theme-transition::view-transition-new(root) {
   z-index: 2;
   animation: theme-mask 0.5s ease-in forwards;
 }
+
+/* ───────────── Gaya cyberpunk landing page (palet tetap: hitam, biru, oranye; merah untuk spam) ───────────── */
+
+.surface-marketing {
+  font-family: var(--font-poppins), var(--font-sans);
+}
+
+/* Sudut terpotong ala HUD. */
+@utility clip-corner {
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+}
+@utility clip-corner-sm {
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+
+/* Grid perspektif tipis di latar. */
+@utility cyber-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--chart-1) 18%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--chart-1) 18%, transparent) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse at center, black 20%, transparent 75%);
+}
+
+/* Garis pindai yang turun pelan. */
+@keyframes cyber-scan {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(100vh); }
+}
+@utility cyber-scanline {
+  background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--chart-1) 22%, transparent), transparent);
+  height: 120px;
+  animation: cyber-scan 7s linear infinite;
+}
+
+/* Denyut cahaya yang berjalan di sepanjang garis penghubung. */
+@keyframes cyber-pulse-x {
+  from { left: -15%; }
+  to { left: 100%; }
+}
+@keyframes cyber-pulse-y {
+  from { top: -15%; }
+  to { top: 100%; }
+}
+
+/* Kursor terminal. */
+@keyframes cyber-blink {
+  50% { opacity: 0; }
+}
+@utility cyber-caret {
+  animation: cyber-blink 1.1s steps(1) infinite;
+}
+
+/* Teks glitch: dua salinan merah/biru bergeser sebentar, lalu diam (tidak terus-menerus). */
+@keyframes cyber-glitch-a {
+  0%, 86%, 100% { clip-path: inset(0 0 100% 0); transform: translate(0); }
+  88% { clip-path: inset(10% 0 55% 0); transform: translate(-3px, -1px); }
+  91% { clip-path: inset(60% 0 8% 0); transform: translate(3px, 1px); }
+  94% { clip-path: inset(30% 0 40% 0); transform: translate(-2px, 0); }
+}
+@keyframes cyber-glitch-b {
+  0%, 86%, 100% { clip-path: inset(0 0 100% 0); transform: translate(0); }
+  89% { clip-path: inset(50% 0 20% 0); transform: translate(3px, 0); }
+  92% { clip-path: inset(5% 0 70% 0); transform: translate(-3px, 1px); }
+  95% { clip-path: inset(70% 0 5% 0); transform: translate(2px, -1px); }
+}
+.cyber-glitch {
+  position: relative;
+  display: inline-block;
+}
+.cyber-glitch::before,
+.cyber-glitch::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cyber-glitch::before {
+  color: var(--destructive);
+  animation: cyber-glitch-a 6s infinite;
+}
+.cyber-glitch::after {
+  color: var(--chart-1);
+  animation: cyber-glitch-b 6s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cyber-glitch::before,
+  .cyber-glitch::after,
+  .cyber-scanline,
+  .cyber-pulse {
+    animation: none !important;
+    display: none;
+  }
+  .cyber-caret {
+    animation: none;
+  }
+}

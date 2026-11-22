@@ -86,7 +86,7 @@ export function DonateForm({ slug, displayName, minAmount, sandbox }: DonateForm
         <CheckCircle2 className="size-12 text-emerald-500" aria-hidden="true" />
         <h2 className="text-xl font-semibold">Terima kasih!</h2>
         <p className="text-muted-foreground text-sm">Donasimu untuk {displayName} sudah diterima dan akan muncul di layar live.</p>
-        <Button variant="secondary" onClick={() => { setPhase({ kind: "form" }); setMessage(""); }}>
+        <Button variant="secondary" className="clip-corner-sm" onClick={() => { setPhase({ kind: "form" }); setMessage(""); }}>
           Donasi lagi
         </Button>
       </div>
@@ -99,10 +99,10 @@ export function DonateForm({ slug, displayName, minAmount, sandbox }: DonateForm
         <Clock className="text-muted-foreground size-12" aria-hidden="true" />
         <h2 className="text-xl font-semibold">Menunggu pembayaran</h2>
         <p className="text-muted-foreground text-sm">
-          Setelah kamu membayar, klik tombol di bawah untuk memastikan. No. order <span className="font-mono">{phase.orderId}</span>.
+          Setelah kamu membayar, klik tombol di bawah untuk memastikan. No. order <span className="text-primary font-mono">{phase.orderId}</span>.
         </p>
         {error ? <p role="alert" className="text-destructive text-sm">{error}</p> : null}
-        <Button disabled={pending} onClick={() => startTransition(async () => { setError(null); await settle(phase.orderId); })} data-testid="donation-check">
+        <Button disabled={pending} className="clip-corner-sm" onClick={() => startTransition(async () => { setError(null); await settle(phase.orderId); })} data-testid="donation-check">
           {pending ? <Loader2 className="animate-spin" /> : null}
           Cek status pembayaran
         </Button>
@@ -129,8 +129,10 @@ export function DonateForm({ slug, displayName, minAmount, sandbox }: DonateForm
               type="button"
               onClick={() => setAmount(preset)}
               className={cn(
-                "rounded-md border px-3 py-1.5 text-sm tabular-nums transition-colors",
-                amount === preset ? "border-primary bg-primary/10 text-primary" : "border-input hover:bg-muted/50",
+                "clip-corner-sm border px-3 py-1.5 font-mono text-sm tabular-nums transition-colors",
+                amount === preset
+                  ? "border-primary bg-primary/10 text-primary shadow-[inset_0_0_12px_color-mix(in_oklab,var(--primary)_25%,transparent)]"
+                  : "border-input hover:border-primary/50 hover:bg-primary/5",
               )}
             >
               {formatRupiah(preset)}
@@ -156,10 +158,10 @@ export function DonateForm({ slug, displayName, minAmount, sandbox }: DonateForm
           maxLength={MAX_MESSAGE_LENGTH}
           rows={3}
           placeholder="Semangat terus, kak!"
-          className="border-input bg-background focus-visible:ring-ring/50 w-full rounded-md border px-3 py-2 text-sm outline-none focus-visible:ring-2"
+          className="border-input bg-background focus-visible:border-primary focus-visible:ring-primary/30 w-full rounded-md border px-3 py-2 text-sm outline-none focus-visible:ring-2"
         />
         <p className="text-muted-foreground text-xs">
-          {message.length}/{MAX_MESSAGE_LENGTH}. Pesan diperiksa otomatis; yang berisi promosi judi atau spam tidak akan ditampilkan di layar live.
+          <span className="font-mono">{message.length}/{MAX_MESSAGE_LENGTH}</span>. Pesan diperiksa otomatis; yang berisi promosi judi atau spam tidak akan ditampilkan di layar live.
         </p>
       </div>
 
@@ -169,11 +171,20 @@ export function DonateForm({ slug, displayName, minAmount, sandbox }: DonateForm
         </p>
       ) : null}
 
-      <Button type="submit" disabled={pending} data-testid="donation-submit">
+      <Button
+        type="submit"
+        disabled={pending}
+        data-testid="donation-submit"
+        className="clip-corner font-mono tracking-wider"
+      >
         {pending ? <Loader2 className="animate-spin" /> : <Heart />}
         {pending ? "Memproses..." : `Donasi ${Number.isFinite(amount) ? formatRupiah(amount) : ""}`.trim()}
       </Button>
-      {sandbox ? <p className="text-muted-foreground text-center text-xs">Mode uji: tidak ada uang sungguhan yang dipindahkan.</p> : null}
+      {sandbox ? (
+        <p className="text-muted-foreground text-center font-mono text-[0.7rem]">
+          <span className="text-chart-2">[ MODE UJI ]</span> Tidak ada uang sungguhan yang dipindahkan.
+        </p>
+      ) : null}
     </form>
   );
 }

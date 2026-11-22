@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { GoogleButton } from '@/components/auth/google-button';
+import { SectionTag } from '@/components/marketing/cyber';
 import { Button } from '@/components/marketing/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { loginAs } from '@/lib/auth/actions';
@@ -84,15 +85,14 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
   return (
     <>
       <div className="space-y-1">
-        <h1 className="text-card-foreground text-xl font-semibold">
-          Selamat datang di JagaLive
-        </h1>
-        <p className="text-xs">Masuk untuk mulai menjaga live chat-mu</p>
+        <SectionTag label="Masuk" className="mb-3" />
+        <h1 className="text-card-foreground text-2xl font-semibold tracking-tight">Selamat datang di JagaLive</h1>
+        <p className="text-muted-foreground text-xs">Masuk untuk mulai menjaga live chat-mu</p>
       </div>
 
       <div className="mt-6 space-y-6">
         {plan ? (
-          <p className="bg-secondary/20 text-accent-foreground rounded-md px-3 py-2 text-xs">
+          <p className="clip-corner-sm border-primary/30 bg-primary/10 text-accent-foreground border px-3 py-2 text-xs">
             Kamu memilih paket <strong className="capitalize">{plan}</strong>. Mulai dari paket Free, lalu naik
             paket kapan saja lewat halaman Billing.
           </p>
@@ -101,7 +101,7 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
         {message ? (
           <div
             role="alert"
-            className="border-destructive/40 bg-destructive/10 flex items-start gap-2 rounded-md border px-3 py-2 text-xs"
+            className="clip-corner-sm border-destructive/40 bg-destructive/10 flex items-start gap-2 border px-3 py-2 text-xs"
           >
             <AlertTriangle className="text-destructive mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span>{message}</span>
@@ -114,7 +114,7 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
 
         {demoEnabled ? (
           <div className="space-y-3">
-            <p className="text-xs">Atau coba akun demo:</p>
+            <p className="text-muted-foreground font-mono text-[0.7rem] tracking-[0.2em] uppercase">Atau coba akun demo</p>
             {DEMO_ACCOUNT_KEYS.map((key) => {
               const style = ACCOUNT_STYLE[key];
               return (
@@ -124,9 +124,9 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
                     type="submit"
                     variant="muted"
                     className={cn(
-                      'group relative h-auto w-full items-start justify-start overflow-hidden border border-transparent px-4 py-3 text-left whitespace-normal transition-[box-shadow,border-color] duration-200',
-                      'hover:border-(--glow) hover:shadow-[0_0_0_1px_var(--glow),0_0_20px_-2px_var(--glow)]',
-                      'focus-visible:border-(--glow) focus-visible:shadow-[0_0_0_1px_var(--glow),0_0_20px_-2px_var(--glow)]',
+                      'clip-corner-sm group relative h-auto w-full items-start justify-start overflow-hidden border border-transparent px-4 py-3 text-left whitespace-normal transition-[box-shadow,border-color] duration-200',
+                      'hover:border-(--glow) hover:shadow-[inset_0_0_0_1px_var(--glow),inset_0_0_22px_-6px_var(--glow)]',
+                      'focus-visible:border-(--glow) focus-visible:shadow-[inset_0_0_0_1px_var(--glow),inset_0_0_22px_-6px_var(--glow)]',
                       style.glow,
                     )}
                   >
@@ -139,7 +139,7 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
                     />
                     <span className="flex flex-col gap-0.5 transition-transform duration-300 ease-out group-hover:translate-x-12 group-focus-visible:translate-x-12 motion-reduce:transition-none">
                       <span className="text-sm font-semibold">{style.name}</span>
-                      <span className="text-muted-foreground text-xs">{style.role}</span>
+                      <span className="text-primary font-mono text-[0.7rem]">{style.role}</span>
                       <span className="text-muted-foreground text-xs">{style.description}</span>
                     </span>
                   </Button>

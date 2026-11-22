@@ -12,15 +12,8 @@ import {
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { HudPanel } from '@/components/marketing/cyber';
 import { Button } from '@/components/marketing/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/marketing/ui/card';
 import {
   Select,
   SelectContent,
@@ -99,7 +92,7 @@ const PricingTable = ({ plans: publicPlans }: { plans: PublicPlan[] }) => {
   return (
     <div className="space-y-15 md:space-y-20 lg:space-y-30">
       <div className="flex justify-center">
-        <div role="group" aria-label="Periode tagihan" className="bg-muted inline-flex rounded-full p-1">
+        <div role="group" aria-label="Periode tagihan" className="clip-corner-sm border-primary/30 inline-flex border p-1 font-mono">
           {(['MONTHLY', 'YEARLY'] as const).map((value) => (
             <button
               key={value}
@@ -107,8 +100,8 @@ const PricingTable = ({ plans: publicPlans }: { plans: PublicPlan[] }) => {
               aria-pressed={cycle === value}
               onClick={() => setCycle(value)}
               className={cn(
-                'rounded-full px-5 py-2 text-sm transition-colors',
-                cycle === value ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                'clip-corner-sm px-5 py-2 text-sm uppercase transition-colors',
+                cycle === value ? 'bg-primary/20 text-primary' : 'text-muted-foreground hover:text-foreground',
               )}
             >
               {value === 'MONTHLY' ? 'Bulanan' : 'Tahunan'}
@@ -164,49 +157,37 @@ const PricingCard = ({
   const price = cycle === 'MONTHLY' ? plan.price.monthly : plan.price.yearly;
 
   return (
-    <Card
-      className={cn(
-        'relative overflow-hidden shadow-none dark:bg-[#07070e]',
-        isPro &&
-          'before:absolute before:inset-0 before:rounded-md before:bg-gradient-to-tr before:from-[var(--chart-1)]/10 before:via-[var(--chart-2)] before:to-[var(--chart-3)] before:mask-b-from-40% before:mask-b-to-80%',
-        isPro &&
-          'after:bg-card after:absolute after:inset-[1px] after:rounded-[calc(var(--radius)-1px)] dark:after:bg-[#07070e]',
-        className,
-      )}
+    <HudPanel
+      tone={isPro ? 'danger' : 'primary'}
+      className={cn('h-full', isPro && 'shadow-[0_0_24px_color-mix(in_oklab,var(--chart-2)_35%,transparent)]', className)}
+      innerClassName="flex h-full min-w-0 flex-col justify-between gap-6 p-6"
     >
-      <div
-        className={cn(
-          'relative z-10 flex h-full flex-col justify-between gap-6',
-        )}
-      >
-        <div className="flex h-full items-center justify-between gap-6 lg:flex-col lg:items-start">
-          <CardHeader className="flex-1 gap-4">
-            <CardTitle className="text-3xl tracking-tight md:text-4xl">
-              {plan.name}
-            </CardTitle>
-            <CardDescription className="text-base leading-snug md:text-lg lg:text-xl">
-              {plan.description}
-            </CardDescription>
-          </CardHeader>
-
-          <CardContent className="flex flex-col items-baseline gap-1 font-medium tracking-tight md:flex-row lg:flex-wrap">
-            <span className="font-azeret-mono text-4xxl leading-none md:text-5xl lg:text-3xl xl:text-4xl">
-              {price === 0 ? 'Gratis' : formatRupiah(price)}
-            </span>
-            {price > 0 && (
-              <span className="text-muted-foreground text-lg md:text-xl">
-                / {cycle === 'MONTHLY' ? 'bulan' : 'tahun'}
-              </span>
-            )}
-          </CardContent>
+      <div className="flex h-full min-w-0 flex-col gap-6 sm:flex-row sm:items-center sm:justify-between lg:flex-col lg:items-start">
+        <div className="min-w-0 flex-1 space-y-3">
+          <div className="flex items-center gap-3">
+            <h3 className="text-3xl font-semibold tracking-tight md:text-4xl">{plan.name}</h3>
+            {isPro ? (
+              <span className="clip-corner-sm bg-chart-2/20 text-chart-2 px-2 py-0.5 font-mono text-[0.65rem] uppercase">Populer</span>
+            ) : null}
+          </div>
+          <p className="text-muted-foreground text-base leading-snug md:text-lg">{plan.description}</p>
         </div>
-        <CardFooter className="">
-          <Button variant="secondary" className="h-12 w-full" asChild>
-            <Link href={plan.button.href}>{plan.button.text}</Link>
-          </Button>
-        </CardFooter>
+
+        <div className="flex flex-col items-baseline gap-1 font-medium tracking-tight md:flex-row lg:flex-wrap">
+          <span className="text-4xxl font-mono leading-none font-semibold md:text-5xl lg:text-3xl xl:text-4xl">
+            {price === 0 ? 'Gratis' : formatRupiah(price)}
+          </span>
+          {price > 0 && <span className="text-muted-foreground font-mono text-base">/ {cycle === 'MONTHLY' ? 'bulan' : 'tahun'}</span>}
+        </div>
       </div>
-    </Card>
+      <Button
+        variant={isPro ? 'default' : 'secondary'}
+        className={cn('clip-corner h-12 w-full font-mono tracking-wider uppercase', !isPro && 'border-primary/40 bg-background border')}
+        asChild
+      >
+        <Link href={plan.button.href}>{plan.button.text}</Link>
+      </Button>
+    </HudPanel>
   );
 };
 
@@ -215,8 +196,8 @@ const FeatureValue = ({ value }: { value: FeatureValueType }) => {
     return (
       <div
         className={cn(
-          `flex size-5.5 items-center justify-center rounded-full`,
-          value ? 'bg-secondary' : 'bg-muted',
+          `clip-corner-sm flex size-5.5 items-center justify-center`,
+          value ? 'bg-primary/25 text-primary' : 'bg-muted text-muted-foreground',
         )}
       >
         {value ? (
@@ -272,10 +253,10 @@ const FeatureComparison = ({
               <div key={category} className="space-y-5.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
-                    <div className="from-muted/30 via-muted/10 to-card flex aspect-square size-10 items-center justify-center rounded-md border bg-gradient-to-r p-2">
+                    <div className="clip-corner-sm border-primary/50 bg-primary/10 text-primary flex aspect-square size-10 items-center justify-center border p-2">
                       <categoryInfo.icon className="size-4.5" />
                     </div>
-                    <h3 className="">{categoryInfo.name}</h3>
+                    <h3 className="font-mono text-sm tracking-widest uppercase">{categoryInfo.name}</h3>
                   </div>
                   {index === 0 && (
                     <Select value={selectedPlan} onValueChange={onPlanChange}>
@@ -328,10 +309,10 @@ const FeatureComparison = ({
         ([categoryKey, categoryInfo]) => (
           <div key={categoryKey} className="">
             <div className="flex items-center gap-1.5 ps-6 pb-5.5">
-              <div className="from-muted/30 via-muted/10 to-card flex aspect-square size-10 items-center justify-center rounded-md border bg-gradient-to-r p-2">
+              <div className="clip-corner-sm border-primary/50 bg-primary/10 text-primary flex aspect-square size-10 items-center justify-center border p-2">
                 <categoryInfo.icon className="size-4.5" />
               </div>
-              <h3 className="">{categoryInfo.name}</h3>
+              <h3 className="font-mono text-sm tracking-widest uppercase">{categoryInfo.name}</h3>
             </div>
             {base.features[categoryKey].map((feature, featureIndex) => (
               <div

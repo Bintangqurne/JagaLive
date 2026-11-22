@@ -16,7 +16,7 @@ function GoogleLogo() {
 export function GoogleButton({ label, enabled }: { label: string; enabled: boolean }) {
   if (!enabled) {
     return (
-      <Button variant="muted" disabled className="text-muted-foreground flex h-10 w-full items-center justify-center gap-3 text-base">
+      <Button variant="muted" disabled className="clip-corner-sm text-muted-foreground flex h-10 w-full items-center justify-center gap-3 text-base">
         <GoogleLogo />
         {label} (belum dikonfigurasi)
       </Button>
@@ -24,7 +24,7 @@ export function GoogleButton({ label, enabled }: { label: string; enabled: boole
   }
   return (
     <form action="/api/auth/google/start" method="GET">
-      <Button type="submit" variant="muted" className="flex h-10 w-full items-center justify-center gap-3 text-base" data-testid="google-login">
+      <Button type="submit" variant="muted" className="clip-corner-sm hover:shadow-[inset_0_0_0_1px_var(--primary),inset_0_0_18px_-6px_var(--primary)] flex h-10 w-full items-center justify-center gap-3 text-base transition-shadow" data-testid="google-login">
         <GoogleLogo />
         {label}
       </Button>

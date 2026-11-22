@@ -49,7 +49,13 @@ const Navbar = () => {
   }, [isMenuOpen]);
 
   return (
-    <header className="lg:border-b">
+    <header className="relative lg:border-b">
+      {/* Garis neon tipis di bawah navbar */}
+      <span
+        className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-px lg:block"
+        style={{ background: 'linear-gradient(to right, transparent, var(--chart-1), var(--chart-2), transparent)', opacity: 0.6 }}
+        aria-hidden="true"
+      />
       <div className="relative z-50 container-marketing flex h-[var(--header-height)] items-center justify-between gap-4">
         <Logo className="w-47" iconClassName="h-9" />
 
@@ -61,7 +67,7 @@ const Navbar = () => {
                   <>
                     <NavigationMenuTrigger
                       className={cn(
-                        'cursor-pointer bg-transparent [&_svg]:ms-2 [&_svg]:size-4',
+                        'cursor-pointer bg-transparent font-mono text-xs tracking-widest uppercase [&_svg]:ms-2 [&_svg]:size-4',
                         pathname === '/' && 'font-semibold',
                       )}
                     >
@@ -95,8 +101,8 @@ const Navbar = () => {
                     href={item.href}
                     className={cn(
                       navigationMenuTriggerStyle(),
-                      'bg-transparent',
-                      pathname === item.href && 'bg-accent font-semibold',
+                      'hover:text-primary bg-transparent font-mono text-xs tracking-widest uppercase',
+                      pathname === item.href && 'text-primary bg-primary/10 font-semibold',
                     )}
                   >
                     {item.label}
@@ -114,6 +120,7 @@ const Navbar = () => {
               key={button.label}
               size="sm"
               variant={button.variant}
+              className="clip-corner-sm font-mono text-xs tracking-wider uppercase"
               asChild
             >
               <Link href={button.href}>{button.label}</Link>
@@ -123,7 +130,7 @@ const Navbar = () => {
         <div className="flex items-center gap-2 lg:hidden lg:gap-4">
           <ThemeToggle />
           <button
-            className="text-muted-foreground relative flex size-8 rounded-sm border lg:hidden"
+            className="clip-corner-sm text-muted-foreground relative flex size-8 border lg:hidden"
             onClick={() => setIsMenuOpen(!isMenuOpen)}
           >
             <span className="sr-only">Buka menu utama</span>
@@ -225,7 +232,7 @@ const Navbar = () => {
                 key={button.label}
                 variant={button.variant === 'ghost' ? 'muted' : button.variant}
                 asChild
-                className="h-12 flex-1 rounded-sm transition-all hover:scale-105"
+                className="clip-corner h-12 flex-1 font-mono tracking-wider uppercase transition-all"
               >
                 <Link href={button.href} onClick={() => setIsMenuOpen(false)}>
                   {button.label}

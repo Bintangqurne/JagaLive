@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { GoogleButton } from '@/components/auth/google-button';
+import { SectionTag } from '@/components/marketing/cyber';
 import { getAuthState, homePathFor } from '@/lib/auth/dal';
 import { googleConfig } from '@/lib/auth/google';
 
@@ -20,15 +21,18 @@ export default async function RegisterPage() {
   return (
     <>
       <div className="space-y-1">
-        <h1 className="text-card-foreground text-xl font-semibold">Buat akun JagaLive</h1>
-        <p className="text-xs">Mulai dari paket Free, naik paket kapan saja.</p>
+        <SectionTag label="Daftar" className="mb-3" />
+        <h1 className="text-card-foreground text-2xl font-semibold tracking-tight">Buat akun JagaLive</h1>
+        <p className="text-muted-foreground text-xs">Mulai dari paket Free, naik paket kapan saja.</p>
       </div>
 
       <div className="mt-6 space-y-6">
         <ul className="space-y-2 text-xs">
           {BENEFITS.map((benefit) => (
             <li key={benefit} className="flex items-center gap-2">
-              <Check className="text-primary size-4 shrink-0" aria-hidden="true" />
+              <span className="clip-corner-sm border-primary/50 bg-primary/10 text-primary grid size-5 shrink-0 place-items-center border">
+                <Check className="size-3" aria-hidden="true" />
+              </span>
               {benefit}
             </li>
           ))}

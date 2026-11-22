@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Azeret_Mono, Geist_Mono, Inter } from "next/font/google";
+import { Azeret_Mono, Geist_Mono, Inter, Poppins } from "next/font/google";
 
 import { PRODUCT_NAME } from "@jagalive/shared";
 import { Toaster } from "@/components/ui/sonner";
@@ -11,6 +11,8 @@ import { Providers } from "./providers";
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 const azeretMono = Azeret_Mono({ variable: "--font-azeret-mono", subsets: ["latin"] });
+// Font landing page (halaman marketing).
+const poppins = Poppins({ variable: "--font-poppins", subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
@@ -22,7 +24,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="id" suppressHydrationWarning className={cn(inter.variable, geistMono.variable, azeretMono.variable)}>
+    <html lang="id" suppressHydrationWarning className={cn(inter.variable, geistMono.variable, azeretMono.variable, poppins.variable)}>
       <body className="group/body antialiased">
         <Providers>{children}</Providers>
         <Toaster />

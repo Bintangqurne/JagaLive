@@ -1,267 +1,122 @@
 'use client';
 
-import { BadgeCheck, Bot, LogIn, Radio, ShieldCheck, SlidersHorizontal } from 'lucide-react';
+import { Bot, LogIn, Radio, SlidersHorizontal } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useRef } from 'react';
 
-import { AnimatedBeam } from '@/components/marketing/magicui/animated-beam';
+import { GlitchText, HudPanel, PulseLine, SectionTag } from '@/components/marketing/cyber';
 import { NumberTicker } from '@/components/marketing/magicui/number-ticker';
 import { PROBLEM_STATS } from '@/lib/marketing';
 import { cn } from '@/lib/utils';
 
-const cards = [
-  {
-    id: 'login',
-    title: '1. Daftar dengan Google',
-    subtitle: 'Gratis, tanpa membuat password baru',
-    icon: LogIn,
-    iconColor: 'text-[var(--chart-1)]',
-    position: 'absolute top-0 left-0',
-    isGenerating: false,
-  },
-  {
-    id: 'bot',
-    title: '2. Hubungkan channel',
-    subtitle: 'Beri izin moderasi YouTube, bisa dicabut kapan saja',
-    icon: Bot,
-    iconColor: 'text-[var(--chart-2)]',
-    position: 'absolute top-32 left-0',
-    isGenerating: false,
-  },
-  {
-    id: 'filter',
-    title: '3. Atur filter',
-    subtitle: '',
-    icon: null,
-    iconColor: '',
-    position: 'absolute top-18 right-0',
-    isGenerating: true,
-  },
-
-  {
-    id: 'live',
-    title: '4. Live dengan tenang',
-    subtitle: 'Spam judol dihapus otomatis selama kamu live',
-    icon: Radio,
-    iconColor: 'fill-destructive text-destructive',
-    position: 'absolute right-0 bottom-0',
-    isGenerating: false,
-  },
+const STEPS = [
+  { id: 'login', title: 'Daftar dengan Google', subtitle: 'Gratis, tanpa membuat password baru', icon: LogIn },
+  { id: 'channel', title: 'Hubungkan channel', subtitle: 'Beri izin moderasi YouTube, bisa dicabut kapan saja', icon: Bot },
+  { id: 'filter', title: 'Atur filter', subtitle: 'Pilih sensitivitas, daftar kata, dan aksi: hapus, timeout, atau ban', icon: SlidersHorizontal },
+  { id: 'live', title: 'Live dengan tenang', subtitle: 'Nyalakan bot, lalu spam judol dihapus selama kamu live', icon: Radio, live: true },
 ];
 
 export default function AIAutomation() {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const connectorRef = useRef<HTMLDivElement>(null);
-
-  // Create dynamic refs for each card
-  const rightCard1Ref = useRef<HTMLDivElement>(null);
-  const rightCard2Ref = useRef<HTMLDivElement>(null);
-  const rightCard3Ref = useRef<HTMLDivElement>(null);
-  const rightCard4Ref = useRef<HTMLDivElement>(null);
-
-  const cardRefs = [rightCard1Ref, rightCard2Ref, rightCard3Ref, rightCard4Ref];
-
   return (
-    <section id="cara-kerja" className="section-padding container-marketing scroll-mt-20">
-      <div
-        ref={containerRef}
-        className="relative grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-0"
-      >
-        {/* Left Content */}
-        <div className="relative z-1 flex flex-col gap-4">
-          <motion.div
-            ref={connectorRef}
-            className="after:bg-accent relative mt-10 w-fit rounded-full after:absolute after:inset-[2px] after:rounded-full max-lg:order-3 lg:mt-0"
-            initial={{ opacity: 0.8 }}
-            whileInView={{ opacity: 1 }}
-            viewport={{ once: true, amount: 1 }}
-            transition={{ duration: 0.8, ease: 'easeOut' }}
-          >
-            {/* Animated gradient border */}
-            <motion.div
-              className="absolute inset-0 rounded-full bg-gradient-to-r from-[var(--chart-1)] via-[var(--chart-2)] to-[var(--chart-3)] blur-xs"
-              initial={{ opacity: 0 }}
-              whileInView={{ opacity: 1 }}
-              viewport={{ once: true, amount: 1 }}
-              transition={{ duration: 1, ease: 'easeOut', delay: 0.3 }}
-            />
-            <motion.div
-              className="from-chart-2 to-chart-3 absolute inset-0 top-0 bg-gradient-to-r blur-3xl will-change-transform"
-              initial={{ opacity: 0 }}
-              whileInView={{ opacity: 0.2 }}
-              viewport={{ once: true, amount: 1 }}
-              transition={{ duration: 1.2, ease: 'easeOut', delay: 0.2 }}
-            />
-            <motion.div
-              className="absolute inset-0 rounded-full bg-gradient-to-r from-[var(--chart-1)] via-[var(--chart-2)] to-[var(--chart-3)]"
-              initial={{ opacity: 0 }}
-              whileInView={{ opacity: 1 }}
-              viewport={{ once: true, amount: 1 }}
-              transition={{ duration: 0.8, ease: 'easeOut', delay: 0.1 }}
-            />
-            <div className="relative z-10 flex items-center gap-2 px-5 py-4 text-xs lg:text-sm">
-              <ShieldCheck className="fill-foreground size-3.5 shrink-0" />
-              <div>
-                <span className="text-muted-foreground">Hasilnya:</span>{' '}
-                <span className="text-accent-foreground">
-                  Chat bersih sepanjang live tanpa kamu mengetik satu perintah pun
-                </span>
-              </div>
-            </div>
-          </motion.div>
-          <h2 className="text-4xxl leading-tight tracking-normal md:text-5xl">
+    <section id="cara-kerja" className="section-padding container-marketing relative scroll-mt-20">
+      {/* ── Cara kerja ── */}
+      <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr] lg:items-end">
+        <div className="space-y-4">
+          <SectionTag label="Cara kerja" />
+          <h2 className="text-4xxl leading-tight font-semibold tracking-tight md:text-5xl">
             Setup lima menit, <br className="hidden md:block" />
             <span className="text-gradient">lalu live dengan tenang</span>
           </h2>
-          <p className="text-muted-foreground mt-2 max-w-xl text-lg leading-snug">
-            Empat langkah dari login sampai live pertama. Setelah itu JagaLive
-            memantau live chat-mu setiap kamu mulai siaran, dan menghapus spam
-            judol persis seperti aturan yang kamu buat.
-          </p>
         </div>
-
-        {/* Right Workflow */}
-        <div className="relative h-full min-h-[300px]">
-          {cards.map((card, index) => {
-            const IconComponent = card.icon;
-            return (
-              <div
-                key={card.id}
-                ref={cardRefs[index]}
-                className={cn(
-                  'z-10 w-fit space-y-2 px-3 py-2.5',
-                  card.position,
-                  card.isGenerating
-                    ? 'after:bg-accent rounded-full before:absolute before:inset-0 before:rounded-full before:bg-gradient-to-r before:from-[var(--chart-1)] before:via-[var(--chart-2)] before:to-[var(--chart-3)] after:absolute after:inset-[1px] after:rounded-full'
-                    : 'bg-accent rounded-md shadow-xl',
-                )}
-              >
-                {card.isGenerating ? (
-                  <div className="relative z-10 flex items-center gap-1.5">
-                    <SlidersHorizontal className="size-3" />
-
-                    <h3 className="text-accent-foreground text-[0.625rem] font-semibold lg:text-sm">
-                      {card.title}
-                    </h3>
-                  </div>
-                ) : (
-                  <>
-                    <div className="flex items-center gap-2">
-                      {IconComponent && (
-                        <IconComponent
-                          className={`size-3 lg:size-3.5 ${card.iconColor}`}
-                        />
-                      )}
-                      <h3 className="text-xs font-bold lg:text-sm">
-                        {card.title}
-                      </h3>
-                    </div>
-                    {card.subtitle && (
-                      <div className="flex items-center gap-2">
-                        <BadgeCheck className="size-3 text-emerald-600 lg:size-3.5" />
-                        <p className="text-muted-foreground text-[0.625rem] lg:text-xs">
-                          {card.subtitle}
-                        </p>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Animated Beams */}
-        <AnimatedBeam
-          containerRef={containerRef}
-          fromRef={connectorRef}
-          toRef={rightCard1Ref}
-          gradientStartColor="var(--chart-3)"
-          gradientStopColor="var(--chart-1)"
-          duration={30}
-          curvature={0}
-        />
-
-        <AnimatedBeam
-          containerRef={containerRef}
-          fromRef={connectorRef}
-          toRef={rightCard2Ref}
-          gradientStartColor="var(--chart-3)"
-          gradientStopColor="var(--chart-1)"
-          duration={30}
-          curvature={0}
-          className="hidden lg:block"
-        />
-
-        <AnimatedBeam
-          containerRef={containerRef}
-          fromRef={rightCard1Ref}
-          toRef={rightCard3Ref}
-          gradientStartColor="var(--chart-3)"
-          gradientStopColor="var(--chart-1)"
-          duration={25}
-          curvature={70}
-          startYOffset={20}
-          endXOffset={30}
-        />
-
-        <AnimatedBeam
-          containerRef={containerRef}
-          fromRef={rightCard2Ref}
-          toRef={rightCard3Ref}
-          gradientStartColor="var(--chart-3)"
-          gradientStopColor="var(--chart-1)"
-          duration={20}
-          curvature={0}
-          className="hidden lg:block"
-        />
-
-        <AnimatedBeam
-          containerRef={containerRef}
-          fromRef={rightCard3Ref}
-          toRef={rightCard4Ref}
-          gradientStartColor="var(--chart-3)"
-          gradientStopColor="var(--chart-1)"
-          duration={35}
-          curvature={20}
-          endXOffset={40}
-        />
-
-        <AnimatedBeam
-          containerRef={containerRef}
-          fromRef={rightCard4Ref}
-          toRef={rightCard2Ref}
-          gradientStartColor="var(--chart-3)"
-          gradientStopColor="var(--chart-1)"
-          duration={48}
-          curvature={0}
-        />
+        <p className="text-muted-foreground max-w-xl text-lg leading-snug">
+          Empat langkah dari login sampai live pertama. Setelah itu JagaLive memantau live chat-mu dan menghapus spam judol
+          persis seperti aturan yang kamu buat.
+        </p>
       </div>
 
-      {/* Statistics */}
-      <div className="mx-auto max-w-4xl pt-12 text-center">
-        <p className="text-muted-foreground">Masalahnya nyata. Angka-angka ini bicara:</p>
-        <div className="mt-6 grid grid-cols-1 justify-between gap-6 sm:grid-cols-3">
-          {PROBLEM_STATS.map((stat) => (
-            <div key={stat.label} className="space-y-1">
-              <div className="text-2xl font-bold md:text-3xl">
+      <ol className="relative mt-12 grid gap-5 md:grid-cols-2 lg:mt-16 lg:grid-cols-4">
+        {/* Jalur data yang menghubungkan keempat langkah. */}
+        <PulseLine className="top-9 right-[12%] left-[12%] hidden lg:block" />
+        <PulseLine orientation="vertical" className="top-6 bottom-6 left-9 md:hidden" />
+        {STEPS.map((step, index) => {
+          const Icon = step.icon;
+          return (
+            <motion.li
+              key={step.id}
+              className="relative"
+              initial={{ opacity: 0, y: 16 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.5, delay: index * 0.12, ease: 'easeOut' }}
+            >
+              <HudPanel tone={step.live ? 'danger' : 'primary'} className="h-full" innerClassName="flex flex-col gap-4 p-5">
+                <div className="flex items-center justify-between">
+                  <span
+                    className={cn(
+                      'clip-corner-sm grid size-9 place-items-center border',
+                      step.live ? 'border-destructive/50 bg-destructive/10 text-destructive' : 'border-primary/50 bg-primary/10 text-primary',
+                    )}
+                  >
+                    <Icon className="size-4" />
+                  </span>
+                  <span className="text-muted-foreground/60 font-mono text-3xl font-semibold tabular-nums">
+                    {String(index + 1).padStart(2, '0')}
+                  </span>
+                </div>
+                <div className="space-y-1.5">
+                  <h3 className="text-accent-foreground text-base font-semibold">{step.title}</h3>
+                  <p className="text-muted-foreground text-sm leading-snug">{step.subtitle}</p>
+                </div>
+                {step.live ? (
+                  <span className="text-destructive mt-auto flex items-center gap-2 font-mono text-[0.7rem] tracking-widest uppercase">
+                    <span className="bg-destructive size-1.5 animate-pulse rounded-full" />
+                    Memantau
+                  </span>
+                ) : null}
+              </HudPanel>
+            </motion.li>
+          );
+        })}
+      </ol>
+
+      {/* Hasil, ditulis seperti baris terminal. */}
+      <div className="mt-8 flex justify-center">
+        <div className="clip-corner-sm border-primary/40 bg-primary/5 flex max-w-full items-center gap-2 border px-4 py-3 font-mono text-xs sm:text-sm">
+          <span className="text-primary">&gt;</span>
+          <span className="text-muted-foreground">hasil:</span>
+          <span className="text-accent-foreground truncate">chat bersih sepanjang live, tanpa satu perintah pun</span>
+          <span className="cyber-caret bg-primary inline-block h-4 w-2" aria-hidden="true" />
+        </div>
+      </div>
+
+      {/* ── Masalah ── */}
+      <div className="mt-24 lg:mt-32">
+        <div className="space-y-4 text-center">
+          <SectionTag label="Data lapangan" className="justify-center" />
+          <h3 className="text-3xl font-semibold tracking-tight md:text-4xl">
+            Masalahnya <GlitchText text="nyata" className="text-destructive" />. Angka-angka ini bicara.
+          </h3>
+        </div>
+        <div className="mx-auto mt-10 grid max-w-5xl grid-cols-1 gap-5 sm:grid-cols-3">
+          {PROBLEM_STATS.map((stat, index) => (
+            <HudPanel key={stat.label} tone={index === 1 ? 'danger' : 'primary'} innerClassName="flex h-full flex-col gap-3 p-6">
+              <span className="text-muted-foreground/70 font-mono text-[0.65rem] tracking-[0.2em] uppercase">
+                Data {String(index + 1).padStart(2, '0')}
+              </span>
+              <div className={cn('font-mono text-3xl font-semibold md:text-4xl', index === 1 ? 'text-destructive' : 'text-primary')}>
                 {stat.prefix}
-                <NumberTicker
-                  value={stat.value}
-                  decimalPlaces={'decimals' in stat ? stat.decimals : 0}
-                />
+                <NumberTicker value={stat.value} decimalPlaces={'decimals' in stat ? stat.decimals : 0} className="text-inherit" />
                 {stat.suffix}
               </div>
-              <p className="text-muted-foreground text-balance">{stat.label}</p>
+              <p className="text-muted-foreground text-sm text-balance">{stat.label}</p>
               <a
                 href={stat.source.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-muted-foreground hover:text-foreground text-xs underline underline-offset-4"
+                className="text-muted-foreground hover:text-primary mt-auto font-mono text-[0.7rem] underline underline-offset-4"
               >
-                Sumber: {stat.source.name}
+                src: {stat.source.name}
               </a>
-            </div>
+            </HudPanel>
           ))}
         </div>
       </div>

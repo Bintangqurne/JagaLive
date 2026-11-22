@@ -1,173 +1,82 @@
 'use client';
 import Link from 'next/link';
 
+import { GlitchText, HudPanel } from '@/components/marketing/cyber';
 import { HeroMockup } from '@/components/marketing/sections/hero-mockup';
 import { Button } from '@/components/marketing/ui/button';
 import { KEY_PROMISE } from '@/lib/marketing';
 
-interface SVGProps extends React.SVGProps<SVGSVGElement> {
-  className?: string;
-}
-
 export default function Hero() {
   return (
-    <section className="section-padding relative">
-      <div className="relative container-marketing">
-        <div className="flex flex-col justify-between gap-10 lg:flex-row lg:items-center">
-          <div className="flex max-w-3xl flex-1 flex-col items-start gap-5">
-            <div className="flex items-center rounded-full border p-1 text-xs">
-              <span className="bg-muted rounded-full px-3 py-1">Baru</span>
-              <span className="px-3">Pola judol diperbarui tiap minggu</span>
+    <section className="section-padding relative overflow-hidden">
+      {/* Latar: grid tipis + cahaya biru/oranye dari palet merek. */}
+      <div className="cyber-grid pointer-events-none absolute inset-0 -z-10 opacity-70" aria-hidden="true" />
+      <div
+        className="pointer-events-none absolute inset-0 -z-10"
+        style={{
+          background:
+            'radial-gradient(40% 45% at 85% 10%, color-mix(in oklab, var(--chart-1) 30%, transparent), transparent 70%), radial-gradient(30% 35% at 100% 40%, color-mix(in oklab, var(--chart-2) 18%, transparent), transparent 70%)',
+        }}
+        aria-hidden="true"
+      />
+
+      <div className="container-marketing relative">
+        <div className="flex flex-col justify-between gap-10 lg:flex-row lg:items-end">
+          <div className="flex max-w-3xl flex-1 flex-col items-start gap-6">
+            <div className="clip-corner-sm border-primary/40 bg-primary/5 flex items-center gap-2 border px-3 py-1.5 font-mono text-xs">
+              <span className="text-primary">[ BARU ]</span>
+              <span className="text-muted-foreground">Pola judol diperbarui tiap minggu</span>
             </div>
 
-            <h1 className="text-5xl leading-none tracking-tight text-balance md:text-6xl lg:text-7xl">
-              Live tenang,{' '}
-              <span className="text-gradient">judol hilang sendiri</span>
+            <h1 className="text-5xl leading-[1.05] font-semibold tracking-tight text-balance md:text-6xl lg:text-7xl">
+              Live tenang, <GlitchText text="judol" className="text-destructive" />{' '}
+              <span className="text-gradient">hilang sendiri</span>
             </h1>
 
             <p className="text-muted-foreground leading-snug md:text-lg lg:text-xl">
-              JagaLive menghapus spam judi online dari live chat YouTube secara
-              otomatis, selagi kamu fokus ngobrol dengan penonton. Tanpa
-              moderator manual, tanpa ribet.
+              JagaLive menghapus spam judi online dari live chat YouTube secara otomatis, selagi kamu fokus ngobrol dengan
+              penonton. Tanpa moderator manual, tanpa ribet.
             </p>
           </div>
 
           {/* CTA Buttons */}
           <div className="space-y-3">
             <div className="flex gap-4.5">
-              <Button className="flex-1 md:min-w-45" asChild>
+              <Button
+                className="clip-corner flex-1 font-mono tracking-wider uppercase md:min-w-45"
+                asChild
+              >
                 <Link href="/login">Coba Demo</Link>
               </Button>
-              <Button className="flex-1 md:min-w-45" variant="outline" asChild>
+              <Button
+                className="clip-corner border-primary/40 bg-background/70 flex-1 font-mono tracking-wider uppercase md:min-w-45"
+                variant="outline"
+                asChild
+              >
                 <Link href="/#demo">Uji Pesan Spam</Link>
               </Button>
             </div>
-            <div className="text-center text-sm">{KEY_PROMISE}</div>
+            <div className="text-muted-foreground text-center font-mono text-xs">&gt; {KEY_PROMISE}</div>
           </div>
         </div>
 
-        {/* Hero Image (bingkai asli Plasma; isinya mockup Live Monitor JagaLive) */}
-        <div className="ring-foreground/5 mt-10 w-full overflow-hidden rounded-xs shadow-2xl ring-6 md:mt-20 md:rounded-sm md:px-[1px] md:ring-16 lg:mt-30">
-          <HeroMockup />
+        {/* Mockup Live Monitor JagaLive dalam bingkai HUD */}
+        <div className="mt-10 md:mt-16 lg:mt-20">
+          <div className="text-muted-foreground mb-2 flex items-center justify-between font-mono text-[0.7rem] tracking-[0.2em] uppercase">
+            <span>Live Monitor · Contoh tampilan</span>
+            <span className="text-destructive flex items-center gap-1.5">
+              <span className="bg-destructive size-1.5 animate-pulse rounded-full" /> Rec
+            </span>
+          </div>
+          <HudPanel
+            className="shadow-[0_0_30px_color-mix(in_oklab,var(--chart-1)_25%,transparent)]"
+            innerClassName="overflow-hidden"
+          >
+            <div className="cyber-scanline pointer-events-none absolute inset-x-0 top-0 z-10 opacity-60" aria-hidden="true" />
+            <HeroMockup />
+          </HudPanel>
         </div>
-        <GradientSVG className="absolute top-0 right-0 -z-10 origin-right scale-30 md:scale-50 lg:scale-100" />
       </div>
     </section>
-  );
-}
-
-// SVG Components
-function GradientSVG({ ...props }: SVGProps) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width={1342}
-      height={1199}
-      fill="none"
-      {...props}
-    >
-      <path
-        fill="#D9D9D9"
-        d="M914.912 1197.77 747.793 808.811l115.698-221.478 334.239 73.826 109.08 196.135-391.898 340.476Z"
-      />
-      <path
-        fill="url(#a)"
-        d="M914.912 1197.77 747.793 808.811l115.698-221.478 334.239 73.826 109.08 196.135-391.898 340.476Z"
-      />
-      <path
-        stroke="url(#b)"
-        strokeWidth={0.631}
-        d="M914.912 1197.77 747.793 808.811l115.698-221.478 334.239 73.826 109.08 196.135-391.898 340.476Z"
-      />
-      <path
-        fill="url(#c)"
-        d="m875.715 420.318 203.405-357.96c50.52-10.487-50.57 96.246 0 186.332 80.45 143.304 298.36 312.903 256.86 419.243-67.58 173.19-306.7 49.523-396.529 0-71.863-39.618-72.434-181.585-63.736-247.615Z"
-      />
-      <path
-        fill="url(#d)"
-        d="m46.623 746.37 908.336-619.388 130.381-66.714-46.89 196.709-156.685 413.622c-27.829 50.066-111.545 120.16-223.775 0-98.592-105.557-466.882-3.975-611.367 75.771L.814 777.607c10.115-9.59 25.82-20.205 45.809-31.237Z"
-      />
-      <g filter="url(#e)">
-        <path
-          fill="url(#f)"
-          d="m883.093 595.649 164.727-565.43 4.66 326.52-169.387 238.91Z"
-        />
-      </g>
-      <defs>
-        <linearGradient
-          id="a"
-          x1={1027.3}
-          x2={1027.73}
-          y1={587.333}
-          y2={1198.11}
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop offset={0} stopColor="#4C8DFF" />
-          <stop offset={0.516} stopColor="#0567FB" />
-        </linearGradient>
-        <linearGradient
-          id="b"
-          x1={1027.3}
-          x2={1027.3}
-          y1={587.333}
-          y2={1197.77}
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop stopColor="#38A3FF" />
-          <stop offset={1} stopColor="#38A3FF" stopOpacity={0} />
-        </linearGradient>
-        <linearGradient
-          id="c"
-          x1={871.897}
-          x2={1188.44}
-          y1={575.509}
-          y2={575.628}
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop stopColor="#0567FB" />
-          <stop offset={0.514} stopColor="#3D86FF" />
-          <stop offset={1} stopColor="#FF8A4C" />
-        </linearGradient>
-        <linearGradient
-          id="d"
-          x1={676.669}
-          x2={677.051}
-          y1={60.268}
-          y2={757.516}
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop stopColor="#2F7BFF" />
-          <stop offset={1} stopColor="#6EA8FF" />
-        </linearGradient>
-        <linearGradient
-          id="f"
-          x1={1020.81}
-          x2={814.267}
-          y1={202.771}
-          y2={477.618}
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop stopColor="#0567FB" />
-          <stop offset={0.505} stopColor="#FD6118" />
-          <stop offset={1} stopColor="#FF8A4C" />
-        </linearGradient>
-        <filter
-          id="e"
-          width={228.968}
-          height={625.009}
-          x={853.303}
-          y={0.429}
-          colorInterpolationFilters="sRGB"
-          filterUnits="userSpaceOnUse"
-        >
-          <feFlood floodOpacity={0} result="BackgroundImageFix" />
-          <feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape" />
-          <feGaussianBlur
-            result="effect1_foregroundBlur_401_39842"
-            stdDeviation={14.895}
-          />
-        </filter>
-      </defs>
-    </svg>
   );
 }

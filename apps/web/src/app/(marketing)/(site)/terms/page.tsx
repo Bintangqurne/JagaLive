@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { PageHeader } from "@/components/marketing/cyber";
 import { Mdx } from "@/components/mdx";
 
 export const metadata: Metadata = { title: "Syarat & Ketentuan" };
@@ -34,7 +35,7 @@ export default function TermsPage() {
   return (
     <div className="container-marketing section-padding">
       <article className="mx-auto max-w-3xl">
-        <h1 className="mb-6 text-4xl font-semibold tracking-tight">Syarat & Ketentuan</h1>
+        <PageHeader tag="Legal" title="Syarat & Ketentuan" className="mb-8" />
         <Mdx source={source} />
       </article>
     </div>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { PageHeader } from "@/components/marketing/cyber";
 import { Mdx } from "@/components/mdx";
 import { getDoc, getDocs } from "@/lib/content";
 
@@ -21,8 +22,7 @@ export default async function DocPage({ params }: PageProps<"/docs/[slug]">) {
 
   return (
     <article>
-      <h1 className="text-4xl font-semibold tracking-tight">{doc.title}</h1>
-      <p className="text-muted-foreground mt-3 mb-8">{doc.description}</p>
+      <PageHeader tag="Panduan" title={doc.title} description={doc.description} className="mb-8" />
       <Mdx source={doc.body} />
     </article>
   );

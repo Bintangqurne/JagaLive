@@ -1,6 +1,5 @@
 'use client';
 
-import type { EmblaCarouselType } from 'embla-carousel';
 import {
   Activity,
   Brain,
@@ -11,7 +10,7 @@ import {
 } from 'lucide-react';
 import { useInView } from 'motion/react';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import {
   Area,
   AreaChart,
@@ -24,12 +23,7 @@ import {
 
 import { NumberTicker } from '@/components/marketing/magicui/number-ticker';
 import { Button } from '@/components/marketing/ui/button';
-import { Card, CardContent } from '@/components/marketing/ui/card';
-import {
-  Carousel,
-  CarouselContent,
-  CarouselItem,
-} from '@/components/marketing/ui/carousel';
+import { HudPanel, SectionTag } from '@/components/marketing/cyber';
 import { ChartContainer, ChartTooltip } from '@/components/ui/chart';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
@@ -71,21 +65,31 @@ const Features2 = () => {
     <section className="section-padding">
       <div className="container-marketing space-y-8">
         {/* Header */}
-        <h2 className="text-4xxl mb-10 max-w-2xl leading-none tracking-tight text-balance md:text-5xl lg:mx-auto lg:mb-15 lg:text-center lg:text-6xl">
-          Statistik per sesi live yang jelas, tanpa menebak-nebak
-        </h2>
+        <div className="mb-10 space-y-4 lg:mb-15 lg:text-center">
+          <SectionTag label="Telemetri" className="lg:justify-center" />
+          <h2 className="text-4xxl max-w-3xl leading-tight font-semibold tracking-tight text-balance md:text-5xl lg:mx-auto">
+            Statistik per sesi live yang jelas, <span className="text-gradient">tanpa menebak-nebak</span>
+          </h2>
+        </div>
 
         {/* Main Grid */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-5">
           {/* Chart Card - spans 2 columns */}
-          <Card
-            ref={cardRef}
-            className="dark:to-muted/30 dark:via-muted/10 to-background via-card from-card relative col-span-1 overflow-hidden bg-gradient-to-t p-6 lg:col-span-2 lg:p-8 dark:from-transparent"
-          >
-            <CardContent className="relative h-full gap-6 p-0">
+          <div ref={cardRef} className="col-span-1 lg:col-span-2">
+          <HudPanel className="h-full" innerClassName="relative h-full overflow-hidden p-6 lg:min-h-[26rem] lg:p-8">
+            {/* Garis pindai di atas grafik. */}
+            <div className="cyber-scanline pointer-events-none absolute inset-x-0 top-0" aria-hidden="true" />
+            <div className="relative h-full gap-6 p-0">
+              <div className="text-muted-foreground mb-5 flex items-center justify-between font-mono text-[0.7rem] tracking-widest uppercase">
+                <span>Sesi: Mabar Mobile Legends</span>
+                <span className="text-destructive flex items-center gap-1.5">
+                  <span className="bg-destructive size-1.5 animate-pulse rounded-full" />
+                  Live
+                </span>
+              </div>
               {/* Content overlay */}
               <div className="relative z-10 flex max-w-xs flex-col gap-3">
-                <div className="from-muted/30 via-muted/10 to-card flex aspect-square size-10 items-center justify-center rounded-md border bg-gradient-to-r p-2">
+                <div className="clip-corner-sm border-primary/50 bg-primary/10 text-primary flex aspect-square size-10 items-center justify-center border p-2">
                   <ChartPie className="h-4.5 w-4.5" />
                 </div>
                 <h3 className="text-accent-foreground text-lg font-bold lg:text-xl">
@@ -104,7 +108,7 @@ const Features2 = () => {
                     config={{
                       normal: {
                         label: 'Pesan wajar',
-                        color: 'var(--chart-2)',
+                        color: 'var(--chart-1)',
                       },
                       spam: {
                         label: 'Spam judol',
@@ -207,13 +211,13 @@ const Features2 = () => {
                       <Line
                         dataKey="normal"
                         type="monotone"
-                        stroke="var(--chart-2)"
+                        stroke="var(--chart-1)"
                         strokeWidth={2}
                         dot={false}
                         activeDot={{
                           r: 6,
-                          fill: 'var(--chart-2)',
-                          stroke: 'var(--chart-2)',
+                          fill: 'var(--chart-1)',
+                          stroke: 'var(--chart-1)',
                           strokeWidth: 2,
                         }}
                       />
@@ -234,14 +238,15 @@ const Features2 = () => {
                   </ChartContainer>
                 )}
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </HudPanel>
+          </div>
 
           {/* Stats Card */}
-          <Card className="dark:to-muted/50 dark:via-muted/10 to-background via-card from-card relative col-span-1 overflow-hidden bg-gradient-to-br p-6 lg:p-8 dark:from-transparent">
-            <CardContent className="flex flex-col gap-6 p-0 lg:gap-8">
+          <HudPanel tone="danger" className="col-span-1" innerClassName="relative h-full overflow-hidden p-6 lg:p-8">
+            <div className="flex flex-col gap-6 p-0 lg:gap-8">
               <div className="relative z-10 flex flex-col gap-3">
-                <div className="from-muted/30 via-muted/10 to-card flex aspect-square size-10 items-center justify-center rounded-md border bg-gradient-to-r p-2">
+                <div className="clip-corner-sm border-destructive/50 bg-destructive/10 text-destructive flex aspect-square size-10 items-center justify-center border p-2">
                   <ChartBar className="h-4.5 w-4.5" />
                 </div>
                 <h3 className="text-accent-foreground text-lg font-bold lg:text-xl">
@@ -264,7 +269,7 @@ const Features2 = () => {
                       <NumberTicker
                         startValue={1180}
                         value={1284}
-                        className="text-4xxl font-medium lg:text-5xl"
+                        className="text-4xxl font-mono font-semibold lg:text-5xl"
                       />
                       <span className="rounded-full bg-green-600/10 px-1.5 py-0.5 text-xs font-medium text-green-400">
                         +10,4%
@@ -357,7 +362,7 @@ const Features2 = () => {
                         {stat.label}
                       </div>
                       <div className="flex items-center justify-start gap-2">
-                        <span className="text-xl font-medium md:text-2xl">
+                        <span className="font-mono text-xl font-semibold md:text-2xl">
                           {stat.value}
                         </span>
                         <span
@@ -373,17 +378,17 @@ const Features2 = () => {
                   ))}
                 </div>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </HudPanel>
         </div>
 
-        {/* Feature Cards Carousel */}
-        <FeatureCarousel />
+        {/* Spesifikasi singkat */}
+        <SpecStrip />
 
         <div className="flex justify-center">
           <Button
             variant="secondary"
-            className="border-input bg-accent max-w-64 flex-1 border"
+            className="clip-corner border-primary/50 bg-primary/10 hover:bg-primary/20 max-w-64 flex-1 border font-mono tracking-wider uppercase"
             asChild
           >
             <Link href="/login">Coba Demo</Link>
@@ -394,92 +399,30 @@ const Features2 = () => {
   );
 };
 
-const featureCards = [
-  {
-    icon: Activity,
-    title: 'Deteksi Real-Time',
-    description:
-      'Setiap pesan diperiksa saat masuk, dan spam dihapus dalam hitungan detik.',
-  },
-  {
-    icon: Zap,
-    title: 'Eskalasi Otomatis',
-    description:
-      'Pelanggaran pertama dihapus, kedua di-timeout, ketiga di-ban. Bisa diatur.',
-  },
-  {
-    icon: Brain,
-    title: 'Whitelist yang Cerdas',
-    description:
-      'Kata dan user yang kamu kecualikan tidak pernah disaring, tanpa celah penyelundupan.',
-  },
-  {
-    icon: GitBranch,
-    title: 'Reputasi Lintas Channel',
-    description:
-      'Spammer yang sudah ketahuan di channel lain dikenali sejak pesan pertamanya.',
-  },
+const SPECS = [
+  { icon: Activity, value: '100+', title: 'Pola judol', description: 'Kata, tautan, dan penyamaran khas judol Indonesia, diperbarui terus.' },
+  { icon: Brain, value: 'AI', title: 'Model untuk pesan abu-abu', description: 'Pesan yang meragukan dinilai model bahasa Indonesia sebelum ditindak.' },
+  { icon: Zap, value: 'Demo', title: 'Live Simulasi', description: 'Coba semua fitur dengan chat tiruan, tanpa harus live sungguhan.' },
+  { icon: GitBranch, value: 'OBS', title: 'Donasi & overlay', description: 'Alert donasi di layar live; pesan donasi berisi judol otomatis disembunyikan.' },
 ];
 
-const FeatureCarousel = () => {
-  const [api, setApi] = useState<EmblaCarouselType>();
-  const [current, setCurrent] = useState(0);
-
-  useEffect(() => {
-    if (!api) return;
-
-    // Slide awal selalu indeks 0 (nilai awal state); sisanya mengikuti event embla.
-    const onSelect = () => setCurrent(api.selectedScrollSnap());
-    api.on('reInit', onSelect);
-    api.on('select', onSelect);
-    return () => {
-      api.off('reInit', onSelect);
-      api.off('select', onSelect);
-    };
-  }, [api]);
-
-  return (
-    <Carousel
-      setApi={setApi}
-      opts={{
-        align: 'start',
-        loop: false,
-      }}
-    >
-      <CarouselContent className="cursor-grab snap-x snap-mandatory">
-        {featureCards.map((card, idx) => {
-          const IconComponent = card.icon;
-          return (
-            <CarouselItem key={idx} className="min-w-xs basis-1/4 snap-start">
-              <Card
-                className={cn(
-                  'bg-card border-0 dark:bg-transparent',
-                  current === idx &&
-                    'dark:from-muted/50 dark:via-muted/10 to-card via-card from-background bg-gradient-to-r dark:to-transparent',
-                )}
-              >
-                <CardContent className="flex flex-col gap-2.5">
-                  <div className="flex items-center gap-2.5">
-                    <IconComponent className={cn('h-4 w-4')} />
-                    <h4 className={cn('text-lg leading-tight')}>
-                      {card.title}
-                    </h4>
-                  </div>
-                  <p
-                    className={cn(
-                      'text-muted-foreground hidden text-sm leading-snug md:block',
-                    )}
-                  >
-                    {card.description}
-                  </p>
-                </CardContent>
-              </Card>
-            </CarouselItem>
-          );
-        })}
-      </CarouselContent>
-    </Carousel>
-  );
-};
+const SpecStrip = () => (
+  <div className="grid grid-cols-1 gap-px overflow-hidden border sm:grid-cols-2 lg:grid-cols-4" style={{ background: 'var(--border)' }}>
+    {SPECS.map((spec) => {
+      const Icon = spec.icon;
+      return (
+        <div key={spec.title} className="bg-background group relative flex flex-col gap-2 p-5 transition-colors hover:bg-primary/5">
+          <div className="flex items-center justify-between">
+            <Icon className="text-primary size-4" />
+            <span className="text-primary font-mono text-sm font-semibold tracking-wider">{spec.value}</span>
+          </div>
+          <h4 className="text-base font-semibold">{spec.title}</h4>
+          <p className="text-muted-foreground text-sm leading-snug">{spec.description}</p>
+          <span className="bg-primary absolute bottom-0 left-0 h-px w-0 shadow-[0_0_8px_var(--primary)] transition-all duration-500 group-hover:w-full" aria-hidden="true" />
+        </div>
+      );
+    })}
+  </div>
+);
 
 export default Features2;

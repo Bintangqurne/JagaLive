@@ -6,13 +6,12 @@ import { useState } from 'react';
 
 import { MOCK_MESSAGES } from '@/components/marketing/sections/chat-data';
 import { StaticChat } from '@/components/marketing/sections/chat-row';
-import { Card, CardContent } from '@/components/marketing/ui/card';
-import { Tabs, TabsList, TabsTrigger } from '@/components/marketing/ui/tabs';
+import { HudPanel, SectionTag } from '@/components/marketing/cyber';
 import { cn } from '@/lib/utils';
 
 /* ---------- Visual untuk tiap tab (menggantikan screenshot aplikasi Plasma) ---------- */
 
-const PANEL = 'bg-card max-w-full overflow-hidden rounded-tl-xl border-t border-l shadow-2xl';
+const PANEL = 'clip-corner bg-card max-w-full overflow-hidden border-t border-l border-primary/30 shadow-2xl';
 
 function BeforeAfterVisual() {
   const messages = MOCK_MESSAGES.slice(0, 6);
@@ -57,10 +56,10 @@ function LogsVisual() {
           <li key={row.author} className="grid grid-cols-[1.1fr_1.6fr_0.8fr_0.8fr] items-center gap-3 px-4 py-3">
             <span className="truncate font-medium">{row.author}</span>
             <span className="text-muted-foreground truncate">{row.text}</span>
-            <span className="bg-muted w-fit rounded-md px-2 py-0.5">{row.layer}</span>
+            <span className="clip-corner-sm bg-muted w-fit px-2 py-0.5 font-mono">{row.layer}</span>
             <span
               className={cn(
-                'w-fit rounded-md px-2 py-0.5',
+                'clip-corner-sm w-fit px-2 py-0.5 font-mono',
                 row.action === 'Dibatalkan' ? 'bg-muted text-muted-foreground' : 'bg-destructive/15 text-destructive',
               )}
             >
@@ -85,11 +84,11 @@ function FilterVisual() {
 
       <div className="space-y-2">
         <p className="text-muted-foreground text-xs">Sensitivitas</p>
-        <div className="bg-muted grid grid-cols-3 gap-1 rounded-lg p-1 text-center text-xs">
+        <div className="clip-corner-sm bg-muted grid grid-cols-3 gap-1 p-1 text-center font-mono text-xs">
           {['Longgar', 'Normal', 'Ketat'].map((level) => (
             <span
               key={level}
-              className={cn('rounded-md py-1.5', level === 'Normal' ? 'bg-background font-medium shadow-sm' : 'text-muted-foreground')}
+              className={cn('py-1.5', level === 'Normal' ? 'bg-primary/20 text-primary font-medium' : 'text-muted-foreground')}
             >
               {level}
             </span>
@@ -103,7 +102,7 @@ function FilterVisual() {
           {['Hapus', 'Timeout 300 dtk', 'Ban'].map((step, i) => (
             <span key={step} className="flex items-center gap-1.5">
               {i > 0 && <ArrowRight className="text-muted-foreground size-3" />}
-              <span className="bg-muted rounded-md border px-2 py-1">{step}</span>
+              <span className="clip-corner-sm bg-muted border px-2 py-1 font-mono">{step}</span>
             </span>
           ))}
         </div>
@@ -113,7 +112,7 @@ function FilterVisual() {
         {toggles.map((toggle) => (
           <li key={toggle.label} className="flex items-center justify-between gap-3">
             <span>{toggle.label}</span>
-            <span className={cn('relative inline-flex h-5 w-9 shrink-0 items-center rounded-full', toggle.on ? 'bg-secondary' : 'bg-muted')}>
+            <span className={cn('relative inline-flex h-5 w-9 shrink-0 items-center rounded-full', toggle.on ? 'bg-primary/40 shadow-[0_0_8px_var(--primary)]' : 'bg-muted')}>
               <span className={cn('bg-foreground absolute size-3.5 rounded-full', toggle.on ? 'right-0.5' : 'left-0.5')} />
             </span>
           </li>
@@ -124,7 +123,7 @@ function FilterVisual() {
         <p className="text-muted-foreground text-xs">Whitelist kata</p>
         <div className="flex flex-wrap gap-1.5 text-xs">
           {['slot inventory', 'save slot', 'zeus build'].map((word) => (
-            <span key={word} className="flex items-center gap-1 rounded-full border px-2.5 py-1">
+            <span key={word} className="clip-corner-sm flex items-center gap-1 border px-2.5 py-1 font-mono">
               <Check className="size-3 text-emerald-500" /> {word}
             </span>
           ))}
@@ -164,144 +163,97 @@ const FeaturesTabsSection = () => {
     },
   ];
 
+  const active = TABS_DATA.find((tab) => tab.id === activeTab) ?? TABS_DATA[0]!;
+
   return (
     <section className="section-padding container-marketing grid max-w-screen-xl grid-cols-[minmax(0,1fr)] lg:grid-cols-2 lg:gap-18">
-      {/* Left: Text & Tabs */}
-      <div className="flex flex-col justify-between gap-3">
-        <div className="space-y-6 text-balance lg:max-w-lg">
-          <h2 className="text-4xxl leading-tight tracking-tight md:text-5xl">
-            Dirancang <br className="hidden lg:block" />
-            untuk live chat <br className="hidden lg:block" />
-            Indonesia
+      {/* Kiri: teks & tab */}
+      <div className="flex flex-col justify-between gap-8">
+        <div className="space-y-5 text-balance lg:max-w-lg">
+          <SectionTag label="Transparan" />
+          <h2 className="text-4xxl leading-tight font-semibold tracking-tight md:text-5xl">
+            Dirancang untuk live chat <span className="text-gradient">Indonesia</span>
           </h2>
-          <span className="text-xl leading-7 font-bold">
-            Transparan dan bisa dikendalikan
-          </span>
-          <p className="text-muted-foreground mt-3 text-lg leading-snug">
-            Tidak ada kotak hitam. Kamu bisa melihat pesan apa yang dihapus,
-            kenapa, dan mengubah aturannya kapan saja.
+          <p className="text-muted-foreground text-lg leading-snug">
+            Tidak ada kotak hitam. Kamu bisa melihat pesan apa yang dihapus, kenapa, dan mengubah aturannya kapan saja.
           </p>
         </div>
-        {/* Tabs Section */}
-        <div className="">
-          <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="relative h-auto w-full flex-col bg-transparent p-0">
-              {TABS_DATA.map((tab) => (
-                <TabsTrigger
-                  key={tab.id}
-                  value={tab.id}
+
+        <div role="tablist" aria-label="Contoh fitur" className="flex flex-col gap-3">
+          {TABS_DATA.map((tab, index) => {
+            const selected = activeTab === tab.id;
+            return (
+              <div key={tab.id}>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setActiveTab(tab.id)}
                   className={cn(
-                    '!border-border relative w-full cursor-pointer flex-col items-start rounded-none border-0 border-b !bg-transparent px-0 py-6 whitespace-normal transition-all hover:opacity-80',
-                    activeTab === tab.id && 'pb-4',
+                    'clip-corner-sm group relative flex w-full items-start gap-4 border px-4 py-4 text-left transition-colors',
+                    selected ? 'border-primary/60 bg-primary/10' : 'hover:border-primary/30 hover:bg-primary/5',
                   )}
                 >
-                  <div className="flex items-center justify-between gap-3">
-                    <span
-                      className={cn(
-                        'text-muted-foreground text-left text-lg transition-colors',
-                        activeTab === tab.id && 'text-accent-foreground',
-                      )}
-                    >
+                  {/* Bilah neon di sisi kiri tab aktif */}
+                  <span
+                    className={cn(
+                      'bg-primary absolute top-0 left-0 h-full w-0.5 shadow-[0_0_10px_var(--primary)] transition-opacity',
+                      selected ? 'opacity-100' : 'opacity-0',
+                    )}
+                    aria-hidden="true"
+                  />
+                  <span className={cn('font-mono text-sm', selected ? 'text-primary' : 'text-muted-foreground')}>
+                    [{String(index + 1).padStart(2, '0')}]
+                  </span>
+                  <span className="flex-1 space-y-1">
+                    <span className={cn('block text-lg font-medium', selected ? 'text-accent-foreground' : 'text-muted-foreground')}>
                       {tab.title}
                     </span>
-                    <AnimatePresence>
-                      {activeTab === tab.id && (
-                        <motion.div
-                          key="arrow"
-                          initial={{ opacity: 0, x: -8 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          exit={{ opacity: 0, x: -8 }}
-                          transition={{
-                            duration: 0.3,
-                            ease: [0.22, 1, 0.36, 1],
-                          }}
-                        >
-                          <ArrowRight className="size-5" />
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
+                    {selected ? <span className="text-muted-foreground block text-sm">{tab.description}</span> : null}
+                  </span>
+                  <ArrowRight className={cn('mt-1 size-4 shrink-0 transition-all', selected ? 'text-primary translate-x-0' : 'opacity-0 -translate-x-2')} />
+                </button>
+
+                {/* Ponsel: visual tampil di bawah tab aktif */}
+                {selected ? (
+                  <div className="relative mt-3 h-60 overflow-hidden sm:h-100 lg:hidden">
+                    {/* Visual berukuran desktop, diperkecil utuh supaya tidak terjepit di layar sempit. */}
+                    <motion.div
+                      key={tab.id}
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+                      className="absolute top-0 left-0 w-[38rem] origin-top-left scale-[0.55] text-left sm:scale-90"
+                    >
+                      {tab.visual}
+                    </motion.div>
                   </div>
-
-                  {/* Animated underline */}
-                  <AnimatePresence>
-                    {activeTab === tab.id && (
-                      <motion.div
-                        key="underline"
-                        initial={{ opacity: 0, scaleX: 0 }}
-                        whileInView={{ opacity: 1, scaleX: 1 }}
-                        exit={{ opacity: 0, scaleX: 0 }}
-                        transition={{
-                          duration: 0.4,
-                          ease: [0.22, 1, 0.36, 1],
-                        }}
-                        viewport={{ once: true, amount: 1 }}
-                        className="from-chart-1 via-chart-2 to-chart-3 absolute bottom-0 left-0 h-0.5 w-1/2 origin-left translate-y-1/2 rounded-full bg-gradient-to-r"
-                      />
-                    )}
-                  </AnimatePresence>
-
-                  {/* Mobile card - only show under active tab */}
-                  {activeTab === tab.id && (
-                    <Card className="to-muted/30 via-muted/20 mt-3 h-96 w-full overflow-hidden rounded-sm bg-gradient-to-t from-transparent p-0 sm:h-132 lg:hidden">
-                      <CardContent
-                        className={cn('relative flex h-full w-full p-0')}
-                      >
-                        <motion.div
-                          key={tab.id}
-                          initial={{ opacity: 0, scale: 0.97 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          exit={{ opacity: 0, scale: 0.95 }}
-                          transition={{
-                            duration: 0.5,
-                            ease: [0.22, 1, 0.36, 1],
-                            opacity: { duration: 0.35 },
-                            scale: { duration: 0.5 },
-                          }}
-                          className={cn(tab.className, 'shrink-0')}
-                        >
-                          <motion.div
-                            initial={{ filter: 'blur(8px)' }}
-                            animate={{ filter: 'blur(0px)' }}
-                            transition={{ duration: 0.4, delay: 0.1 }}
-                            className="text-left"
-                          >
-                            {tab.visual}
-                          </motion.div>
-                        </motion.div>
-                      </CardContent>
-                    </Card>
-                  )}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
+                ) : null}
+              </div>
+            );
+          })}
         </div>
       </div>
 
-      {/* Right: Visual on Gradient - Desktop Only */}
-      <Card className="to-muted/30 via-muted/20 hidden h-142 flex-1 overflow-hidden rounded-xl bg-gradient-to-t from-transparent p-0 lg:flex lg:max-xl:justify-end">
-        <CardContent className="relative h-full w-full p-0">
-          <AnimatePresence mode="sync">
-            {TABS_DATA.filter((tab) => tab.id === activeTab).map((tab) => (
-              <motion.div
-                key={tab.id}
-                initial={{ opacity: 0, scale: 0.97, filter: 'blur(8px)' }}
-                animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                transition={{
-                  duration: 0.5,
-                  ease: [0.22, 1, 0.36, 1],
-                  opacity: { duration: 0.35 },
-                  scale: { duration: 0.5 },
-                }}
-                className={cn(tab.className, 'shrink-0 text-left')}
-              >
-                {tab.visual}
-              </motion.div>
-            ))}
-          </AnimatePresence>
-        </CardContent>
-      </Card>
+      {/* Kanan: visual dalam panel HUD (desktop) */}
+      <HudPanel className="hidden h-142 lg:block" innerClassName="relative overflow-hidden">
+        <div className="cyber-grid absolute inset-0 opacity-50" aria-hidden="true" />
+        <div className="text-muted-foreground absolute top-4 left-5 z-10 font-mono text-[0.7rem] tracking-[0.2em] uppercase">
+          Pratinjau · {active.title}
+        </div>
+        <AnimatePresence mode="sync">
+          <motion.div
+            key={active.id}
+            initial={{ opacity: 0, scale: 0.97, filter: 'blur(8px)' }}
+            animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1], opacity: { duration: 0.35 } }}
+            className={cn(active.className, 'absolute inset-0 shrink-0 text-left')}
+          >
+            {active.visual}
+          </motion.div>
+        </AnimatePresence>
+      </HudPanel>
     </section>
   );
 };
