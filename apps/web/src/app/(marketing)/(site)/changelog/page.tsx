@@ -1,10 +1,8 @@
-import { Bell } from 'lucide-react';
 import type { Metadata } from 'next';
 import { MDXRemote } from 'next-mdx-remote/rsc';
 import remarkGfm from 'remark-gfm';
 
 import { PageHeader } from '@/components/marketing/cyber';
-import { Button } from '@/components/marketing/ui/button';
 import { getChangelogEntries } from '@/lib/changelog';
 import { cn } from '@/lib/utils';
 
@@ -46,16 +44,7 @@ export default async function ChangelogPage() {
 
   return (
     <section className="section-padding container-marketing max-w-5xl space-y-16">
-      <PageHeader tag="Changelog" title="Pembaruan terbaru" description="Pembaruan pola deteksi judol dan peningkatan produk.">
-        <Button
-          variant="outline"
-          size="sm"
-          className="clip-corner-sm border-primary/40 bg-background/70 h-11 gap-2 !px-4 font-mono text-xs tracking-wider uppercase"
-        >
-          Berlangganan pembaruan
-          <Bell className="h-4 w-4" />
-        </Button>
-      </PageHeader>
+      <PageHeader tag="Changelog" title="Pembaruan terbaru" description="Pembaruan pola deteksi judol dan peningkatan produk." />
 
       <div className="[--sidebar-width:150px]">
         {/* Garis waktu: titik neon, garis putus-putus biru */}

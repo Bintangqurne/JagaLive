@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { refundTransaction } from "@/lib/admin/actions";
 import type { AdminTransactionRow } from "@/lib/admin/queries";
-import { PAYMENT_METHODS } from "@/lib/billing/gateway";
+import { paymentMethodLabel } from "@/lib/billing/gateway";
 import { formatDateTime } from "@/lib/dashboard/format";
 import { formatRupiah } from "@jagalive/shared";
 
@@ -101,7 +101,7 @@ export function TransactionsTable({ rows }: { rows: AdminTransactionRow[] }) {
       },
       {
         id: "method",
-        accessorFn: (r) => PAYMENT_METHODS.find((m) => m.id === r.method)?.label ?? r.method ?? "—",
+        accessorFn: (r) => paymentMethodLabel(r.method),
         header: "Metode",
         enableSorting: false,
       },

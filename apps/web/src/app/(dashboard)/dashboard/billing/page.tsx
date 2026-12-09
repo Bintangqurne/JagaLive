@@ -42,6 +42,7 @@ export default async function BillingPage() {
         }))}
         currentPlanName={quota.planName}
         currentCycle={quota.cycle}
+        paidUntil={quota.isPaid && quota.periodEnd && new Date(quota.periodEnd) > new Date() ? quota.periodEnd : null}
         gateway={gateway}
         transactions={transactions.map((t) => ({
           id: t.id,

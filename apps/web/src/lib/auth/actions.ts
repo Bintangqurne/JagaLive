@@ -9,6 +9,7 @@ import { z } from "zod";
 import { renewDemoCreatorIfNeeded } from "@/lib/billing/subscription";
 
 import { homePathFor } from "./dal";
+import { demoAdminEnabled } from "./demo";
 import { encryptSession, SESSION_COOKIE, sessionCookieOptions } from "./session-core";
 
 const loginSchema = z.object({ account: z.enum(DEMO_ACCOUNT_KEYS) });
@@ -55,6 +56,8 @@ export async function loginAs(formData: FormData): Promise<void> {
 
   const parsed = loginSchema.safeParse({ account: formData.get("account") });
   if (!parsed.success) redirect("/login?error=invalid");
+
+  if (parsed.data.account === "admin" && !demoAdminEnabled()) redirect("/login?error=demo-admin-off");
 
   const result = await createDemoSession(parsed.data.account);
   // redirect() melempar kontrol alur, jadi dipanggil di luar try/catch.

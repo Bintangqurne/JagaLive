@@ -55,14 +55,14 @@ export function ConfirmDialog(props: Props) {
         {children}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isLoading}>
-            {cancelBtnText ?? "Cancel"}
+            {cancelBtnText ?? "Batal"}
           </AlertDialogCancel>
           <Button
             variant={destructive ? "destructive" : "default"}
             onClick={handleConfirm}
             disabled={disabled || isLoading}
           >
-            {confirmText ?? "Continue"}
+            {confirmText ?? "Lanjutkan"}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

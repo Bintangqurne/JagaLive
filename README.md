@@ -84,6 +84,7 @@ Landing page tetap tampil tanpa database (harga memakai definisi bawaan yang sam
 | `DIRECT_URL` | Koneksi langsung untuk migrasi dan seed (di Neon: tanpa pooler) |
 | `SESSION_SECRET` | Kunci tanda tangan cookie sesi, ≥ 32 karakter. Boleh kosong saat `npm run dev`; **wajib** di production |
 | `DEMO_MODE` | `true` mengaktifkan login demo dan Live Simulasi |
+| `DEMO_ADMIN` | `false` menutup login admin demo. **Wajib** saat situs dibuka ke internet (mis. lewat tunnel), karena login demo tidak memakai password. Admin demo juga tidak bisa melihat identitas atau menindak akun asli (masuk lewat Google) |
 | `NEXT_PUBLIC_APP_URL` | URL publik situs (dipakai sitemap, robots, metadata) |
 | `DATABASE_POOL_MAX` | Opsional: ukuran pool koneksi per proses (bawaan 10 lokal, 3 di Vercel) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Masuk/Daftar dengan Google: klien OAuth jenis **Web application** (berbeda dari klien Desktop worker) dengan *Authorized redirect URI* `<NEXT_PUBLIC_APP_URL>/api/auth/google/callback` |
@@ -166,9 +167,9 @@ Catatan produksi:
 
 ## Template dan tema
 
-Kedua template dipertahankan apa adanya; yang diganti hanya isi (teks, data, gambar):
+Template dipakai sebagai titik awal, lalu bagian publiknya didesain ulang:
 
-- **Halaman marketing** memakai komponen, markup, dan token warna asli **Plasma** (`components/marketing/*`, primitive di `components/marketing/ui/`). Token aktif lewat kelas `.surface-marketing` (`src/styles/marketing.css`).
+- **Halaman marketing** (landing, docs, changelog, login, donasi, 404) didesain ulang bergaya cyberpunk dengan komponen sendiri di `components/marketing/cyber.tsx`. Palet warna dan primitive kecil (`components/marketing/ui/`) berasal dari template **Plasma**. Token aktif lewat kelas `.surface-marketing` (`src/styles/marketing.css`).
 - **Dashboard dan admin** memakai shell dan token asli **shadcn-admin** (`components/layout/*`, `components/ui/`), termasuk pola kartu statistik, grafik, dan tabel data dari halaman dashboard/users/tasks template.
 - Screenshot aplikasi bawaan Plasma diganti mockup JSX di dalam bingkai yang sama, karena gambarnya memuat konten produk "Plasma".
 

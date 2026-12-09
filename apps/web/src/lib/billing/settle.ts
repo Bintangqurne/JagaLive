@@ -1,10 +1,10 @@
 import "server-only";
 
 import { prisma } from "@jagalive/db";
+import { addMonths, paidPeriod } from "@jagalive/shared";
 
 import { applyPaidDonation, failDonation } from "@/lib/donations/settle";
 
-import { periodEnd } from "./gateway";
 import { getTransactionStatus, mapStatus, midtransConfig, type PaymentOutcome } from "./midtrans";
 
 export interface SettleResult {
@@ -13,32 +13,53 @@ export interface SettleResult {
   applied: boolean;
 }
 
+/** Status yang masih bisa menjadi lunas. */
+const canBePaid = (status: string): boolean => status === "PENDING" || status === "FAILED";
+
 interface PaidInfo {
   paymentType?: string;
 }
 
 /**
- * Tandai transaksi paket LUNAS dan aktifkan langganannya. Idempoten: hanya satu pemanggil yang berhasil
- * mengubah PENDING → PAID (webhook dan konfirmasi dari browser bisa datang bersamaan).
+ * Tandai transaksi paket LUNAS dan aktifkan langganannya. Idempoten: hanya satu pemanggil yang berhasil mengubahnya
+ * menjadi PAID (webhook dan konfirmasi dari browser bisa datang bersamaan). Order yang sempat GAGAL tetap bisa lunas:
+ * di Midtrans, kartu yang ditolak boleh dilanjutkan dengan metode lain pada nomor order yang sama.
  * Mengembalikan null bila nomor order tidak dikenal.
  */
 export async function applyPaidTransaction(orderId: string, info: PaidInfo = {}, now = new Date()): Promise<SettleResult | null> {
   const tx = await prisma.transaction.findUnique({ where: { orderId } });
   if (!tx) return null;
-  if (tx.status !== "PENDING") return { outcome: tx.status === "PAID" ? "PAID" : "FAILED", applied: false };
+  if (!canBePaid(tx.status)) return { outcome: tx.status === "PAID" ? "PAID" : "FAILED", applied: false };
 
   const applied = await prisma.$transaction(async (db) => {
     const claimed = await db.transaction.updateMany({
-      where: { id: tx.id, status: "PENDING" },
-      data: { status: "PAID", paidAt: now, ...(info.paymentType ? { paymentMethod: info.paymentType } : {}) },
+      where: { id: tx.id, status: { in: ["PENDING", "FAILED"] } },
+      data: { status: "PAID", paidAt: now, snapToken: null, ...(info.paymentType ? { paymentMethod: info.paymentType } : {}) },
     });
     if (claimed.count === 0) return false;
+    const current = await db.subscription.findUnique({
+      where: { userId: tx.userId },
+      select: { planId: true, status: true, currentPeriodStart: true, currentPeriodEnd: true },
+    });
+    const next = paidPeriod(
+      {
+        current: current && {
+          samePlan: current.planId === tx.planId,
+          status: current.status,
+          start: current.currentPeriodStart,
+          end: current.currentPeriodEnd,
+        },
+        cycle: tx.billingCycle,
+      },
+      now,
+    );
     const period = {
       status: "ACTIVE" as const,
       billingCycle: tx.billingCycle,
-      currentPeriodStart: now,
-      currentPeriodEnd: periodEnd(now, tx.billingCycle),
+      currentPeriodStart: next.start,
+      currentPeriodEnd: next.end,
       liveSecondsUsed: 0,
+      quotaResetAt: addMonths(now, 1),
       lapsedAt: null,
       lapsedFromPlan: null,
     };

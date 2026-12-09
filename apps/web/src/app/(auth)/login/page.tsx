@@ -10,6 +10,7 @@ import { Button } from '@/components/marketing/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { loginAs } from '@/lib/auth/actions';
 import { getAuthState, homePathFor } from '@/lib/auth/dal';
+import { demoAdminEnabled } from '@/lib/auth/demo';
 import { googleConfig } from '@/lib/auth/google';
 import { cn } from '@/lib/utils';
 
@@ -47,6 +48,7 @@ const ACCOUNT_STYLE: Record<DemoAccountKey, AccountStyle> = {
 };
 const ERROR_COPY: Record<string, string> = {
   'demo-off': 'Login demo dinonaktifkan (DEMO_MODE bukan "true").',
+  'demo-admin-off': 'Login admin demo ditutup di situs ini.',
   invalid: 'Pilihan akun tidak valid.',
   suspended: 'Akun ini disuspend oleh admin.',
   'not-seeded': 'Akun demo belum ada. Jalankan "npm run db:seed" terlebih dahulu.',
@@ -115,7 +117,7 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
         {demoEnabled ? (
           <div className="space-y-3">
             <p className="text-muted-foreground font-mono text-[0.7rem] tracking-[0.2em] uppercase">Atau coba akun demo</p>
-            {DEMO_ACCOUNT_KEYS.map((key) => {
+            {DEMO_ACCOUNT_KEYS.filter((key) => key !== 'admin' || demoAdminEnabled()).map((key) => {
               const style = ACCOUNT_STYLE[key];
               return (
                 <form key={key} action={loginAs}>

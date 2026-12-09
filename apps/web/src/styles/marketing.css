@@ -118,6 +118,38 @@ html.theme-transition::view-transition-new(root) {
   clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
 }
 
+/*
+ * clip-path memotong garis tepi (border) di dua sudut, sehingga bingkainya tampak putus. Garis miringnya digambar lewat
+ * latar; warnanya mengikuti warna border elemen (--cut).
+ */
+.border:is(.clip-corner, .clip-corner-sm) {
+  --cut-size: 14px;
+  --cut: var(--border);
+  background-image:
+    linear-gradient(135deg, transparent 50%, var(--cut) 50%, var(--cut) calc(50% + 1.2px), transparent calc(50% + 1.2px)),
+    linear-gradient(135deg, transparent calc(50% - 1.2px), var(--cut) calc(50% - 1.2px), var(--cut) 50%, transparent 50%);
+  background-origin: border-box;
+  background-position: top left, bottom right;
+  background-repeat: no-repeat;
+  background-size: var(--cut-size) var(--cut-size);
+}
+.border.clip-corner-sm {
+  --cut-size: 8px;
+}
+.border:is(.clip-corner, .clip-corner-sm):is([class*=" border-primary"], [class^="border-primary"]) {
+  --cut: color-mix(in oklab, var(--primary) 45%, transparent);
+}
+.border:is(.clip-corner, .clip-corner-sm)[class*=" border-destructive"] {
+  --cut: color-mix(in oklab, var(--destructive) 45%, transparent);
+}
+.border:is(.clip-corner, .clip-corner-sm)[class*="hover:border-primary"]:hover,
+.border:is(.clip-corner, .clip-corner-sm)[data-state="open"] {
+  --cut: var(--primary);
+}
+.border:is(.clip-corner, .clip-corner-sm).border-transparent {
+  --cut: transparent;
+}
+
 /* Grid perspektif tipis di latar. */
 @utility cyber-grid {
   background-image:

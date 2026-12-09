@@ -3,6 +3,8 @@ import "server-only";
 import { prisma } from "@jagalive/db";
 import { PLAN_DEFINITIONS } from "@jagalive/shared";
 
+import { requireAdmin } from "@/lib/auth/dal";
+import { isDemoAdmin, maskIdentities, visibleIdentity } from "@/lib/auth/demo";
 import { syncExpiredSubscriptions } from "@/lib/billing/subscription";
 
 import { computeBusinessMetrics } from "./metrics";
@@ -10,6 +12,12 @@ import { computeBusinessMetrics } from "./metrics";
 /** Query baca untuk panel admin. Hasil berupa data biasa (tanggal sebagai ISO string). */
 
 const DAY_MS = 86_400_000;
+
+/** Kolom nama/email pada baris tabel admin (disamarkan untuk admin demo bila akunnya asli). */
+function rowIdentity(user: { name: string; email: string; googleId: string | null }, viewerId: string) {
+  const { name, email } = visibleIdentity(user, viewerId);
+  return { userName: name, userEmail: email };
+}
 
 // ───────────────────────────── Ringkasan bisnis ─────────────────────────────
 
@@ -129,6 +137,7 @@ export interface AdminUserRow {
 }
 
 export async function getUsers(): Promise<AdminUserRow[]> {
+  const viewer = await requireAdmin();
   await syncExpiredSubscriptions();
   const users = await prisma.user.findMany({
     orderBy: { createdAt: "desc" },
@@ -139,9 +148,8 @@ export async function getUsers(): Promise<AdminUserRow[]> {
   });
   return users.map((u) => ({
     id: u.id,
-    name: u.name,
-    email: u.email,
-    image: u.image,
+    ...visibleIdentity(u, viewer.id),
+    image: isDemoAdmin(viewer.id) && u.googleId !== null ? null : u.image,
     role: u.role,
     status: u.status,
     planName: u.role === "ADMIN" ? "—" : (u.subscription?.plan.name ?? "Free"),
@@ -198,17 +206,17 @@ export interface AdminTransactionRow {
 }
 
 export async function getTransactions(take = 500): Promise<AdminTransactionRow[]> {
+  const viewer = await requireAdmin();
   const rows = await prisma.transaction.findMany({
     orderBy: { createdAt: "desc" },
     take,
-    include: { user: { select: { name: true, email: true } }, plan: { select: { name: true } } },
+    include: { user: { select: { name: true, email: true, googleId: true } }, plan: { select: { name: true } } },
   });
   return rows.map((t) => ({
     id: t.id,
     orderId: t.orderId,
     createdAt: t.createdAt.toISOString(),
-    userName: t.user.name,
-    userEmail: t.user.email,
+    ...rowIdentity(t.user, viewer.id),
     planName: t.plan.name,
     cycle: t.billingCycle,
     method: t.paymentMethod,
@@ -288,6 +296,11 @@ export interface AuditRow {
 }
 
 export async function getAuditLogs(take = 100): Promise<AuditRow[]> {
+  const viewer = await requireAdmin();
+  // Target dan detail audit bisa memuat email akun asli; admin demo tidak boleh melihatnya.
+  const secrets = isDemoAdmin(viewer.id)
+    ? (await prisma.user.findMany({ where: { googleId: { not: null } }, select: { email: true, name: true } })).flatMap((u) => [u.email, u.name])
+    : [];
   const rows = await prisma.adminAuditLog.findMany({
     orderBy: { createdAt: "desc" },
     take,
@@ -298,8 +311,8 @@ export async function getAuditLogs(take = 100): Promise<AuditRow[]> {
     createdAt: a.createdAt.toISOString(),
     adminName: a.admin.name,
     action: a.action,
-    target: a.target,
-    metadata: a.metadata,
+    target: maskIdentities(a.target, secrets),
+    metadata: maskIdentities(a.metadata, secrets),
   }));
 }
 
@@ -319,19 +332,19 @@ export interface AdminPayoutRow {
 }
 
 export async function getPayouts(take = 300): Promise<AdminPayoutRow[]> {
+  const viewer = await requireAdmin();
   const rows = await prisma.payout.findMany({
     orderBy: [{ status: "asc" }, { createdAt: "desc" }],
     take,
-    include: { user: { select: { name: true, email: true } } },
+    include: { user: { select: { name: true, email: true, googleId: true } } },
   });
   return rows.map((p) => ({
     id: p.id,
     createdAt: p.createdAt.toISOString(),
-    userName: p.user.name,
-    userEmail: p.user.email,
+    ...rowIdentity(p.user, viewer.id),
     amount: p.amount,
     fee: p.fee,
-    destination: p.destination,
+    destination: isDemoAdmin(viewer.id) && p.user.googleId !== null ? "Disembunyikan" : p.destination,
     status: p.status,
     note: p.note,
     processedAt: p.processedAt?.toISOString() ?? null,

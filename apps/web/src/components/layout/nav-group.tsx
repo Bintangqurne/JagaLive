@@ -151,7 +151,9 @@ function checkIsActive(href: string, item: NavItem, mainNav = false): boolean {
     return true;
   }
 
-  return mainNav && itemPath !== "/" && currentPath.startsWith(`${itemPath}/`);
+  // Halaman utama area ("/dashboard", "/admin") hanya aktif bila alamatnya persis; selain itu ia selalu tampak aktif.
+  const isAreaHome = itemPath.split("/").length <= 2;
+  return mainNav && !isAreaHome && currentPath.startsWith(`${itemPath}/`);
 }
 
 function normalizePath(url: string): string {

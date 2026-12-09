@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addMonths, GRACE_DAYS, graceDaysLeft, resolveSubscription, type SubscriptionSnapshot } from "./subscription";
+import { addMonths, daysLeft, dueQuotaReset, GRACE_DAYS, graceDaysLeft, paidPeriod, resolveSubscription, type SubscriptionSnapshot } from "./subscription";
 
 const d = (iso: string) => new Date(iso);
 const paid = (over: Partial<SubscriptionSnapshot>): SubscriptionSnapshot => ({
@@ -71,5 +71,45 @@ describe("graceDaysLeft", () => {
   it("menghitung hari tersisa dan tidak pernah negatif", () => {
     expect(graceDaysLeft(d("2026-10-10T00:00:00Z"), d("2026-10-11T00:00:00Z"))).toBe(6);
     expect(graceDaysLeft(d("2026-10-10T00:00:00Z"), d("2026-11-30T00:00:00Z"))).toBe(0);
+  });
+});
+
+describe("paidPeriod", () => {
+  const now = d("2026-11-29T00:00:00Z");
+  const current = { samePlan: true, status: "ACTIVE" as const, start: d("2026-11-16T00:00:00Z"), end: d("2026-12-16T00:00:00Z") };
+
+  it("perpanjangan paket yang sama menambah dari akhir periode berjalan", () => {
+    expect(paidPeriod({ current, cycle: "MONTHLY" }, now)).toEqual({ start: current.start, end: d("2027-01-16T00:00:00Z") });
+    expect(paidPeriod({ current, cycle: "YEARLY" }, now).end).toEqual(d("2027-12-16T00:00:00Z"));
+  });
+
+  it("paket lain, periode lewat, atau belum berlangganan mulai dari sekarang", () => {
+    const fresh = { start: now, end: d("2026-12-29T00:00:00Z") };
+    expect(paidPeriod({ current: { ...current, samePlan: false }, cycle: "MONTHLY" }, now)).toEqual(fresh);
+    expect(paidPeriod({ current: { ...current, status: "PAST_DUE", end: d("2026-11-25T00:00:00Z") }, cycle: "MONTHLY" }, now)).toEqual(fresh);
+    expect(paidPeriod({ current: null, cycle: "MONTHLY" }, now)).toEqual(fresh);
+  });
+});
+
+describe("dueQuotaReset", () => {
+  const yearly = { quotaResetAt: null, periodStart: d("2026-01-10T00:00:00Z"), periodEnd: d("2027-01-10T00:00:00Z") };
+
+  it("paket tahunan direset tiap bulan", () => {
+    expect(dueQuotaReset(yearly, d("2026-02-09T00:00:00Z"))).toBeNull();
+    expect(dueQuotaReset(yearly, d("2026-02-10T00:00:00Z"))).toEqual(d("2026-03-10T00:00:00Z"));
+    expect(dueQuotaReset(yearly, d("2026-06-15T00:00:00Z"))).toEqual(d("2026-07-10T00:00:00Z"));
+    expect(dueQuotaReset({ ...yearly, quotaResetAt: d("2026-03-10T00:00:00Z") }, d("2026-03-01T00:00:00Z"))).toBeNull();
+  });
+
+  it("tidak mereset setelah periode berakhir (masa tenggang)", () => {
+    expect(dueQuotaReset(yearly, d("2027-01-11T00:00:00Z"))).toBeNull();
+    expect(dueQuotaReset({ ...yearly, periodEnd: d("2026-02-10T00:00:00Z") }, d("2026-02-12T00:00:00Z"))).toBeNull();
+  });
+});
+
+describe("daysLeft", () => {
+  it("dibulatkan ke atas dan tidak negatif", () => {
+    expect(daysLeft(d("2026-12-16T00:00:00Z"), d("2026-11-29T12:00:00Z"))).toBe(17);
+    expect(daysLeft(d("2026-11-01T00:00:00Z"), d("2026-11-29T00:00:00Z"))).toBe(0);
   });
 });

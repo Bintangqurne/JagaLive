@@ -1,7 +1,7 @@
 import "server-only";
 
 import { prisma } from "@jagalive/db";
-import { DEMO_ACCOUNTS, resolveSubscription } from "@jagalive/shared";
+import { addMonths, DEMO_ACCOUNTS, dueQuotaReset, resolveSubscription } from "@jagalive/shared";
 import { cache } from "react";
 
 import { generateOrderId, periodEnd } from "./gateway";
@@ -12,7 +12,7 @@ import { generateOrderId, periodEnd } from "./gateway";
  * Penulisan dijaga `updateMany` bersyarat sehingga dua proses serentak tidak saling menimpa.
  */
 
-type Applied = "none" | "roll-free" | "past-due" | "lapse";
+type Applied = "none" | "roll-free" | "quota-reset" | "past-due" | "lapse";
 
 export async function syncSubscriptionNow(userId: string, now = new Date()): Promise<Applied> {
   const sub = await prisma.subscription.findUnique({ where: { userId }, include: { plan: true } });
@@ -22,7 +22,17 @@ export async function syncSubscriptionNow(userId: string, now = new Date()): Pro
     { status: sub.status, isFree: sub.plan.priceMonthly === 0, currentPeriodEnd: sub.currentPeriodEnd },
     now,
   );
-  if (change.kind === "none") return "none";
+  if (change.kind === "none") {
+    if (sub.plan.priceMonthly === 0) return "none";
+    // Paket berbayar: kuota jam live direset tiap bulan walau periodenya setahun atau sudah diperpanjang.
+    const nextReset = dueQuotaReset({ quotaResetAt: sub.quotaResetAt, periodStart: sub.currentPeriodStart, periodEnd: sub.currentPeriodEnd }, now);
+    if (!nextReset) return "none";
+    const done = await prisma.subscription.updateMany({
+      where: { id: sub.id, planId: sub.planId, quotaResetAt: sub.quotaResetAt },
+      data: { liveSecondsUsed: 0, quotaResetAt: nextReset },
+    });
+    return done.count > 0 ? "quota-reset" : "none";
+  }
 
   // Hanya berlaku bila langganan belum diubah proses lain sejak dibaca.
   const unchanged = { id: sub.id, currentPeriodEnd: sub.currentPeriodEnd, status: sub.status, planId: sub.planId };
@@ -30,7 +40,7 @@ export async function syncSubscriptionNow(userId: string, now = new Date()): Pro
   if (change.kind === "roll-free") {
     const done = await prisma.subscription.updateMany({
       where: unchanged,
-      data: { currentPeriodStart: change.periodStart, currentPeriodEnd: change.periodEnd, liveSecondsUsed: 0, status: "ACTIVE" },
+      data: { currentPeriodStart: change.periodStart, currentPeriodEnd: change.periodEnd, liveSecondsUsed: 0, quotaResetAt: null, status: "ACTIVE" },
     });
     return done.count > 0 ? "roll-free" : "none";
   }
@@ -51,6 +61,7 @@ export async function syncSubscriptionNow(userId: string, now = new Date()): Pro
       currentPeriodStart: change.periodStart,
       currentPeriodEnd: change.periodEnd,
       liveSecondsUsed: 0,
+      quotaResetAt: null,
       lapsedAt: change.lapsedAt,
       lapsedFromPlan: sub.plan.name,
     },
@@ -116,6 +127,7 @@ export async function renewDemoCreatorIfNeeded(userId: string, now = new Date())
         currentPeriodStart: now,
         currentPeriodEnd: periodEnd(now, cycle),
         liveSecondsUsed: 0,
+        quotaResetAt: addMonths(now, 1),
         lapsedAt: null,
         lapsedFromPlan: null,
       },

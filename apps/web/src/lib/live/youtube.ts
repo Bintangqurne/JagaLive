@@ -182,6 +182,9 @@ export interface BotStatus {
   canToggle: boolean;
 }
 
+/** Kuota YouTube direset tengah malam waktu Pasifik; angka dari detak hari sebelumnya sudah tidak berlaku. */
+const pacificDay = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(date);
+
 export async function getBotStatus(userId: string, now = new Date()): Promise<BotStatus> {
   const channel = await prisma.channel.findFirst({
     where: { userId },
@@ -202,7 +205,7 @@ export async function getBotStatus(userId: string, now = new Date()): Promise<Bo
     detail: beat.detail,
     title: beat.title,
     videoId: beat.videoId,
-    quotaUsed: beat.quotaUsed,
+    quotaUsed: pacificDay(beat.lastSeenAt) === pacificDay(now) ? beat.quotaUsed : 0,
     quotaBudget: beat.quotaBudget,
     secondsSinceSeen,
     canStart: enabled && online && beat.state === "PAUSED" && beat.liveChatId !== null && channel.connectionStatus === "CONNECTED",

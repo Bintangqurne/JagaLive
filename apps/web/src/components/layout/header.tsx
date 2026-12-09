@@ -41,8 +41,7 @@ export function Header({ area, notifications }: HeaderProps) {
         >
           <Search className="size-4 shrink-0" aria-hidden="true" />
           <kbd className="bg-muted text-muted-foreground pointer-events-none hidden rounded-md border px-1.5 py-0.5 text-[10px] font-medium sm:inline-flex">
-            {"⌘"}
-            {" "}K
+            Ctrl K
           </kbd>
         </Button>
         <div className="flex shrink-0 items-center gap-2">

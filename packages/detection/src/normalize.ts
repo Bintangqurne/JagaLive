@@ -19,11 +19,13 @@ const HOMOGLYPHS: Record<string, string> = {
   ɴ: "n", ᴏ: "o", ᴘ: "p", ǫ: "q", ʀ: "r", ꜱ: "s", ᴛ: "t", ᴜ: "u", ᴠ: "v", ᴡ: "w", ʏ: "y", ᴢ: "z",
   // Cyrillic yang mirip huruf Latin
   а: "a", в: "b", с: "c", ԁ: "d", е: "e", һ: "h", і: "i", ј: "j", к: "k", м: "m", н: "h", о: "o", р: "p",
-  ԛ: "q", ѕ: "s", т: "t", ѵ: "v", ԝ: "w", х: "x", у: "y",
+  ԛ: "q", ѕ: "s", т: "t", ѵ: "v", ԝ: "w", х: "x", у: "y", г: "r", п: "n", ѡ: "w", ӏ: "l", ԍ: "g", ԏ: "t",
   // Greek
   α: "a", β: "b", ε: "e", ι: "i", κ: "k", ν: "v", ο: "o", ρ: "p", τ: "t", υ: "u", χ: "x",
   // lain-lain
   ß: "ss", ø: "o", đ: "d", ł: "l", ı: "i",
+  // huruf fonetik (IPA) yang mirip huruf Latin
+  ɑ: "a", ɡ: "g", ɩ: "i", ɾ: "r", ɹ: "r", ʂ: "s", ʈ: "t", ɔ: "o", ʋ: "v", ɯ: "w", ɫ: "l", ɭ: "l", ɱ: "m", ɲ: "n", ʐ: "z",
 };
 
 /** Huruf dalam blok simbol yang tidak punya dekomposisi NFKC (huruf kotak/lingkaran/bendera). */
@@ -146,7 +148,8 @@ export function toVariant(id: NormalizedVariant["id"], text: string): Normalized
     .split(" ")
     .map((t) => squeeze(t.replace(/[^a-z0-9]/g, "")))
     .filter(Boolean);
-  return { id, text, tokens, compact: tokens.join("") };
+  // Dipadatkan lagi setelah digabung: "slot terpercaya" → "sloterpercaya", sama seperti bentuk kata kuncinya.
+  return { id, text, tokens, compact: squeeze(tokens.join("")) };
 }
 
 /**

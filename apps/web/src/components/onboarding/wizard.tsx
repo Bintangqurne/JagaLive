@@ -7,7 +7,6 @@ import {
   CircleAlert,
   CircleCheck,
   Copy,
-  ImageIcon,
   Link2,
   Loader2,
   PlugZap,
@@ -55,6 +54,7 @@ import {
   type OnboardingStepId,
   type SampleChannel,
 } from "@/lib/onboarding";
+import { StudioStep } from "@/components/studio-step";
 import { cn } from "@/lib/utils";
 
 export interface WizardInitialState {
@@ -205,18 +205,6 @@ function MobileProgress({ steps: STEPS, current, progress }: { steps: StepConfig
         <Progress value={progress} className="h-2" />
       </CardContent>
     </Card>
-  );
-}
-
-function ScreenshotPlaceholder({ caption }: { caption: string }) {
-  return (
-    <figure>
-      <div className="bg-muted/50 text-muted-foreground flex aspect-video flex-col items-center justify-center gap-2 rounded-xl border border-dashed">
-        <ImageIcon className="size-7" aria-hidden="true" />
-        <span className="text-xs">Placeholder screenshot</span>
-      </div>
-      <figcaption className="text-muted-foreground mt-2 text-center text-xs">{caption}</figcaption>
-    </figure>
   );
 }
 
@@ -503,9 +491,9 @@ export function OnboardingWizard({
               </div>
 
               <div className="grid gap-4 sm:grid-cols-3">
-                <ScreenshotPlaceholder caption="YouTube Studio → Pengaturan → Komunitas" />
-                <ScreenshotPlaceholder caption={`Ketik ${botHandle} di kolom moderator`} />
-                <ScreenshotPlaceholder caption="Daftar moderator setelah bot ditambahkan" />
+                <StudioStep step="komunitas" caption="Pengaturan → Komunitas" />
+                <StudioStep step="cari" caption={`Ketik ${botHandle} di kolom moderator`} />
+                <StudioStep step="daftar" caption="Daftar moderator setelah bot ditambahkan" />
               </div>
 
               <a

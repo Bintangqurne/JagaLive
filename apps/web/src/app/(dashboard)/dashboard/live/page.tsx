@@ -28,11 +28,11 @@ export const metadata: Metadata = { title: "Live Monitor" };
 
 const ERROR_COPY: Record<string, string> = {
   "demo-off": 'Live Simulasi hanya tersedia saat DEMO_MODE="true".',
-  "no-channel": "Belum ada channel yang terhubung. Selesaikan onboarding terlebih dahulu.",
+  "no-channel": "Channel belum terhubung. Buka Channel & Bot lalu jalankan tes koneksi.",
   quota: "Kuota jam live bulan ini sudah habis. Naikkan paket di halaman Billing.",
   "youtube-active": "Siaran YouTube sedang dipantau. Live Simulasi bisa dimulai setelah pemantauan selesai.",
   "simulation-active": "Hentikan Live Simulasi dulu sebelum memantau siaran YouTube.",
-  "bot-unavailable": "Bot sedang offline atau siaran sudah tidak live. Pastikan worker berjalan (npm run worker), lalu coba lagi.",
+  "bot-unavailable": "Bot sedang offline atau siaran sudah tidak live. Coba lagi sebentar.",
 };
 
 const BACKLOG = 100;
@@ -50,17 +50,15 @@ export default async function LivePage({ searchParams }: PageProps<"/dashboard/l
     const [items, stats] = await Promise.all([youtubeFeedItems(youtube.id, { last: BACKLOG }), getLiveStats(youtube.id)]);
     if (stats) {
       return (
-        <div className="flex flex-col gap-4">
-          <BotStatusCard status={bot} compact />
-          <LiveMonitor
-            mode="youtube"
-            sessionId={youtube.id}
-            title={youtube.title ?? "Siaran YouTube"}
-            initialItems={items}
-            initialStats={stats}
-            lastIndex={items.at(-1)?.index ?? -1}
-          />
-        </div>
+        <LiveMonitor
+          mode="youtube"
+          botCard={<BotStatusCard status={bot} compact />}
+          sessionId={youtube.id}
+          title={youtube.title ?? "Siaran YouTube"}
+          initialItems={items}
+          initialStats={stats}
+          lastIndex={items.at(-1)?.index ?? -1}
+        />
       );
     }
   }

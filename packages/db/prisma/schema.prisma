@@ -437,6 +437,8 @@ model Subscription {
   currentPeriodStart DateTime           @default(now())
   currentPeriodEnd   DateTime
   liveSecondsUsed    Int                @default(0)
+  /// Kapan kuota jam live berikutnya direset (bulanan, juga untuk paket tahunan); null = sebulan setelah awal periode.
+  quotaResetAt       DateTime?
   /// Kapan langganan berbayar lapse (turun ke Free); dasar perhitungan churn.
   lapsedAt           DateTime?
   /// Nama paket sebelum lapse, untuk notifikasi.
@@ -459,6 +461,8 @@ model Transaction {
   billingCycle  BillingCycle
   status        TransactionStatus @default(PENDING)
   paymentMethod String?
+  /// Token popup Midtrans Snap, untuk melanjutkan pembayaran yang tertunda.
+  snapToken     String?
   createdAt     DateTime          @default(now())
   paidAt        DateTime?
   refundedAt    DateTime?

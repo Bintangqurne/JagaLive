@@ -1,3 +1,5 @@
+import { addMonths } from "@jagalive/shared";
+
 /**
  * Antarmuka pembayaran. Saat ini hanya ada SimulatedGateway (tanpa uang sungguhan);
  * gateway nyata (mis. Midtrans) cukup mengimplementasikan PaymentGateway ini.
@@ -8,6 +10,24 @@ export const PAYMENT_METHODS = [
   { id: "VA_BCA", label: "Virtual Account BCA", hint: "Transfer lewat m-banking atau ATM" },
   { id: "GOPAY", label: "GoPay", hint: "Bayar langsung dari aplikasi Gojek" },
 ] as const;
+
+/** Label metode dari Midtrans dan data lama, untuk ditampilkan di riwayat. */
+const METHOD_LABELS: Record<string, string> = {
+  VA_MANDIRI: "Virtual Account Mandiri",
+  bank_transfer: "Transfer bank (VA)",
+  echannel: "Mandiri Bill",
+  credit_card: "Kartu kredit/debit",
+  gopay: "GoPay",
+  shopeepay: "ShopeePay",
+  qris: "QRIS",
+  other_qris: "QRIS",
+  cstore: "Gerai (Indomaret/Alfamart)",
+};
+
+export function paymentMethodLabel(method: string | null): string {
+  if (!method) return "—";
+  return PAYMENT_METHODS.find((m) => m.id === method)?.label ?? METHOD_LABELS[method] ?? method;
+}
 
 export type PaymentMethodId = (typeof PAYMENT_METHODS)[number]["id"];
 
@@ -47,8 +67,5 @@ export function generateOrderId(now = new Date()): string {
 
 /** Akhir periode: +1 bulan atau +1 tahun dari awal. */
 export function periodEnd(start: Date, cycle: "MONTHLY" | "YEARLY"): Date {
-  const end = new Date(start);
-  if (cycle === "YEARLY") end.setUTCFullYear(end.getUTCFullYear() + 1);
-  else end.setUTCMonth(end.getUTCMonth() + 1);
-  return end;
+  return addMonths(start, cycle === "YEARLY" ? 12 : 1);
 }

@@ -254,7 +254,8 @@ export async function disconnectChannel(): Promise<ActionResult> {
   }
 
   await disconnectYoutube(user.id);
-  await prisma.channel.update({ where: { id: channel.id }, data: { connectionStatus: "PENDING_MOD" } });
+  // Bot ikut dimatikan supaya tidak diam-diam memakai kuota begitu channel dihubungkan lagi.
+  await prisma.channel.update({ where: { id: channel.id }, data: { connectionStatus: "PENDING_MOD", botEnabled: false } });
   refreshDashboard();
   return OK;
 }
@@ -316,6 +317,7 @@ export async function checkout(input: CheckoutValues): Promise<ActionResult<{ or
         customer: { name: user.name, email: user.email },
         item: { id: plan.id, name: `JagaLive ${plan.name} (${cycle === "YEARLY" ? "tahunan" : "bulanan"})` },
       });
+      await prisma.transaction.update({ where: { id: transaction.id }, data: { snapToken: snap.token } });
       refreshDashboard();
       return { ok: true, orderId: transaction.orderId, snap: { token: snap.token, clientKey: config.clientKey, snapJsUrl: config.snapJsUrl } };
     } catch (error) {
@@ -344,10 +346,12 @@ export async function confirmPayment(orderId: string): Promise<ActionResult<{ ou
   if (!id.success) return fail("Nomor order tidak valid.");
   const tx = await prisma.transaction.findFirst({ where: { orderId: id.data, userId: user.id }, select: { status: true } });
   if (!tx) return fail("Transaksi tidak ditemukan.");
-  if (tx.status !== "PENDING") return { ok: true, outcome: tx.status === "PAID" ? "PAID" : "FAILED" };
+  if (tx.status === "PAID" || tx.status === "REFUNDED") return { ok: true, outcome: tx.status === "PAID" ? "PAID" : "FAILED" };
 
+  // Order yang tercatat gagal diperiksa ulang: pembayar bisa berhasil dengan metode lain pada order yang sama.
   const result = await settleOrder(id.data);
   if ("error" in result) {
+    if (tx.status === "FAILED") return { ok: true, outcome: "FAILED" };
     return fail(
       result.error === "amount-mismatch"
         ? "Jumlah pembayaran tidak cocok dengan tagihan. Hubungi admin."
@@ -356,6 +360,31 @@ export async function confirmPayment(orderId: string): Promise<ActionResult<{ ou
   }
   if (result.applied) refreshDashboard();
   return { ok: true, outcome: result.outcome };
+}
+
+/** Token Snap berlaku 24 jam; sesudahnya pembayaran harus dibuat ulang. */
+const SNAP_TOKEN_MS = 24 * 60 * 60_000;
+
+/** Lanjutkan pembayaran yang tertunda (popup Midtrans ditutup sebelum membayar). Hanya untuk order milik sendiri. */
+export async function resumePayment(orderId: string): Promise<ActionResult<{ snap: SnapPayload }>> {
+  const user = await requireOnboardedCreator();
+  const id = z.string().min(5).max(64).safeParse(orderId);
+  if (!id.success) return fail("Nomor order tidak valid.");
+  const tx = await prisma.transaction.findFirst({
+    where: { orderId: id.data, userId: user.id, status: "PENDING" },
+    select: { orderId: true, snapToken: true, createdAt: true },
+  });
+  if (!tx) return fail("Transaksi ini tidak sedang menunggu pembayaran.");
+  let config;
+  try {
+    config = midtransConfig();
+  } catch (error) {
+    return fail(error instanceof MidtransError ? error.message : "Konfigurasi Midtrans tidak valid.");
+  }
+  if (!config || !tx.snapToken || Date.now() - tx.createdAt.getTime() > SNAP_TOKEN_MS) {
+    return fail("Tautan pembayaran ini sudah kedaluwarsa. Buat pembayaran baru lewat tombol paket di atas.");
+  }
+  return { ok: true, snap: { token: tx.snapToken, clientKey: config.clientKey, snapJsUrl: config.snapJsUrl } };
 }
 
 /** Turun ke paket Free: berlaku langsung, pemakaian jam periode ini tetap dihitung. */
@@ -376,7 +405,7 @@ export async function downgradeToFree(): Promise<ActionResult> {
   await prisma.subscription.upsert({
     where: { userId: user.id },
     create: { userId: user.id, planId: free.id, status: "ACTIVE", billingCycle: "MONTHLY", currentPeriodStart: now, currentPeriodEnd: periodEnd(now, "MONTHLY") },
-    update: { planId: free.id, status: "ACTIVE", billingCycle: "MONTHLY", currentPeriodStart: now, currentPeriodEnd: periodEnd(now, "MONTHLY"), ...churn },
+    update: { planId: free.id, status: "ACTIVE", billingCycle: "MONTHLY", currentPeriodStart: now, currentPeriodEnd: periodEnd(now, "MONTHLY"), quotaResetAt: null, ...churn },
   });
   refreshDashboard();
   return OK;

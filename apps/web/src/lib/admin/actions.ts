@@ -1,6 +1,6 @@
 "use server";
 
-import { analyze, ruleImpact, ruleImpactError, validateRule, type Rule } from "@jagalive/detection";
+import { allowTooBroad, analyze, ruleImpact, ruleImpactError, validateRule, type Rule } from "@jagalive/detection";
 import { prisma } from "@jagalive/db";
 import { effectiveRules, regexPerformanceIssue } from "@jagalive/engine";
 import { DEMO_ACCOUNTS, SENSITIVITIES, type Sensitivity } from "@jagalive/shared";
@@ -8,6 +8,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { requireAdmin } from "@/lib/auth/dal";
+import { isDemoAdmin } from "@/lib/auth/demo";
 import { periodEnd } from "@/lib/billing/gateway";
 import { getActiveRules, invalidateRulesCache } from "@/lib/detection/rules-store";
 import { endSession } from "@/lib/live/engine";
@@ -42,6 +43,14 @@ const isUniqueViolation = (error: unknown) => (error as { code?: string }).code 
  */
 const DEMO_USER_IDS = new Set<string>(Object.values(DEMO_ACCOUNTS).map((account) => account.id));
 const isProtectedDemoUser = (userId: string) => process.env.DEMO_MODE === "true" && DEMO_USER_IDS.has(userId);
+const REAL_PROTECTED = "Akun asli tidak bisa ditindak oleh admin demo. Masuk sebagai admin sungguhan untuk melakukannya.";
+
+/** Admin demo (bisa dipakai siapa saja) tidak boleh menindak akun asli yang masuk lewat Google. */
+async function blockedForDemo(adminId: string, userId: string): Promise<boolean> {
+  if (!isDemoAdmin(adminId)) return false;
+  return (await prisma.user.count({ where: { id: userId, googleId: { not: null } } })) > 0;
+}
+
 const DEMO_PROTECTED = "Akun demo dilindungi selama mode demo supaya tetap bisa dipakai semua pengunjung. Coba pada akun kreator lain.";
 
 /**
@@ -61,9 +70,28 @@ async function checkRuleChange(candidate: Rule & { isActive: boolean }, replacin
     select: { id: true, pattern: true, type: true, effect: true, weight: true, note: true },
     orderBy: { createdAt: "asc" },
   });
+  const broad = allowTooBroad({ ...candidate, pattern });
+  if (broad) return broad;
   const next = { pattern, type: candidate.type, effect: candidate.effect ?? "BLOCK", weight: candidate.weight, note: null };
   const others = rows.filter((row) => row.id !== replacingId);
   return ruleImpactError(ruleImpact(effectiveRules(rows), effectiveRules([...others, next])));
+}
+
+/**
+ * Admin demo tidak boleh mematikan atau menghapus aturan blokir yang membuat contoh spam lolos: aturannya dipakai
+ * semua channel, termasuk milik akun asli.
+ */
+async function removalBlocked(adminId: string, ruleId: string): Promise<string | null> {
+  if (!isDemoAdmin(adminId)) return null;
+  const rows = await prisma.globalRule.findMany({
+    where: { isActive: true },
+    select: { id: true, pattern: true, type: true, effect: true, weight: true, note: true },
+    orderBy: { createdAt: "asc" },
+  });
+  const impact = ruleImpact(effectiveRules(rows), effectiveRules(rows.filter((row) => row.id !== ruleId)));
+  return impact.newlyMissedSpam.length > 0
+    ? `Aturan ini masih dipakai: tanpa aturan ini "${impact.newlyMissedSpam[0]}" akan lolos. Admin demo tidak bisa mematikannya.`
+    : null;
 }
 
 // ───────────────────────────── Pengguna ─────────────────────────────
@@ -74,6 +102,7 @@ export async function setUserStatus(userId: string, status: "ACTIVE" | "SUSPENDE
   if (!id.success || !z.enum(["ACTIVE", "SUSPENDED"]).safeParse(status).success) return fail("Permintaan tidak valid.");
   if (id.data === admin.id) return fail("Kamu tidak bisa mengubah status akunmu sendiri.");
   if (isProtectedDemoUser(id.data)) return fail(DEMO_PROTECTED);
+  if (await blockedForDemo(admin.id, id.data)) return fail(REAL_PROTECTED);
 
   const user = await prisma.user.findUnique({ where: { id: id.data }, select: { id: true, role: true, status: true, email: true } });
   if (!user) return fail("Pengguna tidak ditemukan.");
@@ -97,6 +126,7 @@ export async function changeUserPlan(userId: string, planId: string): Promise<Ad
   const pid = idSchema.safeParse(planId);
   if (!uid.success || !pid.success) return fail("Permintaan tidak valid.");
   if (isProtectedDemoUser(uid.data)) return fail(DEMO_PROTECTED);
+  if (await blockedForDemo(admin.id, uid.data)) return fail(REAL_PROTECTED);
 
   const [user, plan] = await Promise.all([
     prisma.user.findUnique({ where: { id: uid.data }, select: { id: true, role: true, subscription: { select: { plan: { select: { name: true } } } } } }),
@@ -108,11 +138,11 @@ export async function changeUserPlan(userId: string, planId: string): Promise<Ad
   if (from === plan.name) return fail(`Pengguna sudah memakai paket ${plan.name}.`);
 
   const now = new Date();
-  const period = { status: "ACTIVE" as const, currentPeriodStart: now, currentPeriodEnd: periodEnd(now, "MONTHLY"), liveSecondsUsed: 0, lapsedAt: null, lapsedFromPlan: null };
+  const period = { status: "ACTIVE" as const, currentPeriodStart: now, currentPeriodEnd: periodEnd(now, "MONTHLY"), liveSecondsUsed: 0, quotaResetAt: null, lapsedAt: null, lapsedFromPlan: null };
   await prisma.subscription.upsert({
     where: { userId: user.id },
     create: { userId: user.id, planId: plan.id, billingCycle: "MONTHLY", ...period },
-    update: { planId: plan.id, ...period },
+    update: { planId: plan.id, billingCycle: "MONTHLY", ...period },
   });
   await logAudit(admin.id, "user.change-plan", user.id, { from, to: plan.name, note: "Diubah manual oleh admin" });
   refresh();
@@ -202,6 +232,7 @@ export async function refundTransaction(transactionId: string, reason: string): 
 
   const tx = await prisma.transaction.findUnique({ where: { id: id.data } });
   if (!tx) return fail("Transaksi tidak ditemukan.");
+  if (await blockedForDemo(admin.id, tx.userId)) return fail(REAL_PROTECTED);
   if (tx.status !== "PAID") return fail("Hanya transaksi berstatus Lunas yang bisa di-refund.");
 
   const claimed = await prisma.transaction.updateMany({ where: { id: tx.id, status: "PAID" }, data: { status: "REFUNDED", refundedAt: new Date() } });
@@ -274,6 +305,11 @@ export async function setRuleActive(ruleId: string, isActive: boolean): Promise<
     if (invalid) return fail(invalid);
   }
 
+  if (!isActive && rule.isActive) {
+    const blocked = await removalBlocked(admin.id, rule.id);
+    if (blocked) return fail(blocked);
+  }
+
   await prisma.globalRule.update({ where: { id: rule.id }, data: { isActive: !!isActive } });
   await logAudit(admin.id, isActive ? "rule.enable" : "rule.disable", rule.pattern, { type: rule.type });
   invalidateRulesCache();
@@ -287,6 +323,9 @@ export async function deleteRule(ruleId: string): Promise<AdminResult> {
   if (!id.success) return fail("Aturan tidak ditemukan.");
   const rule = await prisma.globalRule.findUnique({ where: { id: id.data } });
   if (!rule) return fail("Aturan tidak ditemukan.");
+
+  const blocked = rule.isActive ? await removalBlocked(admin.id, rule.id) : null;
+  if (blocked) return fail(blocked);
 
   await prisma.globalRule.delete({ where: { id: rule.id } });
   await logAudit(admin.id, "rule.delete", rule.pattern, { type: rule.type });
@@ -304,15 +343,21 @@ export async function deleteRule(ruleId: string): Promise<AdminResult> {
 export async function approveFalsePositive(logId: string, allowPhrase: string): Promise<AdminResult> {
   const admin = await requireAdmin();
   const id = idSchema.safeParse(logId);
-  const phrase = allowPhrase.trim();
+  const parsedPhrase = z.string().trim().max(300, "Frasa maksimal 300 karakter.").safeParse(allowPhrase);
   if (!id.success) return fail("Laporan tidak ditemukan.");
+  if (!parsedPhrase.success) return fail(parsedPhrase.error.issues[0]?.message ?? "Frasa tidak valid.");
+  const phrase = parsedPhrase.data;
 
   const log = await prisma.moderationLog.findUnique({ where: { id: id.data } });
   if (!log || log.fpStatus !== "PENDING") return fail("Laporan tidak ditemukan atau sudah ditinjau.");
 
   if (phrase) {
     const rule = { pattern: phrase, type: "KEYWORD" as const };
-    const existingRule = await prisma.globalRule.findUnique({ where: { pattern_type: rule }, select: { id: true } });
+    const existingRule = await prisma.globalRule.findUnique({ where: { pattern_type: rule }, select: { id: true, effect: true } });
+    // Aturan blokir dengan pola yang sama tidak boleh diam-diam berubah menjadi pengecualian.
+    if (existingRule?.effect === "BLOCK") {
+      return fail(`"${phrase}" adalah aturan blokir. Pakai frasa yang lebih spesifik, mis. "${phrase} inventory".`);
+    }
     const invalid =
       validateRule(rule) ?? (await checkRuleChange({ ...rule, effect: "ALLOW", weight: 1, isActive: true }, existingRule?.id));
     if (invalid) return fail(invalid);
@@ -387,6 +432,7 @@ export async function approvePayout(payoutId: string): Promise<AdminResult> {
   if (!id.success) return fail("Penarikan tidak ditemukan.");
   const payout = await prisma.payout.findUnique({ where: { id: id.data }, include: { user: { select: { email: true } } } });
   if (!payout) return fail("Penarikan tidak ditemukan.");
+  if (await blockedForDemo(admin.id, payout.userId)) return fail(REAL_PROTECTED);
   const claimed = await prisma.payout.updateMany({ where: { id: payout.id, status: "REQUESTED" }, data: { status: "COMPLETED", processedAt: new Date() } });
   if (claimed.count === 0) return fail("Penarikan sudah diproses.");
   await logAudit(admin.id, "payout.approve", payout.user.email, { amount: payout.amount, fee: payout.fee, destination: payout.destination });
@@ -403,6 +449,7 @@ export async function rejectPayout(payoutId: string, reason: string): Promise<Ad
   if (!why.success) return fail(why.error.issues[0]?.message ?? "Alasan tidak valid.");
   const payout = await prisma.payout.findUnique({ where: { id: id.data }, include: { user: { select: { email: true } } } });
   if (!payout) return fail("Penarikan tidak ditemukan.");
+  if (await blockedForDemo(admin.id, payout.userId)) return fail(REAL_PROTECTED);
   const claimed = await prisma.payout.updateMany({
     where: { id: payout.id, status: "REQUESTED" },
     data: { status: "REJECTED", processedAt: new Date(), note: why.data },

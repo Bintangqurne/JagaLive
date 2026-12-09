@@ -27,7 +27,7 @@ const rupiah = (min: number, label: string) =>
   z
     .number({ error: `${label} harus berupa angka.` })
     .int(`${label} harus bilangan bulat.`)
-    .min(min, `${label} minimal Rp${min.toLocaleString("id-ID")}.`)
+    .min(min, `${label} tidak boleh kurang dari Rp${min.toLocaleString("id-ID")}.`)
     .max(MAX_DONATION, `${label} maksimal Rp${MAX_DONATION.toLocaleString("id-ID")}.`);
 
 /** Pengaturan halaman donasi milik kreator. */
@@ -49,7 +49,7 @@ export const createDonationSchema = z.object({
   slug: z.string().trim().min(3).max(30),
   donorName: z.string().trim().min(1, "Nama wajib diisi.").max(40, "Nama maksimal 40 karakter."),
   donorEmail: z.union([z.literal(""), z.string().trim().email("Email tidak valid.").max(120)]),
-  amount: z.number({ error: "Nominal harus berupa angka." }).int("Nominal harus bilangan bulat.").min(MIN_DONATION_FLOOR).max(MAX_DONATION, `Nominal maksimal Rp${MAX_DONATION.toLocaleString("id-ID")}.`),
+  amount: z.number("Nominal harus berupa angka.").int("Nominal harus bilangan bulat.").min(MIN_DONATION_FLOOR, `Nominal minimal Rp${MIN_DONATION_FLOOR.toLocaleString("id-ID")}.`).max(MAX_DONATION, `Nominal maksimal Rp${MAX_DONATION.toLocaleString("id-ID")}.`),
   message: z.string().trim().max(MAX_MESSAGE_LENGTH, `Pesan maksimal ${MAX_MESSAGE_LENGTH} karakter.`),
 });
 export type CreateDonationValues = z.infer<typeof createDonationSchema>;

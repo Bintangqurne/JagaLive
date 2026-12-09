@@ -149,7 +149,7 @@ npm run worker -- --email raka@example.com --once --min-interval 1000
 
 ## Batasan versi ini
 
-- Satu worker untuk satu akun JagaLive; jalankan di komputer kamu. Belum ada antrean/penjadwal untuk banyak channel sekaligus, dan login web masih login demo (belum Google OAuth).
+- Satu proses worker menangani semua channel yang terhubung lewat dashboard; jalankan di komputer kamu. Semua channel berbagi satu kuota harian proyek Google Cloud.
 - Pesan yang sudah dihapus tidak bisa dikembalikan (YouTube tidak menyediakannya); Undo hanya mencabut timeout/ban.
 - Membaca chat memakai polling. YouTube menyarankan `liveChatMessages.streamList` (streaming) untuk menghemat kuota; itu langkah berikutnya bila worker dipakai lama.
 - Penghitungan kuota worker adalah perkiraan dari sisi worker.

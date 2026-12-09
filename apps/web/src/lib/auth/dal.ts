@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 
+import { demoAdminEnabled, isDemoAdmin } from "./demo";
 import { decryptSession, SESSION_COOKIE, type SessionRole } from "./session-core";
 
 /**
@@ -46,6 +47,8 @@ export const getAuthState = cache(
       },
     });
     if (!user) return { user: null, failure: null };
+    // Login admin demo ditutup (DEMO_MODE/DEMO_ADMIN): sesi lamanya ikut tidak berlaku.
+    if (isDemoAdmin(user.id) && !demoAdminEnabled()) return { user: null, failure: null };
     if (user.status !== "ACTIVE") return { user: null, failure: "suspended" };
 
     return {

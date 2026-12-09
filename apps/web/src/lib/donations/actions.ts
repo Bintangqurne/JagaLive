@@ -8,6 +8,8 @@ import { z } from "zod";
 import { requireOnboardedCreator } from "@/lib/auth/dal";
 import { createSnapTransaction, midtransConfig, MidtransError, type PaymentOutcome } from "@/lib/billing/midtrans";
 import { settleOrder } from "@/lib/billing/settle";
+import { clientIp } from "@/lib/client-ip";
+import { rateLimit } from "@/lib/rate-limit";
 import type { SnapPayload } from "@/lib/billing/snap-client";
 
 import { SMALL_DONATION_LIMIT, SMALL_DONATION_PAYMENTS } from "./balance";
@@ -58,9 +60,11 @@ function allowOrder(key: string, now = Date.now()): boolean {
   return true;
 }
 
+/** Batas order per halaman kreator (semua pengunjung digabung), supaya memalsukan alamat IP tidak membuka batas. */
+const PAGE_LIMIT = { max: 120, windowMs: ORDER_WINDOW_MS };
+
 async function clientKey(): Promise<string> {
-  const h = await headers();
-  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "local";
+  return clientIp(await headers());
 }
 
 /**
@@ -72,7 +76,9 @@ export async function createDonation(input: CreateDonationValues): Promise<Donat
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Data donasi tidak valid.");
   const { slug, donorName, donorEmail, amount, message } = parsed.data;
 
-  if (!allowOrder(await clientKey())) return fail("Terlalu banyak percobaan donasi. Coba lagi beberapa menit lagi.");
+  if (!allowOrder(await clientKey()) || !rateLimit(`donasi:${slug.toLowerCase()}`, PAGE_LIMIT).allowed) {
+    return fail("Terlalu banyak percobaan donasi. Coba lagi beberapa menit lagi.");
+  }
 
   const page = await prisma.donationPage.findUnique({ where: { slug }, omit: { customSound: true }, include: { user: { select: { status: true } } } });
   if (!page || !page.isActive || page.user.status !== "ACTIVE") return fail("Halaman donasi tidak ditemukan atau sedang tidak aktif.");
@@ -126,10 +132,12 @@ export async function confirmDonation(orderId: string): Promise<DonationActionRe
   if (!id.success) return fail("Nomor order tidak valid.");
   const donation = await prisma.donation.findUnique({ where: { orderId: id.data }, select: { status: true } });
   if (!donation) return fail("Donasi tidak ditemukan.");
-  if (donation.status !== "PENDING") return { ok: true, outcome: donation.status === "PAID" ? "PAID" : "FAILED" };
+  if (donation.status === "PAID") return { ok: true, outcome: "PAID" };
 
+  // Donasi yang tercatat gagal diperiksa ulang: pembayar bisa berhasil dengan metode lain pada order yang sama.
   const result = await settleOrder(id.data);
   if ("error" in result) {
+    if (donation.status === "FAILED") return { ok: true, outcome: "FAILED" };
     return fail(result.error === "amount-mismatch" ? "Jumlah pembayaran tidak cocok. Hubungi kreator." : "Belum bisa memastikan status pembayaran. Coba lagi sebentar lagi.");
   }
   if (result.applied) refresh();

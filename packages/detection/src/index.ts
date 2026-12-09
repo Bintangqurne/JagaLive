@@ -4,7 +4,7 @@ export type { ClassifierOptions } from "./classifier";
 export { DEFAULT_GLOBAL_RULES } from "./default-rules";
 export { normalizeVariants, foldUnicode, MAX_MESSAGE_LENGTH } from "./normalize";
 export { regexSafetyIssue, validateRule } from "./rules";
-export { RULE_IMPACT_LIMIT, ruleImpact, ruleImpactError } from "./rule-impact";
+export { allowTooBroad, RULE_IMPACT_LIMIT, ruleImpact, ruleImpactError } from "./rule-impact";
 export type { RuleImpact } from "./rule-impact";
 export { BRAND_COMPARISON_STRENGTH, BRAND_DISPARAGE_STRENGTH } from "./brand";
 export { DEFAULT_FLOOD_OPTIONS, FloodTracker, floodKey } from "./flood";

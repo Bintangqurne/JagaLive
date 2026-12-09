@@ -7,12 +7,18 @@ export interface CompiledKeyword {
   pattern: string;
   /** Bentuk terlipat dan dipadatkan (tanpa spasi/simbol, huruf berulang jadi satu). */
   sq: string;
+  /** Kata-kata penyusun frasa; kosong bila pola hanya satu kata. */
+  words: string[];
   mode: KeywordMode;
 }
 
 export function compileKeyword(pattern: string, mode: KeywordMode): CompiledKeyword | null {
   const sq = squeeze(foldUnicode(pattern).replace(/[^a-z0-9]/g, ""));
-  return sq.length >= 2 ? { pattern, sq, mode } : null;
+  const parts = foldUnicode(pattern)
+    .split(/\s+/)
+    .map((word) => squeeze(word.replace(/[^a-z0-9]/g, "")))
+    .filter(Boolean);
+  return sq.length >= 2 ? { pattern, sq, words: parts.length > 1 ? parts : [], mode } : null;
 }
 
 /** Kata berpanjang pendek hanya cocok sebagai token utuh (opsional diikuti angka, mis. "slot88"). */
@@ -37,8 +43,14 @@ function matchesBounded(tokens: readonly string[], sq: string): boolean {
   });
 }
 
+/** Frasa pendek ("hari ini") cocok bila kata-katanya muncul berurutan sebagai token utuh. */
+function matchesPhrase(tokens: readonly string[], words: readonly string[]): boolean {
+  return tokens.some((_, start) => words.every((word, offset) => tokens[start + offset] === word));
+}
+
 export function keywordMatches(keyword: CompiledKeyword, variant: NormalizedVariant): boolean {
-  const { sq, mode } = keyword;
+  const { sq, words, mode } = keyword;
+  if (words.length > 0 && matchesPhrase(variant.tokens, words)) return true;
   const substringFrom = mode === "channel" ? 5 : 7;
   if (sq.length >= substringFrom) return variant.compact.includes(sq);
   if (mode === "global" && sq.length >= 5) return matchesBounded(variant.tokens, sq);

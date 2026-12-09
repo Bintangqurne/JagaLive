@@ -17,6 +17,8 @@ const DAY_MS = 86_400_000;
 
 export interface QuotaInfo {
   planName: string;
+  /** Paket berbayar (bukan Free). */
+  isPaid: boolean;
   status: string;
   cycle: "MONTHLY" | "YEARLY";
   periodStart: string | null;
@@ -35,6 +37,7 @@ export const getQuota = cache(async (userId: string): Promise<QuotaInfo> => {
   const plan = subscription?.plan ?? FREE_PLAN;
   return {
     planName: plan.name,
+    isPaid: plan.priceMonthly > 0,
     status: subscription?.status ?? "ACTIVE",
     cycle: subscription?.billingCycle ?? "MONTHLY",
     periodStart: subscription?.currentPeriodStart.toISOString() ?? null,

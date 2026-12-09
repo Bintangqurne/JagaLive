@@ -29,9 +29,9 @@ function describeWorker(status: BotStatus): string {
     case "ERROR":
       return `Bot berhenti: ${status.detail ?? "terjadi masalah"}.`;
     case "OFFLINE":
-      return "Worker tidak berjalan. Jalankan npm run worker di komputer yang terhubung ke YouTube.";
+      return "Layanan bot sedang offline, jadi live chat belum bisa dipantau. Live Simulasi tetap bisa dipakai.";
     case "NEVER":
-      return "Bot belum pernah dijalankan untuk channel ini. Ikuti panduan apps/worker/README.md untuk menghubungkan YouTube.";
+      return "Bot belum pernah berjalan untuk channel ini. Nyalakan bot sebelum live pertamamu.";
   }
 }
 

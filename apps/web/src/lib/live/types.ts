@@ -60,7 +60,8 @@ export type EndReason =
   | "api-quota"
   | "stopped"
   | "suspended"
-  | "disconnected";
+  | "disconnected"
+  | "bot-off";
 
 export type LiveMode = "simulation" | "youtube";
 

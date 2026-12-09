@@ -1,7 +1,7 @@
 "use client";
 
-import { formatRupiah, PLAN_DEFINITIONS } from "@jagalive/shared";
-import { CheckCircle2, Check, Loader2, X } from "lucide-react";
+import { addMonths, daysLeft, formatRupiah, PLAN_DEFINITIONS } from "@jagalive/shared";
+import { AlertTriangle, CheckCircle2, Check, Loader2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
@@ -14,9 +14,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { checkout, confirmPayment, downgradeToFree } from "@/lib/dashboard/actions";
+import { checkout, confirmPayment, downgradeToFree, resumePayment } from "@/lib/dashboard/actions";
 import { formatDate } from "@/lib/dashboard/format";
-import { PAYMENT_METHODS, type PaymentMethodId } from "@/lib/billing/gateway";
+import { PAYMENT_METHODS, paymentMethodLabel, type PaymentMethodId } from "@/lib/billing/gateway";
 import { openSnap } from "@/lib/billing/snap-client";
 import { cn } from "@/lib/utils";
 
@@ -51,6 +51,8 @@ interface BillingPanelProps {
   plans: BillingPlan[];
   currentPlanName: string;
   currentCycle: Cycle;
+  /** Akhir periode paket berbayar yang masih berjalan (ISO); null bila Free atau sudah lewat. */
+  paidUntil: string | null;
   transactions: BillingTransaction[];
   /** midtrans = pembayaran lewat Midtrans Sandbox (popup Snap); simulated = simulasi lokal. */
   gateway: "midtrans" | "simulated";
@@ -70,7 +72,7 @@ const price = (plan: BillingPlan, cycle: Cycle) => (cycle === "YEARLY" ? plan.pr
 function planFeatures(plan: BillingPlan): { text: string; included: boolean }[] {
   return [
     { text: plan.liveHoursQuota === null ? "Jam live tanpa batas" : `${plan.liveHoursQuota} jam live per bulan`, included: true },
-    { text: `${plan.maxChannels} channel`, included: true },
+    { text: "1 channel", included: true },
     { text: "Deteksi berbasis AI", included: plan.aiDetection },
     { text: `Riwayat log ${plan.logRetentionDays} hari`, included: true },
     { text: "Analitik lanjutan", included: plan.analytics },
@@ -78,7 +80,7 @@ function planFeatures(plan: BillingPlan): { text: string; included: boolean }[] 
   ];
 }
 
-export function BillingPanel({ plans, currentPlanName, currentCycle, transactions, gateway }: BillingPanelProps) {
+export function BillingPanel({ plans, currentPlanName, currentCycle, paidUntil, transactions, gateway }: BillingPanelProps) {
   const router = useRouter();
   const [cycle, setCycle] = React.useState<Cycle>(currentCycle);
   const [selected, setSelected] = React.useState<BillingPlan | null>(null);
@@ -86,6 +88,26 @@ export function BillingPanel({ plans, currentPlanName, currentCycle, transaction
   const [paid, setPaid] = React.useState<{ orderId: string; planName: string; cycle: Cycle } | null>(null);
   const [downgradeOpen, setDowngradeOpen] = React.useState(false);
   const [pending, startTransition] = React.useTransition();
+
+  const remainingDays = paidUntil ? daysLeft(new Date(paidUntil), new Date()) : 0;
+
+  /** Buka lagi popup Midtrans untuk transaksi yang belum dibayar. */
+  function resume(t: BillingTransaction) {
+    startTransition(async () => {
+      const result = await resumePayment(t.orderId);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      try {
+        const outcome = await openSnap(result.snap);
+        if (outcome === "error") toast.error("Pembayaran ditolak. Coba metode lain.");
+        await confirm(t.orderId, { name: t.planName, cycle: t.cycle });
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Gagal membuka pembayaran.");
+      }
+    });
+  }
 
   function openCheckout(plan: BillingPlan) {
     setMethod("QRIS");
@@ -245,12 +267,17 @@ export function BillingPanel({ plans, currentPlanName, currentCycle, transaction
                       {t.planName} · {t.cycle === "YEARLY" ? "Tahunan" : "Bulanan"}
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
-                      {PAYMENT_METHODS.find((m) => m.id === t.method)?.label ?? t.method ?? "—"}
+                      {paymentMethodLabel(t.method)}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{formatRupiah(t.amount)}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <Badge className={STATUS_BADGE[t.status].className}>{STATUS_BADGE[t.status].label}</Badge>
+                        {t.status === "PENDING" && gateway === "midtrans" ? (
+                          <Button variant="link" size="sm" className="h-auto p-0 text-xs" disabled={pending} data-testid="resume-payment" onClick={() => resume(t)}>
+                            Lanjut bayar
+                          </Button>
+                        ) : null}
                         {t.status === "PENDING" && gateway === "midtrans" ? (
                           <Button
                             variant="link"
@@ -309,6 +336,21 @@ export function BillingPanel({ plans, currentPlanName, currentCycle, transaction
                 </span>
                 <span className="text-lg font-semibold tabular-nums">{formatRupiah(price(selected, cycle))}</span>
               </div>
+              {remainingDays > 0 && selected.name === currentPlanName ? (
+                <p className="text-muted-foreground text-xs" data-testid="renew-note">
+                  Masa aktif ditambah dari akhir periode sekarang, menjadi sampai{" "}
+                  {formatDate(addMonths(new Date(paidUntil!), cycle === "YEARLY" ? 12 : 1).toISOString())}. Kuota jam live direset hari ini.
+                </p>
+              ) : null}
+              {remainingDays > 0 && selected.name !== currentPlanName ? (
+                <p className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs" data-testid="switch-warning">
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-500" aria-hidden="true" />
+                  <span>
+                    Paket {currentPlanName} masih aktif {remainingDays} hari lagi (sampai {formatDate(paidUntil!)}). Paket {selected.name} berlaku begitu dibayar
+                    dan sisa {remainingDays} hari itu hangus tanpa pengembalian dana.
+                  </span>
+                </p>
+              ) : null}
               {gateway === "simulated" ? (
                 <RadioGroup value={method} onValueChange={(v) => setMethod(v as PaymentMethodId)} className="gap-2">
                   {PAYMENT_METHODS.map((m) => (
@@ -352,7 +394,7 @@ export function BillingPanel({ plans, currentPlanName, currentCycle, transaction
         open={downgradeOpen}
         onOpenChange={setDowngradeOpen}
         title="Turun ke paket Free?"
-        desc={`Fitur berbayar hilang, kuota jam live mengikuti paket Free (${FREE_PLAN.liveHoursQuota} jam per bulan), dan biaya donasi kembali ${FREE_PLAN.donationFeePercent}%. Pemakaian periode ini tetap dihitung. Tidak ada pengembalian dana pada simulasi ini.`}
+        desc={`Fitur berbayar hilang, kuota jam live mengikuti paket Free (${FREE_PLAN.liveHoursQuota} jam per bulan), dan biaya donasi kembali ${FREE_PLAN.donationFeePercent}%. Pemakaian periode ini tetap dihitung.${remainingDays > 0 ? ` Berlaku sekarang juga: sisa ${remainingDays} hari paket ${currentPlanName} (sampai ${formatDate(paidUntil!)}) hangus tanpa pengembalian dana.` : ""}`}
         confirmText="Turun ke Free"
         destructive
         isLoading={pending}

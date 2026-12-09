@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatDate } from "@/lib/dashboard/format";
+import { formatDateTime } from "@/lib/dashboard/format";
 import { replayDonation } from "@/lib/donations/actions";
 
 export interface DonationRow {
@@ -69,7 +69,7 @@ export function DonationsTable({ rows }: { rows: DonationRow[] }) {
             <TableBody data-testid="donation-rows">
               {rows.map((row) => (
                 <TableRow key={row.id}>
-                  <TableCell className="whitespace-nowrap">{formatDate(row.createdAt)}</TableCell>
+                  <TableCell className="whitespace-nowrap">{formatDateTime(row.createdAt)}</TableCell>
                   <TableCell>
                     {row.donorName}
                     {row.isTest ? <Badge variant="outline" className="ms-2 text-xs">uji</Badge> : null}

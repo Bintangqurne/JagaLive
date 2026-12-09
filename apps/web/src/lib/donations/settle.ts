@@ -13,12 +13,13 @@ export interface DonationSettleResult {
 
 /**
  * Tandai donasi LUNAS: pesan diperiksa mesin anti-judol, lalu alert dijadwalkan (`alertAt`). Idempoten: hanya satu
- * pemanggil yang mengubah PENDING → PAID (webhook dan konfirmasi dari browser bisa bersamaan).
+ * pemanggil yang mengubahnya menjadi PAID (webhook dan konfirmasi dari browser bisa bersamaan). Donasi yang sempat GAGAL
+ * tetap bisa lunas, mis. kartu ditolak lalu dibayar dengan metode lain pada nomor order yang sama.
  */
 export async function applyPaidDonation(orderId: string, paymentType?: string, now = new Date()): Promise<DonationSettleResult | null> {
   const donation = await prisma.donation.findUnique({ where: { orderId } });
   if (!donation) return null;
-  if (donation.status !== "PENDING") return { outcome: donation.status === "PAID" ? "PAID" : "FAILED", applied: false };
+  if (donation.status === "PAID") return { outcome: "PAID", applied: false };
 
   // Moderasi dihitung sebelum klaim; gagal moderasi tidak boleh menahan uang yang sudah masuk, jadi bila error
   // pesan disembunyikan (aman) dan kreator bisa meninjaunya.
@@ -32,7 +33,7 @@ export async function applyPaidDonation(orderId: string, paymentType?: string, n
   const platformFee = donation.isTest ? 0 : await platformFeeForRecipient(donation.recipientId, donation.amount);
 
   const claimed = await prisma.donation.updateMany({
-    where: { id: donation.id, status: "PENDING" },
+    where: { id: donation.id, status: { in: ["PENDING", "FAILED"] } },
     data: {
       status: "PAID",
       platformFee,

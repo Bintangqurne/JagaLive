@@ -65,6 +65,7 @@ const END_COPY: Record<EndReason, string> = {
   stopped: "Worker dimatikan, jadi pemantauan berhenti.",
   suspended: "Akun disuspend, jadi pemantauan dihentikan.",
   disconnected: "Channel diputuskan, jadi pemantauan dihentikan.",
+  "bot-off": "Bot dimatikan, jadi pemantauan dihentikan. Nyalakan bot lagi untuk melanjutkan siaran yang sama.",
 };
 
 /** Status pengiriman tindakan ke YouTube (hanya siaran sungguhan). */
@@ -263,6 +264,7 @@ export function LiveMonitor({
   initialStats,
   lastIndex,
   mode = "simulation",
+  botCard,
 }: {
   sessionId: string;
   title: string;
@@ -272,6 +274,8 @@ export function LiveMonitor({
   lastIndex: number;
   /** "youtube" = siaran sungguhan yang dipantau worker; tindakan dijalankan di YouTube. */
   mode?: LiveMode;
+  /** Kartu status bot; disembunyikan setelah sesi berakhir karena isinya sudah tidak berlaku. */
+  botCard?: React.ReactNode;
 }) {
   const youtube = mode === "youtube";
   const router = useRouter();
@@ -358,6 +362,7 @@ export function LiveMonitor({
 
   return (
     <div className="flex flex-col gap-4">
+      {live ? botCard : null}
       {/* Kepala sesi */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
@@ -404,7 +409,7 @@ export function LiveMonitor({
 
       {endedReason ? (
         <div role="status" className="bg-muted/50 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm">
-          <span>{END_COPY[endedReason]}</span>
+          <span>{END_COPY[endedReason] ?? "Sesi live berakhir."}</span>
           <Button type="button" size="sm" onClick={() => router.refresh()}>
             Lihat ringkasan
           </Button>
@@ -440,7 +445,7 @@ export function LiveMonitor({
           value={stats.spamDeleted}
           hint={
             stats.messagesChecked > 0
-              ? `${((stats.spamDeleted / stats.messagesChecked) * 100).toFixed(1)}% dari semua pesan`
+              ? `${((stats.spamDeleted / stats.messagesChecked) * 100).toLocaleString("id-ID", { maximumFractionDigits: 1 })}% dari semua pesan`
               : "Menunggu pesan pertama"
           }
           icon={Trash2}

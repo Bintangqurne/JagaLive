@@ -160,7 +160,7 @@ export function LogsTable({ rows, initialSessionId }: { rows: LogRow[]; initialS
       {
         accessorKey: "score",
         header: ({ column }) => <DataTableColumnHeader column={column} title="Skor" />,
-        cell: ({ row }) => <span className="tabular-nums">{row.original.score.toFixed(2)}</span>,
+        cell: ({ row }) => <span className="tabular-nums">{row.original.score.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>,
       },
       {
         id: "action",

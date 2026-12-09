@@ -1,5 +1,7 @@
 import "server-only";
 
+import { floodKey } from "@jagalive/detection";
+
 import { advanceSession, buildFeedItems, findActiveSession, findActiveYoutubeSession } from "@/lib/live/engine";
 import type { FeedItem } from "@/lib/live/types";
 import { youtubeFeedItems } from "@/lib/live/youtube";
@@ -28,6 +30,15 @@ export function isClean(item: Pick<FeedItem, "verdict">): boolean {
   return item.verdict === null || item.verdict.undone;
 }
 
+/**
+ * Saring feed untuk layar stream. Banjir baru terdeteksi setelah beberapa salinan, jadi begitu satu salinan ditindak,
+ * salinan sebelumnya yang sempat lolos ikut disembunyikan.
+ */
+export function cleanItems<T extends Pick<FeedItem, "verdict" | "text">>(items: readonly T[]): T[] {
+  const flooded = new Set(items.filter((i) => i.verdict && !i.verdict.undone && i.verdict.layer === "FLOOD").map((i) => floodKey(i.text)));
+  return items.filter((item) => isClean(item) && !(flooded.size > 0 && flooded.has(floodKey(item.text))));
+}
+
 const toMessage = (item: FeedItem): CleanChatMessage => ({ id: item.id, name: item.authorName, text: item.text, role: item.role ?? null, at: item.at });
 
 /**
@@ -39,7 +50,7 @@ export async function cleanChat(userId: string, limit = 20): Promise<CleanChat> 
   const youtube = await findActiveYoutubeSession(userId);
   if (youtube) {
     const items = await youtubeFeedItems(youtube.id, { last: limit * 3 });
-    return { live: true, messages: items.filter(isClean).slice(-limit).map(toMessage) };
+    return { live: true, messages: cleanItems(items).slice(-limit).map(toMessage) };
   }
 
   const simulation = await findActiveSession(userId);
@@ -48,7 +59,7 @@ export async function cleanChat(userId: string, limit = 20): Promise<CleanChat> 
     await advanceSession(simulation.id);
     const to = (await findActiveSession(userId))?.processedUntil ?? simulation.processedUntil;
     const items = await buildFeedItems(simulation, Math.max(0, to - limit * 3), to);
-    return { live: true, messages: items.filter(isClean).slice(-limit).map(toMessage) };
+    return { live: true, messages: cleanItems(items).slice(-limit).map(toMessage) };
   }
 
   return { live: false, messages: [] };

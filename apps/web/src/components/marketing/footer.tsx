@@ -53,7 +53,7 @@ const Footer = () => {
         <Logo className="mt-20 justify-center lg:mt-28" iconClassName="h-12 lg:h-16" />
 
         <h2 className="my-8 text-3xl font-semibold tracking-tight lg:my-6 lg:text-5xl">
-          Pasang sekali. <GlitchText text="Live tenang selamanya." className="text-gradient" />
+          Pasang sekali. <GlitchText text="Live tenang selamanya." className="text-gradient pb-[0.2em] mb-[-0.2em]" />
         </h2>
 
         <div className="mx-auto flex max-w-sm justify-center gap-4.5">

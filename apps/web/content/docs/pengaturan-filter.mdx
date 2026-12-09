@@ -24,14 +24,14 @@ Aksi bergantung pada riwayat pelanggaran user **di sesi live yang sama**. Bawaan
 
 ## Daftar kata
 
-- **Blacklist** menambah kata yang selalu dianggap spam di channelmu.
-- **Whitelist** mengecualikan kata, misalnya `slot inventory` untuk streamer game.
-- **Whitelist user** membuat moderator dan member setia tidak pernah disaring.
+- **Kata yang selalu dihapus** menambah kata yang selalu dianggap spam di channelmu.
+- **Kata yang dikecualikan** mengecualikan kata, misalnya `slot inventory` untuk streamer game.
+- **Pengguna dikecualikan** membuat moderator dan member setia tidak pernah disaring.
 
 ## Deteksi tambahan
 
 - **Periksa nama akun:** akun bernama promosi judol dengan bukti kuat (mis. `DEWA MAXWIN`, `Info WD Cepat`) ditindak walau isi pesannya tampak biasa. Nama dengan satu kata ambigu (mis. `Gacor Gaming`) tidak ditandai sendirian, karena bisa jadi penonton asli.
-- **Perlindungan banjir:** teks yang sama dari empat akun berbeda atau lebih dalam satu menit dianggap serangan bot, walau polanya belum ada di aturan. Dua atau tiga pesan pertama sebelum ambang tercapai masih lolos.
+- **Perlindungan banjir:** teks yang sama dari empat akun berbeda atau lebih dalam satu menit dianggap serangan bot, walau polanya belum ada di aturan. Dua atau tiga pesan pertama sebelum ambang tercapai tidak ikut dihapus di YouTube, tetapi disembunyikan dari overlay live chat bersih.
 - **Mode Darurat:** saat deteksi spam melonjak (12 dalam semenit), sensitivitas otomatis naik ke Ketat selama serangan dan bertahan 3 menit setelah deteksi terakhir, lalu kembali normal. Di Live Monitor muncul pita penanda. Mati secara bawaan karena sensitivitas Ketat menaikkan risiko salah hapus.
 - **Deteksi AI (paket Pro):** pesan abu-abu, yaitu yang sudah punya sedikit bukti dari aturan tetapi belum melewati ambang, dinilai ulang oleh penilai tambahan. Penilai ini tidak pernah menandai pesan yang sama sekali tanpa bukti lain.
 
@@ -43,4 +43,4 @@ Aktifkan **blokir semua tautan** jika chat-mu tidak pernah butuh tautan, atau **
 
 Dengan mode simulasi, JagaLive hanya **mencatat** apa yang akan ditindak (tanpa menghapus apa pun). Gunakan saat pertama kali mencoba atau setelah mengubah filter.
 
-<Callout>Pesan yang salah dihapus? Buka **Log Moderasi**, tekan **Undo**, lalu **Laporkan salah deteksi** agar kami memperbaiki polanya.</Callout>
+<Callout>Pesan yang salah dihapus? Buka **Log Moderasi**, pilih **Batalkan tindakan**, lalu **Laporkan salah deteksi** agar kami memperbaiki polanya.</Callout>

@@ -66,3 +66,37 @@ export function graceDaysLeft(periodEnd: Date, now: Date): number {
   const left = periodEnd.getTime() + GRACE_DAYS * DAY_MS - now.getTime();
   return Math.max(0, Math.ceil(left / DAY_MS));
 }
+
+export interface PaidPeriodInput {
+  /** Langganan sekarang; null bila belum ada. */
+  current: { samePlan: boolean; status: SubscriptionStatusName; start: Date; end: Date } | null;
+  cycle: "MONTHLY" | "YEARLY";
+}
+
+/**
+ * Periode setelah pembayaran. Perpanjangan paket yang sama menambah dari akhir periode yang masih berjalan, sehingga hari
+ * yang sudah dibayar tidak hangus. Paket lain (atau periode yang sudah lewat) mulai dari sekarang.
+ */
+export function paidPeriod({ current, cycle }: PaidPeriodInput, now: Date): { start: Date; end: Date } {
+  const months = cycle === "YEARLY" ? 12 : 1;
+  const running = current !== null && current.samePlan && current.end.getTime() > now.getTime() && (current.status === "ACTIVE" || current.status === "TRIAL");
+  return running ? { start: current.start, end: addMonths(current.end, months) } : { start: now, end: addMonths(now, months) };
+}
+
+/**
+ * Kuota jam live bersifat per bulan, juga untuk paket tahunan. Mengembalikan jadwal reset berikutnya bila reset sudah
+ * jatuh tempo di dalam periode yang masih berjalan, atau null.
+ */
+export function dueQuotaReset(sub: { quotaResetAt: Date | null; periodStart: Date; periodEnd: Date }, now: Date): Date | null {
+  if (now.getTime() >= sub.periodEnd.getTime()) return null;
+  const anchor = sub.quotaResetAt ?? addMonths(sub.periodStart, 1);
+  if (now.getTime() < anchor.getTime()) return null;
+  let months = 1;
+  while (addMonths(anchor, months).getTime() <= now.getTime()) months++;
+  return addMonths(anchor, months);
+}
+
+/** Hari tersisa (dibulatkan ke atas) sampai `end`; 0 bila sudah lewat. */
+export function daysLeft(end: Date, now: Date): number {
+  return Math.max(0, Math.ceil((end.getTime() - now.getTime()) / DAY_MS));
+}

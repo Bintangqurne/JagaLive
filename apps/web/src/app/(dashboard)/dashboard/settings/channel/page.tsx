@@ -7,7 +7,6 @@ import { ChannelPanel } from "@/components/dashboard/channel-panel";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { requireOnboardedCreator } from "@/lib/auth/dal";
 import { googleConfig } from "@/lib/auth/google";
-import { getEntitlements } from "@/lib/billing/entitlements";
 import { getChannel } from "@/lib/dashboard/queries";
 import { getBotStatus } from "@/lib/live/youtube";
 
@@ -25,9 +24,8 @@ const NOTICE: Record<string, { tone: "success" | "error"; text: string }> = {
 export default async function ChannelPage({ searchParams }: PageProps<"/dashboard/settings/channel">) {
   const user = await requireOnboardedCreator();
   const params = await searchParams;
-  const [channel, entitlements, bot, account] = await Promise.all([
+  const [channel, bot, account] = await Promise.all([
     getChannel(user.id),
-    getEntitlements(user.id),
     getBotStatus(user.id),
     prisma.user.findUnique({ where: { id: user.id }, select: { googleId: true, youtubeConnection: { select: { email: true } } } }),
   ]);
@@ -42,7 +40,7 @@ export default async function ChannelPage({ searchParams }: PageProps<"/dashboar
         title="Channel & Bot"
         description={
           <span data-testid="channel-limit">
-            Status koneksi bot moderator di channel YouTube-mu. Paket {entitlements.planName}: 1 dari {entitlements.maxChannels} channel terpakai.
+            Status koneksi bot moderator di channel YouTube-mu. Satu akun JagaLive menjaga satu channel.
           </span>
         }
       />

@@ -1,22 +1,22 @@
 import { analyze } from "@jagalive/detection";
 import { z } from "zod";
 
+import { clientIp } from "@/lib/client-ip";
 import { rateLimit } from "@/lib/rate-limit";
 
 const bodySchema = z.object({ message: z.string().trim().min(1).max(500) });
 
 const LIMIT = { max: 30, windowMs: 60_000 };
-
-function clientKey(request: Request): string {
-  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "anonim";
-}
+/** Batas semua pengunjung digabung, supaya memalsukan alamat IP tidak membuka batas. */
+const GLOBAL_LIMIT = { max: 600, windowMs: 60_000 };
 
 /**
  * Demo interaktif di landing page: menjalankan engine deteksi (sensitivitas NORMAL, aturan bawaan)
  * pada satu pesan. Tidak menyimpan apa pun.
  */
 export async function POST(request: Request) {
-  const limit = rateLimit(clientKey(request), LIMIT);
+  const own = rateLimit(`detect:${clientIp(request.headers)}`, LIMIT);
+  const limit = own.allowed ? rateLimit("detect:semua", GLOBAL_LIMIT) : own;
   if (!limit.allowed) {
     return Response.json(
       { error: "Terlalu banyak percobaan. Coba lagi sebentar lagi." },

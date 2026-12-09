@@ -55,5 +55,7 @@ export function StatsCard({ title, description, value, changePercent, comparison
 /** Persen perubahan dibulatkan; null bila periode sebelumnya kosong. */
 export function percentChange(current: number, previous: number): number | null {
   if (previous === 0) return null;
-  return Math.round(((current - previous) / previous) * 100);
+  const percent = Math.round(((current - previous) / previous) * 100);
+  // Masih ada isinya: jangan dibulatkan menjadi -100%.
+  return percent === -100 && current > 0 ? -99 : percent;
 }

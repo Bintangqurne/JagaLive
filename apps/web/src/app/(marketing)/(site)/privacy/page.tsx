@@ -24,15 +24,15 @@ const source = `
 
 ## Retensi
 
-Log moderasi dihapus otomatis sesuai masa retensi paket: 7 hari (Free), 90 hari (Pro), 365 hari (Business).
+Log moderasi hanya ditampilkan dan bisa diekspor selama masa simpan paket: 7 hari (Free), 90 hari (Pro), 365 hari (Business).
 
 ## Hak kamu
 
-Kamu dapat memutuskan koneksi channel, menghapus @JagaLiveBot dari daftar moderator, dan meminta penghapusan akun beserta seluruh datanya kapan saja.
+Kamu dapat memutuskan koneksi channel kapan saja lewat **Channel & Bot → Putuskan channel**; izin YouTube dicabut di Google dan dihapus dari JagaLive. Kamu juga dapat meminta tim JagaLive menghapus akunmu beserta seluruh datanya.
 
 ## Kontak
 
-Pertanyaan tentang privasi dapat dikirim ke tim JagaLive melalui halaman kontak di dashboard.
+Pertanyaan tentang privasi dapat disampaikan langsung ke tim pengembang JagaLive.
 `;
 
 export default function PrivacyPage() {

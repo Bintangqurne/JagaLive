@@ -1,20 +1,12 @@
-import { ImageIcon, Info } from "lucide-react";
+import { Info } from "lucide-react";
 import { MDXRemote } from "next-mdx-remote/rsc";
 import remarkGfm from "remark-gfm";
 
+import { StudioStep, type StudioStepId } from "@/components/studio-step";
 import { cn } from "@/lib/utils";
 
-function ScreenshotPlaceholder({ caption, className }: { caption: string; className?: string }) {
-  return (
-    <figure className={cn("not-prose my-6 max-w-2xl", className)}>
-      <div className="clip-corner bg-primary/5 text-muted-foreground border-primary/30 relative isolate flex aspect-video flex-col items-center justify-center gap-2 border border-dashed">
-        <div className="cyber-grid absolute inset-0 -z-10 opacity-70" aria-hidden="true" />
-        <ImageIcon className="text-primary/70 size-8" aria-hidden="true" />
-        <span className="font-mono text-xs tracking-widest uppercase">Placeholder screenshot</span>
-      </div>
-      <figcaption className="text-muted-foreground mt-2 text-center font-mono text-xs">{caption}</figcaption>
-    </figure>
-  );
+function DocStudioStep(props: { step: StudioStepId; caption: string }) {
+  return <StudioStep {...props} className="not-prose my-6 max-w-lg" />;
 }
 
 function Callout({ children }: { children: React.ReactNode }) {
@@ -26,7 +18,7 @@ function Callout({ children }: { children: React.ReactNode }) {
   );
 }
 
-const components = { ScreenshotPlaceholder, Callout };
+const components = { StudioStep: DocStudioStep, Callout };
 
 /** Merender isi MDX (dari content/) dengan gaya typography. */
 export function Mdx({ source, className }: { source: string; className?: string }) {

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_GLOBAL_RULES } from "./default-rules";
-import { ruleImpact, ruleImpactError } from "./rule-impact";
+import { analyze } from "./analyze";
+import { allowTooBroad, ruleImpact, ruleImpactError } from "./rule-impact";
 import { regexSafetyIssue, validateRule } from "./rules";
 import type { Rule } from "./types";
 
@@ -75,5 +76,37 @@ describe("ruleImpact", () => {
     const allow = [...base, { pattern: "slot inventory penuh", type: "KEYWORD", effect: "ALLOW", weight: 1 } satisfies Rule];
     expect(ruleImpactError(ruleImpact(base, block))).toBeNull();
     expect(ruleImpactError(ruleImpact(base, allow))).toBeNull();
+    expect(allowTooBroad({ pattern: "slot inventory", type: "KEYWORD", effect: "ALLOW", weight: 1 })).toBeNull();
+  });
+
+  it.each(["halo", "kak", "main", "daftar", "bonus", "hari ini"])("menolak kata blokir umum: %s", (pattern) => {
+    const after = [...base, { pattern, type: "KEYWORD", effect: "BLOCK", weight: 0.9 } satisfies Rule];
+    expect(ruleImpactError(ruleImpact(base, after))).toMatch(/contoh pesan wajar ikut terjaring/);
+  });
+
+  it.each(["slot", "gacor", "wd", "bonus", "rtp live"])("menolak pengecualian yang polanya muncul di contoh spam: %s", (pattern) => {
+    expect(allowTooBroad({ pattern, type: "KEYWORD", effect: "ALLOW", weight: 1 })).toMatch(/terlalu luas/);
+  });
+
+  it("hanya menilai pengecualian, bukan aturan blokir", () => {
+    expect(allowTooBroad({ pattern: "slot", type: "KEYWORD", effect: "BLOCK", weight: 1 })).toBeNull();
+  });
+});
+
+describe("huruf tiruan", () => {
+  it.each(["ѕⅼот ɡасог", "sl0t gɑcor hari ini", "ѕloт gacoг hari ini"])("mengenali %s", (text) => {
+    expect(analyze(text, { sensitivity: "NORMAL" }).isSpam).toBe(true);
+  });
+});
+
+describe("frasa kata kunci", () => {
+  const rules: readonly Rule[] = [{ pattern: "slot terpercaya", type: "KEYWORD", effect: "BLOCK", weight: 0.9 }];
+
+  it.each(["ayo ke slot terpercaya", "S L O T terpercaya", "slot  terpercaya!!"])("cocok walau huruf ujung-awal kata sama: %s", (text) => {
+    expect(analyze(text, { sensitivity: "NORMAL", rules }).isSpam).toBe(true);
+  });
+
+  it("tidak cocok bila katanya tidak berurutan", () => {
+    expect(analyze("slot inventory ini terpercaya", { sensitivity: "NORMAL", rules }).isSpam).toBe(false);
   });
 });

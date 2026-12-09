@@ -1,45 +1,46 @@
-﻿import { Info } from "lucide-react";
 import type { Metadata } from "next";
 
 import { AuditTable } from "@/components/admin/audit-table";
-import { TrafficChart } from "@/components/admin/charts";
+import { DetectionsChart } from "@/components/admin/charts";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { StatsCard } from "@/components/dashboard/stats-card";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAuditLogs } from "@/lib/admin/queries";
-import { SERVICES, SYSTEM_EVENTS, SYSTEM_METRICS, trafficSeries } from "@/lib/admin/system-demo";
+import { getSystemOverview, type ServiceState } from "@/lib/admin/system";
 import { requireAdmin } from "@/lib/auth/dal";
+import { formatDateTime } from "@/lib/dashboard/format";
 
 export const metadata: Metadata = { title: "Status Sistem" };
 
+const STATE_BADGE: Record<ServiceState, { label: string; className: string }> = {
+  ok: { label: "Normal", className: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" },
+  off: { label: "Tidak dipakai", className: "bg-secondary text-secondary-foreground" },
+  down: { label: "Mati", className: "bg-destructive/15 text-destructive" },
+};
+
 export default async function AdminSystemPage() {
   await requireAdmin();
-  const audit = await getAuditLogs(100);
+  const [system, audit] = await Promise.all([getSystemOverview(), getAuditLogs(100)]);
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Status Sistem" description="Kesehatan layanan dan jejak audit aktivitas admin." />
-
-      <div className="bg-muted/50 text-muted-foreground flex items-start gap-2 rounded-xl border px-4 py-3 text-sm" data-testid="system-dummy-note">
-        <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-        <span>Metrik dan status layanan di bawah ini adalah data contoh. Pemantauan infrastruktur sungguhan belum tersedia di versi demo. Log audit di bagian bawah adalah data asli.</span>
-      </div>
+      <PageHeader title="Status Sistem" description="Kesehatan layanan saat halaman dibuka dan jejak audit aktivitas admin." />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {SYSTEM_METRICS.map((m) => (
-          <StatsCard key={m.label} title={m.label} description="Data contoh." value={m.value} changePercent={null} hint="contoh" />
+        {system.metrics.map((m) => (
+          <StatsCard key={m.label} title={m.label} description={m.description} value={m.value} changePercent={null} hint={m.hint} />
         ))}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3 [&>*]:min-w-0">
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle className="text-lg">Lalu lintas 24 jam</CardTitle>
-            <CardDescription>Permintaan per jam. Puncaknya malam hari saat kreator live.</CardDescription>
+            <CardTitle className="text-lg">Spam terdeteksi 24 jam</CardTitle>
+            <CardDescription>Jumlah pesan yang ditindak per jam (WIB) di semua channel.</CardDescription>
           </CardHeader>
           <CardContent>
-            <TrafficChart data={trafficSeries()} />
+            <DetectionsChart data={system.hourly} />
           </CardContent>
         </Card>
 
@@ -47,18 +48,16 @@ export default async function AdminSystemPage() {
           <CardHeader>
             <CardTitle className="text-lg">Layanan</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
-            {SERVICES.map((s) => (
+          <CardContent className="space-y-3" data-testid="services">
+            {system.services.map((s) => (
               <div key={s.name} className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{s.name}</p>
-                  <p className="text-muted-foreground truncate text-xs">{s.description}</p>
+                  <p className="text-muted-foreground truncate text-xs" title={`${s.description} · ${s.detail}`}>
+                    {s.description} · {s.detail}
+                  </p>
                 </div>
-                {s.status === "operational" ? (
-                  <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">Normal · {s.uptime}</Badge>
-                ) : (
-                  <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400">Belum aktif</Badge>
-                )}
+                <Badge className={STATE_BADGE[s.state].className}>{STATE_BADGE[s.state].label}</Badge>
               </div>
             ))}
           </CardContent>
@@ -67,17 +66,21 @@ export default async function AdminSystemPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Kejadian terbaru</CardTitle>
+          <CardTitle className="text-lg">Sesi terakhir</CardTitle>
         </CardHeader>
         <CardContent>
-          <ul className="space-y-3">
-            {SYSTEM_EVENTS.map((e) => (
-              <li key={e.at} className="flex flex-col gap-0.5 text-sm sm:flex-row sm:gap-4">
-                <span className="text-muted-foreground w-36 shrink-0">{e.at}</span>
-                <span>{e.text}</span>
-              </li>
-            ))}
-          </ul>
+          {system.events.length === 0 ? (
+            <p className="text-muted-foreground text-sm">Belum ada sesi.</p>
+          ) : (
+            <ul className="space-y-3">
+              {system.events.map((e) => (
+                <li key={`${e.at}${e.text}`} className="flex flex-col gap-0.5 text-sm sm:flex-row sm:gap-4">
+                  <span className="text-muted-foreground w-48 shrink-0">{formatDateTime(e.at)}</span>
+                  <span>{e.text}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </CardContent>
       </Card>
 
@@ -93,4 +96,3 @@ export default async function AdminSystemPage() {
     </div>
   );
 }
-

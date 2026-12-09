@@ -40,11 +40,11 @@ export function ThemeSwitch({
           variant={triggerVariant}
           size={triggerSize}
           className={cn("scale-95 rounded-full", triggerClassName)}
-          aria-label="Toggle theme"
+          aria-label="Ganti tema"
         >
           <IconSun className="size-[1.2rem] scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90" />
           <IconMoon className="absolute size-[1.2rem] scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0" />
-          <span className="sr-only">Toggle theme</span>
+          <span className="sr-only">Ganti tema</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align={align} className={contentClassName}>

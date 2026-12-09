@@ -48,7 +48,7 @@ export function SettingsForm({ defaultValues }: { defaultValues: SettingsFormVal
     startTransition(async () => {
       const result = await saveModerationSettings(values);
       if (result.ok) {
-        toast.success("Pengaturan moderasi disimpan. Berlaku mulai sesi live berikutnya.");
+        toast.success("Pengaturan moderasi disimpan dan langsung berlaku.");
         form.reset(values);
         router.refresh();
       } else {

@@ -65,7 +65,7 @@ function toPlan(plan: PublicPlan): Plan {
           name: 'Kuota jam live',
           value: plan.liveHoursQuota === null ? 'Tanpa batas' : `${plan.liveHoursQuota} jam\nper bulan`,
         },
-        { name: 'Jumlah channel', value: `${plan.maxChannels} channel` },
+        { name: 'Jumlah channel', value: '1 channel' },
         { name: 'Penyimpanan log', value: `${plan.logRetentionDays} hari` },
         { name: 'Biaya platform donasi', value: `${plan.donationFeePercent}%` },
         { name: 'Eskalasi otomatis', value: true },

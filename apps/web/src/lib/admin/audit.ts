@@ -31,4 +31,6 @@ export const AUDIT_LABEL: Record<string, string> = {
   "rule.delete": "Hapus aturan",
   "fp.approve": "Setujui laporan salah deteksi",
   "fp.reject": "Tolak laporan salah deteksi",
+  "payout.approve": "Cairkan penarikan",
+  "payout.reject": "Tolak penarikan",
 };

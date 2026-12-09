@@ -35,7 +35,7 @@ export default async function ModerationSettingsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Filter Moderasi"
-        description={`Aturan untuk channel ${channel.title}. Perubahan berlaku mulai sesi live berikutnya.`}
+        description={`Aturan untuk channel ${channel.title}. Perubahan langsung berlaku, juga di live yang sedang berjalan.`}
       />
       <SettingsForm
         defaultValues={{
