@@ -376,3 +376,50 @@ export async function getDonationOverview(now = new Date()): Promise<DonationOve
     pendingPayoutAmount: pending._sum.amount ?? 0,
   };
 }
+
+// ───────────────────────────── Pengaduan ─────────────────────────────
+
+export interface AdminComplaintRow {
+  id: string;
+  createdAt: string;
+  userName: string;
+  userEmail: string;
+  category: "WRONG_DETECTION" | "MISSED_SPAM" | "BUG" | "ACCOUNT_BILLING" | "OTHER";
+  subject: string;
+  message: string;
+  link: string | null;
+  status: "OPEN" | "IN_PROGRESS" | "RESOLVED";
+  adminReply: string | null;
+  resolvedAt: string | null;
+}
+
+/** Antrean pengaduan: yang belum selesai lebih dulu, lalu yang terbaru. */
+export async function getComplaints(take = 300): Promise<AdminComplaintRow[]> {
+  const viewer = await requireAdmin();
+  const rows = await prisma.complaint.findMany({
+    orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+    take,
+    include: { user: { select: { name: true, email: true, googleId: true } } },
+  });
+  return rows.map((c) => {
+    // Admin demo dipakai siapa saja: isi pengaduan akun asli (login Google) ikut disembunyikan.
+    const hidden = isDemoAdmin(viewer.id) && c.user.googleId !== null;
+    return {
+      id: c.id,
+      createdAt: c.createdAt.toISOString(),
+      ...rowIdentity(c.user, viewer.id),
+      category: c.category,
+      subject: hidden ? "Disembunyikan" : c.subject,
+      message: hidden ? "Isi pengaduan akun asli disembunyikan dari admin demo." : c.message,
+      link: hidden ? null : c.link,
+      status: c.status,
+      adminReply: c.adminReply,
+      resolvedAt: c.resolvedAt?.toISOString() ?? null,
+    };
+  });
+}
+
+/** Jumlah pengaduan yang belum selesai, untuk lencana di menu admin. */
+export async function countOpenComplaints(): Promise<number> {
+  return prisma.complaint.count({ where: { status: { not: "RESOLVED" } } });
+}

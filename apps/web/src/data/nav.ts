@@ -4,6 +4,7 @@ import {
   Heart,
   History,
   LayoutDashboard,
+  MessageSquareWarning,
   Package,
   PlugZap,
   Radio,
@@ -52,7 +53,10 @@ export const creatorNav: NavGroup[] = [
   },
   {
     title: "Alat",
-    items: [{ title: "Cek Video YouTube", url: "/dashboard/cek", icon: ScanSearch, badge: "Baru" }],
+    items: [
+      { title: "Cek Video YouTube", url: "/dashboard/cek", icon: ScanSearch, badge: "Baru" },
+      { title: "Pengaduan", url: "/dashboard/complaints", icon: MessageSquareWarning },
+    ],
   },
 ];
 
@@ -65,6 +69,7 @@ export const adminNav: NavGroup[] = [
       { title: "Paket", url: "/admin/plans", icon: Package },
       { title: "Transaksi", url: "/admin/transactions", icon: Receipt },
       { title: "Penarikan", url: "/admin/payouts", icon: Wallet },
+      { title: "Pengaduan", url: "/admin/complaints", icon: MessageSquareWarning },
     ],
   },
   {

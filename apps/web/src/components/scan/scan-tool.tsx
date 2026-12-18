@@ -100,7 +100,8 @@ function Pick({
 }
 
 /** Formulir + hasil pemindaian komentar video YouTube (khusus pengguna yang login). Link bisa dibagikan lewat ?v=. */
-export function ScanTool() {
+/** `canReport`: tampilkan tautan ke halaman Pengaduan kreator (tidak untuk panel admin). */
+export function ScanTool({ canReport = false }: { canReport?: boolean } = {}) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -553,6 +554,18 @@ export function ScanTool() {
                   .
                 </li>
                 <li>Untuk live chat channel-mu sendiri, Live Monitor menghapus spam judol otomatis saat kamu live.</li>
+                {canReport ? (
+                  <li>
+                    Hasil kurang tepat?{" "}
+                    <Link
+                      href={`/dashboard/complaints?kategori=WRONG_DETECTION&link=${encodeURIComponent(`https://www.youtube.com/watch?v=${result.video.id}`)}`}
+                      className="text-primary hover:underline"
+                    >
+                      Laporkan lewat Pengaduan
+                    </Link>
+                    .
+                  </li>
+                ) : null}
               </ul>
             </CardContent>
           </Card>

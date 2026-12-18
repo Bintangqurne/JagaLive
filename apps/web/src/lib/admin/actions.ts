@@ -10,6 +10,7 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/dal";
 import { isDemoAdmin } from "@/lib/auth/demo";
 import { periodEnd } from "@/lib/billing/gateway";
+import { complaintReplySchema } from "@/lib/complaints/schemas";
 import { getActiveRules, invalidateRulesCache } from "@/lib/detection/rules-store";
 import { endSession } from "@/lib/live/engine";
 
@@ -457,5 +458,30 @@ export async function rejectPayout(payoutId: string, reason: string): Promise<Ad
   if (claimed.count === 0) return fail("Penarikan sudah diproses.");
   await logAudit(admin.id, "payout.reject", payout.user.email, { amount: payout.amount, reason: why.data });
   refresh();
+  return OK;
+}
+
+/** Balas pengaduan dan/atau ubah statusnya. Balasan tampil di riwayat pengaduan kreator. */
+export async function updateComplaint(complaintId: string, input: { status: string; reply: string }): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idSchema.safeParse(complaintId);
+  const parsed = complaintReplySchema.safeParse(input);
+  if (!id.success) return fail("Pengaduan tidak ditemukan.");
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Data tidak valid.");
+  const complaint = await prisma.complaint.findUnique({ where: { id: id.data }, include: { user: { select: { email: true } } } });
+  if (!complaint) return fail("Pengaduan tidak ditemukan.");
+  if (await blockedForDemo(admin.id, complaint.userId)) return fail(REAL_PROTECTED);
+  const { status, reply } = parsed.data;
+  await prisma.complaint.update({
+    where: { id: complaint.id },
+    data: {
+      status,
+      adminReply: reply || complaint.adminReply,
+      resolvedAt: status === "RESOLVED" ? (complaint.resolvedAt ?? new Date()) : null,
+    },
+  });
+  await logAudit(admin.id, "complaint.update", complaint.user.email, { subject: complaint.subject, status, replied: reply.length > 0 });
+  refresh();
+  revalidatePath("/dashboard/complaints");
   return OK;
 }

@@ -157,6 +157,7 @@ model User {
   transactions  Transaction[]
   auditLogs     AdminAuditLog[]
   createdRules  GlobalRule[]
+  complaints    Complaint[]
 
   @@index([role, status])
 }
@@ -598,6 +599,42 @@ model Payout {
   note        String?
   createdAt   DateTime     @default(now())
   processedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+enum ComplaintCategory {
+  WRONG_DETECTION
+  MISSED_SPAM
+  BUG
+  ACCOUNT_BILLING
+  OTHER
+}
+
+enum ComplaintStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+/// Pengaduan pengguna: salah deteksi, spam yang lolos, bug, akun/tagihan, atau lainnya. Admin membalas dan
+/// mengubah statusnya di /admin/complaints; balasan tampil di riwayat pengaduan pengguna.
+model Complaint {
+  id         String            @id @default(cuid())
+  userId     String
+  category   ComplaintCategory
+  subject    String
+  message    String
+  /// Konteks opsional, mis. link video YouTube atau halaman yang bermasalah.
+  link       String?
+  status     ComplaintStatus   @default(OPEN)
+  adminReply String?
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+  resolvedAt DateTime?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

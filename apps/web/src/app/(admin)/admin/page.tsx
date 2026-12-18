@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { getBusinessOverview, getDonationOverview } from "@/lib/admin/queries";
+import { countOpenComplaints, getBusinessOverview, getDonationOverview } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/auth/dal";
 import { formatDate, formatNumber } from "@/lib/dashboard/format";
 
@@ -20,12 +20,20 @@ export const metadata: Metadata = { title: "Ringkasan Bisnis" };
 
 export default async function AdminOverviewPage() {
   await requireAdmin();
-  const [o, donations] = await Promise.all([getBusinessOverview(), getDonationOverview()]);
+  const [o, donations, openComplaints] = await Promise.all([getBusinessOverview(), getDonationOverview(), countOpenComplaints()]);
   const totalPlanUsers = Math.max(1, o.planMix.reduce((n, p) => n + p.users, 0));
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Ringkasan Bisnis" description="Pendapatan berulang, pelanggan, dan kesehatan platform JagaLive." />
+      <PageHeader
+        title="Ringkasan Bisnis"
+        description="Pendapatan berulang, pelanggan, dan kesehatan platform JagaLive."
+        actions={
+          <Button asChild variant={openComplaints > 0 ? "default" : "outline"} size="sm">
+            <Link href="/admin/complaints">Pengaduan{openComplaints > 0 ? ` (${openComplaints} perlu ditangani)` : ""}</Link>
+          </Button>
+        }
+      />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatsCard title="MRR" description="Pendapatan berulang bulanan: jumlah harga bulanan semua pelanggan berbayar aktif (paket tahunan dibagi 12)." value={formatRupiah(o.mrr)} changePercent={null} hint={`ARR ${formatRupiah(o.arr)}`} />
