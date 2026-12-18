@@ -39,6 +39,7 @@ Semua fitur bisa didemokan lewat akun demo **tanpa akun Google**: live chat dan 
 5. **Billing**: *Perpanjang periode* atau naik paket, pilih QRIS, bayar (simulasi), lihat tagihan baru.
 6. **Keluar, login sebagai Admin**: Ringkasan Bisnis, **Deteksi → Laporan** (setujui laporan tadi dan buat aturan pengecualian), **Uji pesan**, **Paket**, lalu **Status Sistem → Log audit** (semua aksi tercatat).
 7. **Opsional, siaran YouTube sungguhan** (butuh worker lokal, lihat [apps/worker/README.md](apps/worker/README.md)): live di YouTube (Unlisted), jalankan `npm run worker`, lalu buka Live Monitor sebagai Raka. Chat asli muncul dan spam terhapus di YouTube. Hapus atau ban satu pesan dari dashboard, lalu *Tandai bukan spam* untuk mencabut ban-nya, dan tunjukkan perubahannya langsung di layar YouTube.
+   Untuk situs online, cukup jalankan `powershell -ExecutionPolicy Bypass -File jalan-bot.ps1` (sekali isi `apps/worker/.env.neon` dengan `DATABASE_URL` Neon): skrip menyalakan model AI, tunnel, dan worker yang tersambung ke database situs online.
 
 ## Struktur
 
