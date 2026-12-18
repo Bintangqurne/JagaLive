@@ -271,7 +271,7 @@ const Features2 = () => {
                         value={1284}
                         className="text-4xxl font-mono font-semibold lg:text-5xl"
                       />
-                      <span className="rounded-full bg-green-600/10 px-1.5 py-0.5 text-xs font-medium text-green-400">
+                      <span className="rounded-full bg-green-600/10 px-1.5 py-0.5 text-xs font-medium text-green-700 dark:text-green-400">
                         +10,4%
                       </span>
                     </div>
@@ -339,19 +339,19 @@ const Features2 = () => {
                       label: 'Di-timeout',
                       value: '86',
                       change: '+12%',
-                      changeClass: 'bg-red-800/10 text-red-800',
+                      changeClass: 'bg-red-600/10 text-red-700 dark:text-red-400',
                     },
                     {
                       label: 'Di-ban',
                       value: '23',
                       change: '+6%',
-                      changeClass: 'bg-green-800/10 text-green-800',
+                      changeClass: 'bg-green-600/10 text-green-700 dark:text-green-400',
                     },
                     {
                       label: 'Dibatalkan (Undo)',
                       value: '4',
                       change: '-51%',
-                      changeClass: 'bg-red-800/10 text-red-800',
+                      changeClass: 'bg-red-600/10 text-red-700 dark:text-red-400',
                     },
                   ].map((stat, idx) => (
                     <div

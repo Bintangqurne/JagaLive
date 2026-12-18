@@ -1,6 +1,7 @@
 import { LogOut } from "lucide-react";
 
 import { Logo } from "@/components/brand/logo";
+import { ThemePresetSelector } from "@/components/theme-preset-selector";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { Button } from "@/components/ui/button";
 import { logout } from "@/lib/auth/actions";
@@ -17,6 +18,7 @@ export default async function OnboardingLayout({ children }: { children: React.R
         <Logo href="/onboarding" />
         <div className="flex items-center gap-2">
           <span className="text-muted-foreground hidden text-sm sm:inline">{user.name}</span>
+          <ThemePresetSelector compact className="border-input size-9 rounded-lg border" />
           <ThemeSwitch triggerVariant="outline" triggerClassName="size-9 scale-100 rounded-lg" />
           <form action={logout}>
             <Button type="submit" variant="outline" size="sm">

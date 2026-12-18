@@ -11,6 +11,7 @@ import {
   NORMAL_NAMES,
   SPAM_TEMPLATES,
   SPAMMER_NAMES,
+  TALK_MESSAGES,
 } from "./mock-data";
 import { simMessageId } from "./ids";
 import { int, mixSeed, mulberry32, pick } from "./rng";
@@ -46,6 +47,7 @@ export type BrandKind = "disparage" | "comparison" | "safe";
  * - flood : jendela [FLOOD_START, FLOOD_END) memuat gelombang teks identik dari banyak akun (sebelum serangan spam).
  * - name  : akun bernama promosi judol dengan isi pesan wajar.
  * - gray  : pesan abu-abu yang hanya tertangkap penilai AI.
+ * - talk  : penonton yang curhat atau mengecam judol (tidak boleh ditindak).
  */
 export const FLOOD_START = 15;
 export const FLOOD_END = 45;
@@ -53,7 +55,8 @@ const FLOOD_WAVE_LENGTH = 15;
 const FLOOD_SHARE = 0.7;
 const NAME_SHARE = 0.025;
 const GRAY_SHARE = 0.025;
-export type ExtraKind = "flood" | "name" | "gray";
+const TALK_SHARE = 0.08;
+export type ExtraKind = "flood" | "name" | "gray" | "talk";
 
 /** Ekor kecil agar kalimat wajar yang sama tidak sering muncul identik (chat sungguhan jarang kembar persis). */
 const TAILS = ["", " wkwk", " ya kak", " nih", " bang", " dong", " sih", " banget", " hehe", " gan", " kak", " 😂", " 🔥", " 🙏"];
@@ -139,10 +142,11 @@ export class MockProvider implements LiveChatProvider {
     const roll = rng();
     if (roll < NAME_SHARE) return "name";
     if (roll < NAME_SHARE + GRAY_SHARE) return "gray";
+    if (roll < NAME_SHARE + GRAY_SHARE + TALK_SHARE) return "talk";
     return null;
   }
 
-  groundTruth(index: number): "spam" | "brand" | "flood" | "name" | "gray" | "normal" {
+  groundTruth(index: number): "spam" | "brand" | "flood" | "name" | "gray" | "talk" | "normal" {
     if (this.isSpamAt(index)) return "spam";
     const brand = this.brandKindAt(index);
     if (brand === "disparage" || brand === "comparison") return "brand";
@@ -190,7 +194,7 @@ export class MockProvider implements LiveChatProvider {
         return { id, index, authorId: `UCsimname${account}`, authorName: NAME_SPAM_ACCOUNTS[account]!, text: varied(pick(erng, NORMAL_MESSAGES), this.seed, index), publishedAt };
       }
       const viewer = int(erng, 0, NORMAL_NAMES.length - 1);
-      return { id, index, authorId: `UCsimviewer${viewer}`, authorName: NORMAL_NAMES[viewer]!, text: pick(erng, GRAY_MESSAGES), publishedAt };
+      return { id, index, authorId: `UCsimviewer${viewer}`, authorName: NORMAL_NAMES[viewer]!, text: pick(erng, extra === "talk" ? TALK_MESSAGES : GRAY_MESSAGES), publishedAt };
     }
 
     const slot = int(rng, 0, NORMAL_NAMES.length - 1);

@@ -59,6 +59,11 @@ export const SPAM_MESSAGES: readonly string[] = [
 ];
 
 export const NORMAL_MESSAGES: readonly string[] = [
+  // dari komentar YouTube asli (esports & politik) yang dulu salah tertangkap
+  "onic pasti menang👍",
+  "siapapun yang berpasangan dengan dia saat itu sudah pasti menang karena dukungan kuat",
+  "rrq auto menang kalau draft nya begini",
+  "ORANG YANG BIJAK SUDAH PASTI KAYA TAPI ORANG KAYA BELUM TENTU BIJAK #SALAMAKALSEHAT",
   // istilah game yang mirip kata judol
   "slot inventory aku penuh terus wkwk",
   "save slot nya dimana bang?",

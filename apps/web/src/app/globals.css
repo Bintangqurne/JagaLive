@@ -2,14 +2,15 @@
 @import "tw-animate-css";
 @import "../styles/shadcn-variants.css";
 @import "../styles/marketing.css";
+@import "../styles/themes.css";
 
 @plugin "@tailwindcss/typography";
 
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Tema dashboard dan admin: token asli template shadcn-admin, tanpa perubahan.
- * Halaman marketing memakai token asli template Plasma lewat `.surface-marketing`
+ * Token dasar (struktur variabel shadcn/ui). Warna yang tampil ditentukan preset tema JagaLive
+ * (Cyberpunk, Midnight, Neo Brutalism) di styles/themes.css; halaman marketing memakai `.surface-marketing`
  * (lihat styles/marketing.css).
  */
 :root {

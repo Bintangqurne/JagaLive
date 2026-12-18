@@ -66,20 +66,20 @@ export function HudPanel({
   return (
     // Pembungkus luar tidak dipotong agar `drop-shadow` (glow) tidak ikut terpotong clip-path.
     <div
-      className={cn('group/hud relative transition-[filter] duration-300 hover:drop-shadow-[0_0_14px_var(--hud-edge)]', className)}
+      className={cn('hud group/hud relative transition-[filter] duration-300 hover:drop-shadow-[0_0_14px_var(--hud-edge)]', className)}
       style={{ '--hud-edge': `color-mix(in oklab, ${edge} 55%, transparent)` } as React.CSSProperties}
     >
       <div
-        className="clip-corner relative h-full p-px"
+        className="hud-frame clip-corner relative h-full p-px"
         style={{
           background: `linear-gradient(135deg, color-mix(in oklab, ${edge} 70%, transparent), color-mix(in oklab, var(--border) 60%, transparent) 35%, color-mix(in oklab, var(--border) 60%, transparent) 65%, color-mix(in oklab, ${edge} 45%, transparent))`,
         }}
       >
-        <div className={cn('clip-corner bg-background/95 relative h-full', innerClassName)}>
+        <div className={cn('hud-body clip-corner bg-background/95 relative h-full', innerClassName)}>
           {children}
           {/* Braket sudut kanan atas & kiri bawah (sudut yang tidak terpotong). */}
-          <span className="pointer-events-none absolute top-2 right-2 size-3 border-t border-r" style={{ borderColor: edge }} aria-hidden="true" />
-          <span className="pointer-events-none absolute bottom-2 left-2 size-3 border-b border-l" style={{ borderColor: edge }} aria-hidden="true" />
+          <span className="hud-bracket pointer-events-none absolute top-2 right-2 size-3 border-t border-r" style={{ borderColor: edge }} aria-hidden="true" />
+          <span className="hud-bracket pointer-events-none absolute bottom-2 left-2 size-3 border-b border-l" style={{ borderColor: edge }} aria-hidden="true" />
         </div>
       </div>
     </div>

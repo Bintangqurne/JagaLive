@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Laptop, Moon, Sun } from "lucide-react";
+import { ArrowRight, Laptop, Moon, Palette, Sun } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import * as React from "react";
@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/command";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { navByVariant, type ShellVariant } from "@/data/nav";
+import { changeThemeWithTransition, setThemePreset, THEME_PRESETS } from "@/lib/theme";
 
 interface SearchContextType {
   open: boolean;
@@ -84,6 +85,11 @@ export function CommandProvider({ area, children }: { area: ShellVariant; childr
               <CommandItem onSelect={() => run(() => setTheme("system"))}>
                 <Laptop /> <span>Ikuti sistem</span>
               </CommandItem>
+              {THEME_PRESETS.map((p) => (
+                <CommandItem key={p.id} value={`Tema ${p.label}`} onSelect={() => run(() => changeThemeWithTransition(() => setThemePreset(p.id)))}>
+                  <Palette /> <span>Tema {p.label}</span>
+                </CommandItem>
+              ))}
             </CommandGroup>
           </ScrollArea>
         </CommandList>

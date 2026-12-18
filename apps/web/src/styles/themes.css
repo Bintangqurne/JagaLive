@@ -1,0 +1,403 @@
+/*
+ * Preset tema: Cyberpunk (bawaan), Midnight, Neo Brutalism. Dipilih lewat html[data-preset="..."]
+ * (lihat lib/theme.ts); terang/gelap tetap dari kelas .dark milik next-themes.
+ *
+ * Urutan & spesifisitas: file ini diimpor setelah marketing.css, jadi `:root[data-preset=x]` (0,2,0) menang atas
+ * `:root:has(.surface-marketing)` (0,2,0), dan `:root.dark[data-preset=x]` (0,3,0) menang atas versi gelapnya.
+ * Overlay OBS memakai `background: transparent !important`, sehingga latar preset tidak ikut tampil di stream.
+ */
+
+/* ════════════════════════════════════════════════════════════ CYBERPUNK (bawaan)
+ * Landing page tetap memakai token di marketing.css apa adanya. Di sini palet yang sama
+ * (hitam kebiruan, biru #0567FB, oranye #FD6118) dibawa ke dashboard, admin, dan onboarding.
+ */
+:root[data-preset="cyberpunk"]:not(:has(.surface-marketing)) {
+  --background: oklch(0.955 0.01 260);
+  --foreground: oklch(0.12 0.03 260);
+  --card: oklch(0.99 0.004 260);
+  --card-foreground: oklch(0.12 0.03 260);
+  --popover: oklch(0.99 0.004 260);
+  --popover-foreground: oklch(0.12 0.03 260);
+  --primary: oklch(0.562 0.234 260.6);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.92 0.02 260);
+  --secondary-foreground: oklch(0.18 0.04 260);
+  --muted: oklch(0.93 0.014 260);
+  --muted-foreground: oklch(0.42 0.03 260);
+  --accent: oklch(0.92 0.03 260);
+  --accent-foreground: oklch(0.2 0.06 260);
+  --border: oklch(0.86 0.018 255);
+  --input: oklch(0.82 0.02 255);
+  --ring: oklch(0.562 0.234 260.6 / 55%);
+  --sidebar: oklch(0.93 0.016 260);
+  --sidebar-foreground: oklch(0.16 0.03 260);
+  --sidebar-primary: oklch(0.562 0.234 260.6);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.89 0.03 260);
+  --sidebar-accent-foreground: oklch(0.16 0.05 260);
+  --sidebar-border: oklch(0.85 0.02 255);
+  --sidebar-ring: oklch(0.562 0.234 260.6 / 55%);
+}
+:root.dark[data-preset="cyberpunk"]:not(:has(.surface-marketing)) {
+  --background: oklch(0.06 0.02 260);
+  --foreground: oklch(0.97 0.005 260);
+  --card: oklch(0.1 0.025 260);
+  --card-foreground: oklch(0.97 0.005 260);
+  --popover: oklch(0.11 0.028 260);
+  --popover-foreground: oklch(0.97 0.005 260);
+  --primary: oklch(0.6 0.22 260.6);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.16 0.035 260);
+  --secondary-foreground: oklch(0.95 0.01 260);
+  --muted: oklch(0.15 0.03 260);
+  --muted-foreground: oklch(0.72 0.02 250);
+  --accent: oklch(0.18 0.045 260);
+  --accent-foreground: oklch(0.96 0.01 250);
+  --border: oklch(0.22 0.035 258);
+  --input: oklch(0.3 0.035 258);
+  --ring: oklch(0.6 0.22 260.6 / 55%);
+  --sidebar: oklch(0.045 0.02 260);
+  --sidebar-foreground: oklch(0.92 0.01 255);
+  --sidebar-primary: oklch(0.6 0.22 260.6);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.16 0.045 260);
+  --sidebar-accent-foreground: oklch(0.98 0 0);
+  --sidebar-border: oklch(0.2 0.035 258);
+  --sidebar-ring: oklch(0.6 0.22 260.6 / 55%);
+}
+/* Sentuhan HUD di dashboard: label grup ala terminal dan tombol utama bercahaya. */
+:root[data-preset="cyberpunk"]:not(:has(.surface-marketing)) [data-slot="sidebar-group-label"] {
+  font-family: var(--font-mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-size: 0.65rem;
+}
+:root.dark[data-preset="cyberpunk"]:not(:has(.surface-marketing)) [data-slot="button"][data-variant="default"] {
+  box-shadow: 0 0 18px -6px var(--primary);
+}
+:root.dark[data-preset="cyberpunk"]:not(:has(.surface-marketing)) [data-slot="app-header"] {
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--primary) 35%, transparent);
+}
+
+/* ════════════════════════════════════════════════════════════ MIDNIGHT
+ * Kaca buram nila di atas latar yang diterangi cahaya lembut (dari fds-web "Midnight Glass").
+ */
+:root[data-preset="midnight"] {
+  --background: #eef0fa;
+  --foreground: #161936;
+  --card: #ffffff;
+  --card-foreground: #161936;
+  --popover: #ffffff;
+  --popover-foreground: #161936;
+  --primary: #4a50c8;
+  --primary-foreground: #ffffff;
+  --secondary: #e6e8f8;
+  --secondary-foreground: #1f2340;
+  --muted: #e9ebf7;
+  --muted-foreground: #5b6086;
+  --accent: #e3e5fb;
+  --accent-foreground: #2a2f7a;
+  --destructive: #dc2626;
+  --border: #dcdff0;
+  --input: #d6d9ee;
+  --ring: #4a50c8;
+  --chart-1: #4a50c8;
+  --chart-2: #7c83e0;
+  --chart-3: #a5abf0;
+  --chart-4: #2e3380;
+  --chart-5: #c4b5fd;
+  --radius: 0.9rem;
+  --sidebar: #f3f4fc;
+  --sidebar-foreground: #2a2e4d;
+  --sidebar-primary: #4a50c8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e3e5fb;
+  --sidebar-accent-foreground: #161936;
+  --sidebar-border: #dcdff0;
+  --sidebar-ring: #4a50c8;
+
+  --glass-top: rgb(255 255 255 / 0.66);
+  --glass-bottom: rgb(255 255 255 / 0.38);
+  --glass-sheen: rgb(255 255 255 / 0.9);
+  --glass-edge: rgb(255 255 255 / 0.95);
+  --glass-border: rgb(255 255 255 / 0.75);
+  --glass-shadow: 0 1px 2px rgb(40 46 96 / 0.06), 0 22px 44px -22px rgb(74 80 200 / 0.35);
+  --glass-glow-1: rgb(129 140 248 / 0.55);
+  --glass-glow-2: rgb(196 181 253 / 0.55);
+  --glass-glow-3: rgb(125 211 252 / 0.35);
+  --glass-tint: rgb(129 140 248 / 0.14);
+}
+:root.dark[data-preset="midnight"] {
+  --background: #080a14;
+  --foreground: #e7e9f7;
+  --card: #0e1120;
+  --card-foreground: #e7e9f7;
+  --popover: #0f1223;
+  --popover-foreground: #e7e9f7;
+  --primary: #a5acdf;
+  --primary-foreground: #0b0d1a;
+  --secondary: #171a2e;
+  --secondary-foreground: #e7e9f7;
+  --muted: #12152a;
+  --muted-foreground: #8b90b3;
+  --accent: #1b1f38;
+  --accent-foreground: #eef0ff;
+  --destructive: #f87171;
+  --border: #ffffff17;
+  --input: #ffffff1f;
+  --ring: #a5acdf;
+  --chart-1: #c9cef5;
+  --chart-2: #9aa2dc;
+  --chart-3: #6f78bd;
+  --chart-4: #4c5496;
+  --chart-5: #e7e9f7;
+  --sidebar: #0a0c18;
+  --sidebar-foreground: #c9cce4;
+  --sidebar-primary: #a5acdf;
+  --sidebar-primary-foreground: #0b0d1a;
+  --sidebar-accent: #1b1f38;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #ffffff12;
+  --sidebar-ring: #a5acdf;
+
+  --glass-top: rgb(255 255 255 / 0.06);
+  --glass-bottom: rgb(255 255 255 / 0.015);
+  --glass-sheen: rgb(255 255 255 / 0.08);
+  --glass-edge: rgb(255 255 255 / 0.12);
+  --glass-border: rgb(255 255 255 / 0.08);
+  --glass-shadow: 0 24px 48px -24px rgb(0 0 0 / 0.75);
+  --glass-glow-1: rgb(124 133 201 / 0.38);
+  --glass-glow-2: rgb(92 102 170 / 0.24);
+  --glass-glow-3: rgb(76 84 150 / 0.14);
+  --glass-tint: rgb(124 133 201 / 0.07);
+}
+
+[data-preset="midnight"] body {
+  background:
+    radial-gradient(44rem 32rem at 70% 75%, var(--glass-glow-3), transparent 65%),
+    radial-gradient(60rem 36rem at 85% -10%, var(--glass-glow-1), transparent 65%),
+    radial-gradient(50rem 36rem at -10% 110%, var(--glass-glow-2), transparent 65%),
+    var(--background);
+  background-attachment: fixed;
+}
+/* Area isi, header, dan sidebar dibuat tembus supaya cahaya latar terlihat di balik kaca. */
+[data-preset="midnight"] :is([data-slot="sidebar-inset"], [data-slot="app-header"]) {
+  background: transparent;
+}
+[data-preset="midnight"] [data-slot="app-header"] {
+  backdrop-filter: blur(14px);
+}
+[data-preset="midnight"] [data-sidebar="sidebar"] {
+  background: linear-gradient(180deg, var(--glass-top), var(--glass-bottom));
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+[data-preset="midnight"] :is([data-slot="card"], .hud-body, [data-radix-popper-content-wrapper] > [role="menu"], [role="dialog"]) {
+  background:
+    radial-gradient(120% 90% at 0% 0%, var(--glass-sheen), transparent 45%),
+    radial-gradient(90% 90% at 100% 100%, var(--glass-tint), transparent 60%),
+    linear-gradient(180deg, var(--glass-top), var(--glass-bottom)),
+    color-mix(in oklab, var(--card) 55%, transparent);
+  border-color: var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    var(--glass-shadow);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+[data-preset="midnight"] [data-slot="button"][data-variant="default"] {
+  background-image:
+    linear-gradient(180deg, rgb(255 255 255 / 0.35), rgb(255 255 255 / 0) 60%),
+    linear-gradient(100deg, var(--primary), var(--chart-5));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.45),
+    0 8px 22px -10px var(--primary);
+}
+
+/* ════════════════════════════════════════════════════════════ NEO BRUTALISM
+ * Garis tebal hitam, bayangan keras tanpa blur, warna pastel, latar bertitik (dari idd-web).
+ */
+:root[data-preset="neo"] {
+  --edge: #141414;
+  --background: #fbf3e4;
+  --foreground: #141414;
+  --card: #ffffff;
+  --card-foreground: #141414;
+  --popover: #ffffff;
+  --popover-foreground: #141414;
+  --primary: #f4512c;
+  --primary-foreground: #141414;
+  --secondary: #ffe48a;
+  --secondary-foreground: #141414;
+  --muted: #f6ead3;
+  --muted-foreground: #4d4a45;
+  --accent: #ffe48a;
+  --accent-foreground: #141414;
+  --destructive: #e0362c;
+  --border: rgb(20 20 20 / 0.28);
+  --input: #141414;
+  --ring: #141414;
+  --chart-1: #f4512c;
+  --chart-2: #b87800;
+  --chart-3: #3a7bf0;
+  --chart-4: #2fb36d;
+  --chart-5: #a66bff;
+  --radius: 0.75rem;
+  --sidebar: #fff8ec;
+  --sidebar-foreground: #24221f;
+  --sidebar-primary: #f4512c;
+  --sidebar-primary-foreground: #141414;
+  --sidebar-accent: #ffe48a;
+  --sidebar-accent-foreground: #141414;
+  --sidebar-border: #141414;
+  --sidebar-ring: #141414;
+}
+:root.dark[data-preset="neo"] {
+  --edge: #0c0d0f;
+  --background: #1d2023;
+  --foreground: #f8f7f2;
+  --card: #2a2e33;
+  --card-foreground: #f8f7f2;
+  --popover: #2a2e33;
+  --popover-foreground: #f8f7f2;
+  --primary: #ffd24d;
+  --primary-foreground: #141414;
+  --secondary: #ff8f73;
+  --secondary-foreground: #141414;
+  --muted: #33383e;
+  --muted-foreground: #a9b0b8;
+  --accent: #3a4047;
+  --accent-foreground: #ffffff;
+  --destructive: #ff7a66;
+  --border: #0c0d0f;
+  --input: #0c0d0f;
+  --ring: #ffd24d;
+  --chart-1: #ffd24d;
+  --chart-2: #ff8f73;
+  --chart-3: #9cc8ff;
+  --chart-4: #8fd7a9;
+  --chart-5: #c9a7ff;
+  --sidebar: #23272b;
+  --sidebar-foreground: #e4e7ea;
+  --sidebar-primary: #ffd24d;
+  --sidebar-primary-foreground: #141414;
+  --sidebar-accent: #33383e;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #0c0d0f;
+  --sidebar-ring: #ffd24d;
+}
+
+/*
+ * Landing memakai --secondary sebagai aksen dan --secondary-foreground sebagai warna teks biasa
+ * (tombol "secondary" di landing berlatar --background). Di Neo gelap teksnya harus terang.
+ */
+:root.dark[data-preset="neo"]:has(.surface-marketing) {
+  --secondary-foreground: var(--foreground);
+}
+/* ...kecuali label yang memang berlatar aksen (mis. "Undo"): tetap gelap di atas koral. */
+:root.dark[data-preset="neo"] .surface-marketing .bg-secondary {
+  color: #141414;
+}
+
+[data-preset="neo"] body {
+  background-color: var(--background);
+  background-image: radial-gradient(color-mix(in srgb, var(--foreground) 10%, transparent) 1.1px, transparent 1.6px);
+  background-size: 22px 22px;
+}
+[data-preset="neo"] [data-slot="sidebar-inset"] {
+  background: transparent;
+}
+[data-preset="neo"] :is(h1, h2, h3) {
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+/* Kartu, panel HUD, menu, dan dialog: garis tebal + bayangan keras. */
+[data-preset="neo"] :is([data-slot="card"], [data-radix-popper-content-wrapper] > [role="menu"], [role="dialog"]) {
+  border: 2.5px solid var(--edge);
+  border-radius: 14px;
+  box-shadow: 5px 5px 0 var(--edge);
+}
+[data-preset="neo"] [data-slot="app-header"] {
+  border-bottom: 2.5px solid var(--edge);
+}
+[data-preset="neo"] [data-slot="sidebar"] > .fixed {
+  border-color: var(--edge);
+  border-width: 0 2.5px 0 0;
+}
+/* Tombol: garis + bayangan keras yang "ditekan" saat diklik. */
+[data-preset="neo"] [data-slot="button"]:is([data-variant="default"], [data-variant="outline"], [data-variant="secondary"], [data-variant="destructive"], [data-variant="muted"]) {
+  border: 2px solid var(--edge);
+  box-shadow: 3px 3px 0 var(--edge);
+  font-weight: 700;
+  transition: transform 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+[data-preset="neo"] [data-slot="button"]:is([data-variant="default"], [data-variant="outline"], [data-variant="secondary"], [data-variant="destructive"], [data-variant="muted"]):hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--edge);
+}
+[data-preset="neo"] [data-slot="button"]:is([data-variant="default"], [data-variant="outline"], [data-variant="secondary"], [data-variant="destructive"], [data-variant="muted"]):active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--edge);
+}
+[data-preset="neo"] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), textarea, button[role="combobox"]) {
+  border-width: 2px;
+  border-color: var(--edge);
+}
+[data-preset="neo"] .text-gradient {
+  background: none;
+  color: var(--primary);
+}
+
+/* ════════════════════════════════════════════════════════════ LANDING PAGE (Midnight & Neo)
+ * Efek khas cyberpunk (sudut terpotong, glitch, garis pindai) hanya untuk preset Cyberpunk.
+ */
+:is([data-preset="midnight"], [data-preset="neo"]) :is(.clip-corner, .clip-corner-sm) {
+  clip-path: none;
+  border-radius: 1rem;
+}
+:is([data-preset="midnight"], [data-preset="neo"]) .clip-corner-sm {
+  border-radius: 0.6rem;
+}
+:is([data-preset="midnight"], [data-preset="neo"]) .border:is(.clip-corner, .clip-corner-sm) {
+  background-image: none;
+}
+:is([data-preset="midnight"], [data-preset="neo"]) :is(.cyber-scanline, .hud-bracket),
+:is([data-preset="midnight"], [data-preset="neo"]) .cyber-glitch::before,
+:is([data-preset="midnight"], [data-preset="neo"]) .cyber-glitch::after {
+  display: none;
+}
+:is([data-preset="midnight"], [data-preset="neo"]) .hud-body {
+  border-radius: calc(1rem - 1px);
+}
+
+/* Midnight: panel HUD jadi kaca dengan tepi bercahaya lembut. */
+[data-preset="midnight"] .hud:hover {
+  filter: drop-shadow(0 0 18px color-mix(in oklab, var(--primary) 30%, transparent));
+}
+
+/* Neo: panel HUD jadi kartu tebal, tombol landing ikut bergaya brutal. */
+[data-preset="neo"] .hud {
+  filter: none !important;
+}
+[data-preset="neo"] .hud-frame {
+  background: var(--edge) !important;
+  padding: 2.5px;
+  border-radius: 16px;
+  box-shadow: 5px 5px 0 var(--edge);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+[data-preset="neo"] .hud:hover .hud-frame {
+  transform: translate(-2px, -2px);
+  box-shadow: 7px 7px 0 var(--edge);
+}
+[data-preset="neo"] .hud-body {
+  background: var(--card);
+  border-radius: 13.5px;
+}
+[data-preset="neo"] .surface-marketing .border:not([data-slot="button"]) {
+  border-color: var(--edge);
+  border-width: 2px;
+}
+[data-preset="neo"] .surface-marketing .cyber-grid {
+  opacity: 0.25;
+}

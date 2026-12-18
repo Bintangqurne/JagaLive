@@ -1,7 +1,7 @@
 /*
- * Tema halaman marketing: token dan utilitas asli template Plasma; warnanya disesuaikan dengan logo JagaLive.
- * Token hanya ditimpa saat ada elemen `.surface-marketing` di halaman, sehingga
- * dashboard dan admin tetap memakai tema asli template admin (lihat globals.css).
+ * Tema halaman marketing: struktur token dan utilitas diadaptasi dari Plasma; warnanya mengikuti logo JagaLive.
+ * Token hanya ditimpa saat ada elemen `.surface-marketing` di halaman; dashboard dan admin memakai
+ * preset tema di styles/themes.css.
  * `:root.dark:has(...)` sengaja lebih spesifik daripada `.dark` agar mode gelap menang.
  */
 

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useSearch } from "@/components/layout/command-menu";
 import { HeaderNotifications, type HeaderNotification } from "@/components/layout/header-notifications";
 import { HeaderThemeControls } from "@/components/layout/header-theme-controls";
+import { ThemePresetSelector } from "@/components/theme-preset-selector";
 import { Button } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { titleForPath, type ShellVariant } from "@/data/nav";
@@ -24,7 +25,7 @@ export function Header({ area, notifications }: HeaderProps) {
   const { setOpen: setCommandOpen } = useSearch();
 
   return (
-    <header className="bg-background grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b px-4 py-4 sm:gap-3 sm:px-6">
+    <header data-slot="app-header" className="bg-background grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b px-4 py-4 sm:gap-3 sm:px-6">
       <SidebarTrigger className="size-8 shrink-0" />
       <div className="min-w-0">
         <h1 className="truncate text-base font-medium">{title}</h1>
@@ -51,6 +52,8 @@ export function Header({ area, notifications }: HeaderProps) {
             initial={notifications}
           />
           <HeaderThemeControls className="hidden sm:flex" />
+          {/* Di HP cukup ikon palet; terang/gelap tersedia lewat palet perintah (tombol cari). */}
+          <ThemePresetSelector compact triggerId="header-theme-preset-trigger-mobile" className="border-input size-9 rounded-lg border sm:hidden" />
         </div>
       </div>
     </header>

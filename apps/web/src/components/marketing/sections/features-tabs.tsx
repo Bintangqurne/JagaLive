@@ -22,7 +22,7 @@ function BeforeAfterVisual() {
         <StaticChat messages={messages} removeSpam={false} />
       </div>
       <div>
-        <p className="border-b px-4 py-3 text-xs font-medium text-emerald-500">Dengan JagaLive</p>
+        <p className="border-b px-4 py-3 text-xs font-medium text-emerald-600 dark:text-emerald-400">Dengan JagaLive</p>
         <StaticChat messages={messages} removeSpam />
       </div>
     </div>

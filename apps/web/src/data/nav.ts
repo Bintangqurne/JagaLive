@@ -8,6 +8,7 @@ import {
   PlugZap,
   Radio,
   Receipt,
+  ScanSearch,
   ScrollText,
   Server,
   ShieldAlert,
@@ -49,6 +50,10 @@ export const creatorNav: NavGroup[] = [
       { title: "Billing", url: "/dashboard/billing", icon: CreditCard },
     ],
   },
+  {
+    title: "Alat",
+    items: [{ title: "Cek Video YouTube", url: "/dashboard/cek", icon: ScanSearch, badge: "Baru" }],
+  },
 ];
 
 export const adminNav: NavGroup[] = [
@@ -67,6 +72,7 @@ export const adminNav: NavGroup[] = [
     items: [
       { title: "Deteksi", url: "/admin/detection", icon: ShieldAlert },
       { title: "Status Sistem", url: "/admin/system", icon: Server },
+      { title: "Cek Video YouTube", url: "/admin/cek", icon: ScanSearch },
     ],
   },
 ];

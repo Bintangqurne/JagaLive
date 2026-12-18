@@ -96,6 +96,57 @@ async function youtubeGet<T>(userId: string, resource: string, query: Record<str
   }
 }
 
+/** POST ke YouTube Data API atas nama pengguna (aksi tulis); token diperbarui sekali bila dijawab 401. */
+async function youtubePost(userId: string, resource: string, query: Record<string, string>): Promise<void> {
+  const url = new URL(`${apiBase()}/${resource}`);
+  for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
+  for (let attempt = 0; ; attempt++) {
+    const { token } = await accessToken(userId);
+    const response = await fetch(url, { method: "POST", headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) });
+    if (response.status === 401 && attempt === 0) continue;
+    if (response.ok) return;
+    const body = (await response.json().catch(() => ({}))) as { error?: { message?: string; errors?: { reason?: string }[] } };
+    const reason = body.error?.errors?.[0]?.reason ?? `http${response.status}`;
+    throw new YoutubeConnectionError(body.error?.message ?? `YouTube menolak permintaan (${reason}).`, "api", reason);
+  }
+}
+
+/** Channel pemilik sebuah video, dibaca dengan izin pengguna (tanpa API key). null bila video tidak ditemukan. */
+export async function videoChannelId(userId: string, videoId: string): Promise<string | null> {
+  const body = await youtubeGet<{ items?: { snippet?: { channelId?: string } }[] }>(userId, "videos", { part: "snippet", id: videoId });
+  return body.items?.[0]?.snippet?.channelId ?? null;
+}
+
+/**
+ * Menolak (menyembunyikan) komentar di video milik channel pengguna: comments.setModerationStatus dengan
+ * moderationStatus=rejected, opsional banAuthor. Hanya berhasil bila pengguna pemilik channel tempat komentar itu.
+ * Biaya kuota 50 unit per panggilan; satu panggilan memuat hingga 50 ID.
+ */
+export async function rejectComments(
+  userId: string,
+  commentIds: readonly string[],
+  banAuthor: boolean,
+): Promise<{ rejected: string[]; failed: { id: string; reason: string }[] }> {
+  const rejected: string[] = [];
+  const failed: { id: string; reason: string }[] = [];
+  for (let i = 0; i < commentIds.length; i += 50) {
+    const batch = commentIds.slice(i, i + 50);
+    try {
+      await youtubePost(userId, "comments/setModerationStatus", {
+        id: batch.join(","),
+        moderationStatus: "rejected",
+        banAuthor: banAuthor ? "true" : "false",
+      });
+      rejected.push(...batch);
+    } catch (error) {
+      if (error instanceof YoutubeConnectionError && error.code !== "api") throw error;
+      const reason = error instanceof YoutubeConnectionError ? (error.reason ?? error.message) : "gagal";
+      failed.push(...batch.map((id) => ({ id, reason })));
+    }
+  }
+  return { rejected, failed };
+}
+
 const compact = new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: 1 });
 
 /** Channel YouTube milik akun Google yang memberi izin. */

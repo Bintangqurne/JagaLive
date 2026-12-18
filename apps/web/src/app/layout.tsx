@@ -3,6 +3,7 @@ import { Azeret_Mono, Geist_Mono, Inter, Poppins } from "next/font/google";
 
 import { PRODUCT_NAME } from "@jagalive/shared";
 import { Toaster } from "@/components/ui/sonner";
+import { DEFAULT_THEME_PRESET, themePresetBootScript } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 import "./globals.css";
@@ -24,7 +25,16 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="id" suppressHydrationWarning className={cn(inter.variable, geistMono.variable, azeretMono.variable, poppins.variable)}>
+    // suppressHydrationWarning: kelas terang/gelap dan data-preset dipasang skrip sebelum React jalan
+    <html
+      lang="id"
+      suppressHydrationWarning
+      data-preset={DEFAULT_THEME_PRESET}
+      className={cn(inter.variable, geistMono.variable, azeretMono.variable, poppins.variable)}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themePresetBootScript }} />
+      </head>
       <body className="group/body antialiased">
         <Providers>{children}</Providers>
         <Toaster />

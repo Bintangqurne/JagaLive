@@ -284,6 +284,15 @@ describe("MockProvider: banjir, nama akun, dan pesan abu-abu (lewat pipeline)", 
     expect(rate(tally.spam)).toBeGreaterThanOrEqual(0.9);
   });
 
+  it("curhat dan kecaman soal judol tidak dihapus, juga saat Mode Darurat (≤ 2%)", async () => {
+    for (const emergencyMode of [false, true]) {
+      const tally = await run(71, { aiDetection: true, emergencyMode });
+      expect(tally.talk!.total).toBeGreaterThan(40);
+      expect(rate(tally.talk), `darurat=${emergencyMode}`).toBeLessThanOrEqual(0.02);
+      expect(rate(tally.normal), `darurat=${emergencyMode}`).toBeLessThanOrEqual(0.02);
+    }
+  });
+
   it("Mode Darurat memicu saat serangan spam dan tidak bila dimatikan", async () => {
     const run2 = async (emergencyMode: boolean) => {
       const provider = make(81);

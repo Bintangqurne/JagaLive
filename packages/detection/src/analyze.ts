@@ -3,15 +3,23 @@ import { detectBrandAttack } from "./brand";
 import { DEFAULT_GLOBAL_RULES } from "./default-rules";
 import { compileKeyword, keywordMatches, type CompiledKeyword } from "./keywords";
 import { domainMatches, extractDomains } from "./links";
-import { normalizeVariants, toVariant, type NormalizedVariant } from "./normalize";
+import { foldUnicode, MAX_MESSAGE_LENGTH, normalizeVariants, toVariant, type NormalizedVariant } from "./normalize";
+import { isJudolTalk, WIN_CLAIM } from "./promo-context";
 import { getCompiledRules, phraseToRegex } from "./rules";
+import { siteBrands } from "./styled-brand";
 import type { AnalysisContext, AnalysisResult, Signal } from "./types";
 
 const LINK_BASE_STRENGTH = 0.3;
 const OBFUSCATION_STRENGTH = 0.2;
 const CHANNEL_BLACKLIST_STRENGTH = 0.95;
+const STYLED_BRAND_STRENGTH = 0.85;
+const PLAIN_BRAND_STRENGTH = 0.7;
+/** Kekuatan sisa sinyal kata judol pada pesan yang membahas/mengecam judi: tidak cukup sendirian, tetapi tetap terlihat. */
+const TALK_STRENGTH = 0.3;
 /** Sinyal dari nama akun sedikit lebih lemah daripada sinyal yang sama pada isi pesan. */
 const NAME_STRENGTH_FACTOR = 0.9;
+
+const REPLY_MENTION = /^[\s\u200B]*@[\w.-]+\s+(?=\S)/;
 
 /** Gabungkan kekuatan sinyal: peluang minimal satu sinyal benar (noisy-OR). */
 export function combineScore(signals: readonly Pick<Signal, "strength">[]): number {
@@ -43,7 +51,9 @@ function emptyResult(threshold: number, normalized: string): AnalysisResult {
  * kata kunci + regex + tautan/domain → skor gabungan → bandingkan dengan ambang sensitivitas.
  * Fungsi ini sinkron dan tanpa efek samping; model ML opsional dipasang lewat `analyzeWithClassifier`.
  */
-export function analyze(message: string, context: AnalysisContext): AnalysisResult {
+export function analyze(rawMessage: string, context: AnalysisContext): AnalysisResult {
+  // Balasan "@didwd2131 sama-sama kak": nama akun yang dibalas bukan isi pesan.
+  const message = rawMessage.replace(REPLY_MENTION, "");
   const threshold = SENSITIVITY_THRESHOLDS[context.sensitivity];
   const compiled = getCompiledRules(context.rules ?? DEFAULT_GLOBAL_RULES);
   const blockSuspicious = context.blockSuspiciousDomains !== false;
@@ -129,6 +139,27 @@ export function analyze(message: string, context: AnalysisContext): AnalysisResu
     perVariantSignals.set(variant.id, local);
   }
 
+  // Penonton yang membahas, mengecam, atau curhat soal judi memakai kata yang sama dengan promosi ("slot itu penipuan").
+  // Tautan, daftar kata channel, merek, dan nama akun tetap dinilai penuh. Tidak berlaku bila kreator memilih Ketat.
+  const protect = context.protectDiscussion ?? context.sensitivity !== "STRICT";
+  const talk = protect && baseVariants.some((v) => v.id !== "plain" && isJudolTalk(v.text, baseVariants[0]!.text));
+  if (talk) {
+    const topics = [...found].filter(([, { signal }]) => (signal.layer === "KEYWORD" || signal.layer === "REGEX") && !signal.rule.startsWith("blacklist channel: "));
+    topics.sort(([, a], [, b]) => b.signal.strength - a.signal.strength);
+    topics.forEach(([key, entry], i) => {
+      if (i > 0) found.delete(key);
+      else entry.signal = { ...entry.signal, strength: Math.min(entry.signal.strength, TALK_STRENGTH) };
+    });
+  }
+
+  // Nama situs dengan huruf Unicode bergaya ("𝗕𝗘𝗥𝗞𝗔𝗛𝟵𝟵"), kecuali yang di-whitelist. Nama berhuruf
+  // biasa ("HOKI777") baru dihitung bila disertai klaim menang dan bukan pembahasan.
+  const claimsWin = !talk && !message.includes("?") && WIN_CLAIM.test(foldUnicode(message.slice(0, MAX_MESSAGE_LENGTH)));
+  for (const brand of siteBrands(message.slice(0, MAX_MESSAGE_LENGTH))) {
+    if (!brand.gambling || !(brand.styled || claimsWin) || allowRegexes.some((re) => brand.name.replace(re, "") !== brand.name)) continue;
+    add("decoded", { layer: "KEYWORD", rule: `nama situs${brand.styled ? " disamarkan" : ""}: ${brand.name}`, strength: brand.styled ? STYLED_BRAND_STRENGTH : PLAIN_BRAND_STRENGTH });
+  }
+
   // Nama akun: bot judol sering memakai nama promosi ("GACOR_88_OFFICIAL") sambil mengirim pesan yang tampak biasa.
   if (context.authorName?.trim()) {
     for (const nameVariant of normalizeVariants(context.authorName, lexicon)) {
@@ -168,7 +199,7 @@ export function analyze(message: string, context: AnalysisContext): AnalysisResu
 
   // Reputasi hanya menambah bobot bila pesan sudah punya sinyal lain (bukan menghukum pesan netral).
   const reputation = reputationStrength(context.authorViolationCount ?? 0);
-  if (reputation > 0 && [...found.values()].some(({ signal }) => signal.strength >= 0.15 && signal.layer !== "BRAND")) {
+  if (reputation > 0 && !talk && [...found.values()].some(({ signal }) => signal.strength >= 0.15 && signal.layer !== "BRAND")) {
     add("plain", {
       layer: "REPUTATION",
       rule: `reputasi: ${context.authorViolationCount} pelanggaran lintas channel`,

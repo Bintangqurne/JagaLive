@@ -6,6 +6,7 @@ import React, { useEffect, useState } from 'react';
 import { Logo } from '@/components/brand/logo';
 import { NAV_LINKS } from '@/components/marketing/nav-links';
 import { ThemeToggle } from '@/components/marketing/theme-toggle';
+import { ThemePresetSelector } from '@/components/theme-preset-selector';
 import {
   Accordion,
   AccordionContent,
@@ -113,7 +114,8 @@ const Navbar = () => {
           </NavigationMenuList>
         </NavigationMenu>
 
-        <div className="hidden w-47 items-center justify-end gap-4 lg:flex">
+        <div className="hidden items-center justify-end gap-2 lg:flex">
+          <ThemePresetSelector compact />
           <ThemeToggle />
           {ACTION_BUTTONS.map((button) => (
             <Button
@@ -128,6 +130,7 @@ const Navbar = () => {
           ))}
         </div>
         <div className="flex items-center gap-2 lg:hidden lg:gap-4">
+          <ThemePresetSelector compact />
           <ThemeToggle />
           <button
             className="clip-corner-sm text-muted-foreground relative flex size-8 border lg:hidden"

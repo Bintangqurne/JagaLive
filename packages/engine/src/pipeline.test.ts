@@ -99,7 +99,7 @@ describe("penilai AI", () => {
 
 describe("Mode Darurat", () => {
   const SPAM = "maxwin togel gacor hari ini";
-  const GRAY = "wah gacor bang"; // skor 0,55: di bawah ambang Normal (0,65), di atas Ketat (0,45)
+  const GRAY = "cuan depo malam ini"; // dua sinyal, skor 0,58: di bawah ambang Normal (0,65), di atas Ketat (0,45)
 
   it("serangan memicu mode darurat; pesan abu-abu ditandai hanya selama mode aktif", async () => {
     const pipeline = new MessagePipeline(config({ emergencyMode: true }));
@@ -109,6 +109,8 @@ describe("Mode Darurat", () => {
     const during = await pipeline.evaluate(msg(15, GRAY));
     expect(during.emergency).toBe(true);
     expect(during.isSpam).toBe(true);
+    // Satu kata ambigu dan curhat penonton tetap aman walau sedang darurat.
+    for (const text of ["wah gacor bang", "slot itu penipuan, aku kalah terus"]) expect((await pipeline.evaluate(msg(16, text))).isSpam, text).toBe(false);
     // Lama setelah serangan berhenti, kembali normal.
     const later = await pipeline.evaluate(msg(15, GRAY, { at: T0 + 15_000 + 10 * 60_000 }));
     expect(later.emergency).toBe(false);

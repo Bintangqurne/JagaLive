@@ -103,7 +103,9 @@ const REGEXES: RuleSeed[] = [
   re("scatter\\s*(hitam|emas|merah)", 0.85),
   re("pola\\s*(gacor|pasti\\s*menang|jitu)", 0.9),
   re("bocoran\\s*(slot|rtp|togel|angka|jp)", 0.9),
-  re("(pasti|auto|dijamin)\\s*(wd|jp|menang|cuan|maxwin)", 0.85),
+  re("(pasti|auto|dijamin)\\s*(wd|jp|cuan|maxwin)", 0.85),
+  // "pasti menang" wajar di chat esports/politik ("onic pasti menang"): sendirian tidak cukup, perlu sinyal judol lain.
+  re("(pasti|auto|dijamin)\\s*menang", 0.45),
   re("anti\\s*rungkad", 0.85),
   re("ba?ndar\\s*(togel|slot|judi|bola|q)", 0.9),
   re("(prediksi|angka)\\s*(jitu|togel|hk|sgp|sdy)", 0.85),
@@ -122,7 +124,9 @@ const REGEXES: RuleSeed[] = [
   re("\\b(depo|deposit)\\s*\\d+\\s*(jt|juta)", 0.75),
   re("\\bdp\\s*\\d+\\s*(rb|ribu|k|jt|juta)", 0.4, "Ambigu: DP = uang muka"),
   re("(untung|cuan|profit|wd|cair|menang)\\s*\\d+\\s*(rb|ribu|k|jt|juta)", 0.6, "Klaim hasil uang"),
-  re("(dijamin|pasti|auto)\\s*(untung|profit|cair|kaya|balik\\s*modal)", 0.8),
+  re("(dijamin|pasti|auto)\\s*(untung|profit|cair|balik\\s*modal)", 0.8),
+  // "pasti kaya" juga ungkapan biasa ("orang bijak sudah pasti kaya"): sendirian tidak cukup.
+  re("(dijamin|pasti|auto)\\s*kaya", 0.45),
   // Nama game slot + pujian ("zeuss enak", "olympus lagi pecah"); huruf boleh diulang.
   re("\\b(z+e+u+s+|o+l+y+m+p+u+s+|mahjong|bonanza|starlight|princess|spaceman|aviator)\\s*(lagi\\s*)?(enak|gacor|pecah|maxwin|meledak|x\\s?\\d{2,})", 0.6, "Juga dipakai untuk hero game (zeus dota)"),
 ];

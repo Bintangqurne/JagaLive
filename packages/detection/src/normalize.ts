@@ -24,6 +24,8 @@ const HOMOGLYPHS: Record<string, string> = {
   α: "a", β: "b", ε: "e", ι: "i", κ: "k", ν: "v", ο: "o", ρ: "p", τ: "t", υ: "u", χ: "x",
   // lain-lain
   ß: "ss", ø: "o", đ: "d", ł: "l", ı: "i",
+  // Yunani/aksara lain yang dipakai bot judol bersama huruf bergaya ("𝓇σϻά ➃ᗪ")
+  σ: "o", ϻ: "m", ω: "w", η: "n", λ: "a", δ: "d", ς: "s", ᗪ: "d", ᗩ: "a", ᗷ: "b", ᑕ: "c", ᗰ: "m", ᑎ: "n", ᑭ: "p", ᖇ: "r", ᑌ: "u", ᐯ: "v", ᗯ: "w",
   // huruf fonetik (IPA) yang mirip huruf Latin
   ɑ: "a", ɡ: "g", ɩ: "i", ɾ: "r", ɹ: "r", ʂ: "s", ʈ: "t", ɔ: "o", ʋ: "v", ɯ: "w", ɫ: "l", ɭ: "l", ɱ: "m", ɲ: "n", ʐ: "z",
 };

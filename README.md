@@ -1,7 +1,13 @@
 # JagaLive
 
 SaaS moderator live chat YouTube yang otomatis menghapus spam judi online ("judol"). Bot: **@JagaLiveBot**.
-Dibuat sebagai tugas mata kuliah bisnis, jadi semuanya bisa didemokan **tanpa YouTube, Google, maupun payment gateway sungguhan**: live chat, login, dan pembayaran disimulasikan, sedangkan mesin deteksi, dashboard, dan panel admin bekerja sungguhan di atas database.
+
+Karya untuk **Web App Competition TECHCOMFEST 2027**, sub-tema **Smart Lifestyle & Digital Wellbeing** (SDG 3). Situs: **https://jagalive.qurne.com**
+
+**Masalahnya:** kolom komentar dan live chat YouTube Indonesia dibanjiri promosi situs judi online yang disamarkan (`𝐆𝐀𝐑𝐔𝐃𝐀𝐇𝐎𝐊𝐈`, `PU L AU 7 7 7`, `g4c0r`) sehingga lolos filter kata bawaan YouTube. Penonton, termasuk anak dan remaja, terpapar setiap hari, sementara kreator tidak sanggup menghapusnya satu per satu.
+**Solusinya:** JagaLive memoderasi live chat secara otomatis dan menyediakan **Cek Video** untuk memeriksa kolom komentar video mana pun, dengan alasan yang jelas untuk setiap temuan.
+
+Semua fitur bisa didemokan lewat akun demo **tanpa akun Google**: live chat dan pembayaran disimulasikan, sedangkan mesin deteksi, dashboard, dan panel admin bekerja sungguhan di atas database. Cek Video membaca komentar asli dari YouTube Data API.
 
 ## Yang bisa dicoba
 
@@ -14,6 +20,8 @@ Dibuat sebagai tugas mata kuliah bisnis, jadi semuanya bisa didemokan **tanpa Yo
 | Dashboard kreator | Ringkasan, **Live Monitor** (aliran chat simulasi real-time + aksi manual), sesi + detail, log moderasi (filter, Undo/Unban, lapor salah deteksi), filter moderasi, channel & bot, billing (checkout simulasi) |
 | Paket dan kuota | Masa berlaku paket diberlakukan: Free bergulir bulanan dan kuota reset; paket berbayar yang lewat periode menunggak 7 hari lalu turun ke Free; retensi log dan analitik mengikuti paket; notifikasi di lonceng berasal dari kejadian nyata |
 | Deteksi tambahan | Nama akun, banjir pesan kembar, Mode Darurat (sensitivitas naik saat serangan), dan penilai AI sementara (paket Pro). Halaman Analitik dan ekspor CSV untuk paket dengan analitik |
+| **Cek Video** (`/dashboard/cek`) | Tempel link video YouTube mana pun: 200 komentar terbaru dinilai mesin deteksi, termasuk huruf hias, huruf dipecah/ditempel, dan nama situs yang dipromosikan ramai-ramai oleh banyak akun. Setiap temuan disertai alasan. Untuk video milik sendiri (channel terhubung) ada pilihan menghapus komentar terpilih. Batas 6 pemeriksaan per menit |
+| Tema tampilan | Landing bergaya cyberpunk; dashboard punya pilihan tema (Cyberpunk, Midnight, Neo Brutalism) dan mode terang/gelap |
 | Perlindungan merek | Kreator mengisi nama produk; pesan yang menghina atau membandingkan produk ikut dihapus (anti black campaign). Pujian, pertanyaan, dan negasi ("gak jelek kok") aman. Ada kotak "Coba pesan", dan Live Simulasi memuat kampanye hitam terhadap produk |
 | Panel admin | Ringkasan bisnis (MRR, churn), pengguna, paket (CRUD), transaksi (refund), deteksi (aturan, antrean laporan, uji pesan), status sistem + log audit |
 | Worker YouTube (lokal) | `apps/worker`: memoderasi live chat YouTube **sungguhan** dari komputer sendiri (hapus, timeout, ban lewat YouTube Data API), memakai mesin dan pengaturan yang sama. Dikendalikan dari dashboard: chat siaran asli tampil di Live Monitor, aksi manual dan Undo/Unban dijalankan di YouTube dalam ±1–2 detik, tombol Berhenti/Mulai pantau, sakelar mulai otomatis, dan kartu status bot. Panduan: [apps/worker/README.md](apps/worker/README.md) |
@@ -25,6 +33,7 @@ Dibuat sebagai tugas mata kuliah bisnis, jadi semuanya bisa didemokan **tanpa Yo
 3. **Keluar, login sebagai Raka** (Pro, data lengkap): lihat Ringkasan, lalu **Live Monitor**, tekan *Mulai Live Simulasi*. Spam muncul merah dan dicoret, serangan bot datang mendadak, counter naik. Coba tombol hapus/timeout/ban manual pada pesan, lalu *Berhenti*.
 4. **Log Moderasi**: filter, batalkan satu tindakan, laporkan satu salah deteksi. **Sesi Live → detail**: grafik spam per menit.
 4b. **Perlindungan merek** (Raka sudah punya produk "RakaGear"): di **Filter Moderasi**, coba kartu *Coba pesan* dengan `RakaGear jelek banget` lalu `RakaGear gak jelek kok`. Di Live Monitor, tunggu ±2 menit (setelah serangan spam pertama): gelombang "kampanye hitam" muncul dan dihapus, sementara pujian tetap lolos. Layernya tercatat **Merek** di log.
+4c. **Cek Video** (menu *Cek Video*): tempel link video YouTube yang sedang diserang bot judol, lihat persentase komentar judol, alasan per komentar, dan nama situs yang dipromosikan banyak akun. Bandingkan dengan video yang bersih (0%).
 5. **Billing**: *Perpanjang periode* atau naik paket, pilih QRIS, bayar (simulasi), lihat tagihan baru.
 6. **Keluar, login sebagai Admin**: Ringkasan Bisnis, **Deteksi → Laporan** (setujui laporan tadi dan buat aturan pengecualian), **Uji pesan**, **Paket**, lalu **Status Sistem → Log audit** (semua aksi tercatat).
 7. **Opsional, siaran YouTube sungguhan** (butuh worker lokal, lihat [apps/worker/README.md](apps/worker/README.md)): live di YouTube (Unlisted), jalankan `npm run worker`, lalu buka Live Monitor sebagai Raka. Chat asli muncul dan spam terhapus di YouTube. Hapus atau ban satu pesan dari dashboard, lalu *Tandai bukan spam* untuk mencabut ban-nya, dan tunjukkan perubahannya langsung di layar YouTube.
@@ -48,7 +57,8 @@ src/app/(auth)/               /login, /register (ditutup selama demo)
 src/app/(onboarding)/         wizard onboarding
 src/app/(dashboard)/dashboard dashboard kreator
 src/app/(admin)/admin         panel admin
-src/app/api/                  /api/detect (demo landing), /api/live/[id]/stream (SSE), /api/health
+src/app/api/                  /api/detect (demo landing), /api/live/[id]/stream (SSE), /api/scan (Cek Video), /api/health
+src/lib/scan, components/scan Cek Video: ambil komentar YouTube, analisis per video, hapus komentar milik sendiri
 src/components/ui             primitive shadcn/ui (template admin)
 src/components/layout         AppShell: sidebar, header, palet perintah ⌘K
 src/components/marketing      navbar, footer, section landing (template Plasma, isi JagaLive)
@@ -93,6 +103,7 @@ Landing page tetap tampil tanpa database (harga memakai definisi bawaan yang sam
 | `MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY` | Opsional: kunci **Midtrans Sandbox**. Bila diisi, pembelian paket memakai popup Snap (mode uji, tanpa uang sungguhan); kosong = simulasi lokal. `MIDTRANS_IS_PRODUCTION=true` ditolak. Webhook: `/api/payments/midtrans/notify` |
 | `GOOGLE_TTS_API_KEY` | Opsional: suara pembaca donasi dari **Google Cloud Text-to-Speech** (perempuan, Bahasa Indonesia, dipilih otomatis; `GOOGLE_TTS_VOICE` untuk menetapkan). Urutan cadangan: Google → model lokal (`ml/judol` `/tts`) → suara browser |
 | `JUDOL_ML_URL` | Opsional: alamat layanan model judol (mis. `http://127.0.0.1:8765`, jalankan `ml/judol/server.py`). Bila diisi, deteksi AI zona abu-abu memakai model; bila layanan mati otomatis kembali ke penilai heuristik. Opsi lain: `JUDOL_ML_MIN_SCORE` (0.5), `JUDOL_ML_TIMEOUT_MS` (1500) |
+| `YOUTUBE_API_KEY` | Cek Video: API key YouTube Data API v3 (Google Cloud → Credentials → Create API key, batasi ke YouTube Data API v3). Kosong = Cek Video hanya memakai data contoh |
 | `GOOGLE_REDIRECT_URI` | Opsional: menimpa redirect URI bila berbeda dari `NEXT_PUBLIC_APP_URL` |
 | `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` | Hanya untuk worker: klien OAuth "Desktop app" dari Google Cloud (lihat `apps/worker/README.md`) |
 
@@ -127,11 +138,22 @@ Login demo hanya aktif saat `DEMO_MODE=true`.
 ## Pengujian
 
 ```bash
-npm test          # unit test: detection (238), web (83), engine (22), shared (26), db (21), worker (7)
+npm test          # unit test: detection (343), web (229), engine (31), shared (33), db (21), worker (7)
 npm run lint && npm run typecheck && npm run build
 ```
 
 Selain itu, alur utama sudah diuji end-to-end di browser terhadap build produksi (auth, Live Simulasi, dashboard kreator, panel admin, tampilan mobile).
+
+### Hasil uji deteksi pada komentar YouTube asli
+
+Diuji pada 113 video YouTube Indonesia (±16.500 komentar). Aturan dikunci dulu, lalu komentar promosi dilabel tanpa melihat hasil mesin (uji buta):
+
+| Data | Cek Video: promosi tertangkap | Komentar wajar salah ditandai |
+|---|---|---|
+| Gelombang 1 (63 video) | 166 / 206 | 2 |
+| Gelombang 2 (50 video) | 23 / 29 | 0 |
+
+Sebagai pembanding, versi sebelumnya hanya menangkap 12/206 dan 8/29. Trik baru yang ditemukan dari uji ini (huruf dipecah, ditempel ke kata lain, kampanye satu nama situs oleh banyak akun) sudah ditambahkan beserta test-nya. Keterbatasan: promosi berteks polos tanpa ciri judol (mis. hanya nama situs baru) masih bisa lolos. Komentar asli yang dipakai untuk uji tidak disertakan di repo.
 
 ## Deploy ke Vercel + Neon
 
@@ -144,7 +166,7 @@ Selain itu, alur utama sudah diuji end-to-end di browser terhadap build produksi
 3. **Vercel**: *Add New → Project*, impor repo ini, lalu atur:
    - *Root Directory*: `apps/web` (aktifkan *Include source files outside of the Root Directory*).
    - *Framework*: Next.js. Install otomatis menjalankan `prisma generate` lewat `postinstall` di root.
-   - *Environment Variables*: `DATABASE_URL`, `DIRECT_URL`, `SESSION_SECRET` (acak, ≥ 32 karakter), `DEMO_MODE=true`, `NEXT_PUBLIC_APP_URL` (URL Vercel kamu).
+   - *Environment Variables*: `DATABASE_URL`, `DIRECT_URL`, `SESSION_SECRET` (acak, ≥ 32 karakter), `DEMO_MODE=true`, `NEXT_PUBLIC_APP_URL` (URL Vercel kamu), dan `YOUTUBE_API_KEY` untuk Cek Video.
 4. **Cek**: buka `/api/health` (harus `{"ok":true,...}`), lalu jalankan skenario demo di atas.
 
 Catatan latensi: setiap query ke database cloud memakan waktu sebesar jarak ke server database. Dari Indonesia ke Neon `us-east-1` sekitar 280 ms per query, sehingga halaman berat terasa lambat bila aplikasi dijalankan di komputer lokal tetapi database di Neon. Di Vercel, pilih *Function Region* yang sama dengan region Neon (`iad1` untuk `us-east-1`, bawaan Vercel) agar query ke database cepat; hanya perjalanan browser ke server yang jauh. Skrip `db:seed` sudah memakai batas waktu transaksi yang longgar untuk kasus ini.
@@ -165,13 +187,13 @@ Catatan produksi:
 | Perubahan skema tidak terbaca | `npm run db:generate` lalu mulai ulang server |
 | Database tiba-tiba tidak bisa dihubungi (`P1001`/`ECONNRESET`) setelah `npm install` | `npm install` dijalankan saat `npm run db:local` masih menyala, sehingga berkas Postgres bawaan gagal diganti. Hentikan `db:local` (Ctrl+C), jalankan `npm install` lagi, lalu nyalakan `db:local`. Data di `.local/pg-data` tidak hilang |
 
-## Template dan tema
+## Desain dan tema
 
-Template dipakai sebagai titik awal, lalu bagian publiknya didesain ulang:
+Tampilan JagaLive didesain ulang sendiri dari titik awal kerangka open-source:
 
-- **Halaman marketing** (landing, docs, changelog, login, donasi, 404) didesain ulang bergaya cyberpunk dengan komponen sendiri di `components/marketing/cyber.tsx`. Palet warna dan primitive kecil (`components/marketing/ui/`) berasal dari template **Plasma**. Token aktif lewat kelas `.surface-marketing` (`src/styles/marketing.css`).
-- **Dashboard dan admin** memakai shell dan token asli **shadcn-admin** (`components/layout/*`, `components/ui/`), termasuk pola kartu statistik, grafik, dan tabel data dari halaman dashboard/users/tasks template.
-- Screenshot aplikasi bawaan Plasma diganti mockup JSX di dalam bingkai yang sama, karena gambarnya memuat konten produk "Plasma".
+- **Tiga preset tema buatan sendiri** (`src/styles/themes.css`, `src/lib/theme.ts`): **Cyberpunk** (bawaan, hitam + biru neon #0567FB + oranye #FD6118 dari logo JagaLive), **Midnight** (kaca buram nila), dan **Neo Brutalism** (garis tebal, bayangan keras, pastel), masing-masing dengan mode terang/gelap. Preset berlaku di landing dan dashboard dan dipilih dari menu tema.
+- **Halaman publik** (landing, Cek Video, docs, changelog, login, donasi, 404) memakai komponen bergaya HUD sendiri di `components/marketing/cyber.tsx`. Screenshot bawaan diganti mockup JSX JagaLive (Live Monitor, log moderasi).
+- **Kerangka yang diadaptasi** (lisensi MIT, atribusi ada di komentar tiap berkas): komponen dasar **shadcn/ui** (`components/ui/`), pola tata letak dashboard dari **shadcn-admin** (sidebar, header, tabel data, kartu statistik), dan struktur token marketing dari **Plasma**. Isi, alur, dan seluruh fitur (mesin deteksi, Live Monitor, Cek Video, billing, panel admin, donasi) ditulis untuk JagaLive.
 
 ## Fase pengerjaan
 
@@ -185,3 +207,4 @@ Template dipakai sebagai titik awal, lalu bagian publiknya didesain ulang:
 8. ✅ Polishing; deploy ke Vercel + Neon
 9. ✅ Masa paket, hak paket, deteksi tambahan, notifikasi, analitik
 10. ✅ Worker YouTube lokal (uji dengan siaran sungguhan)
+11. ✅ Cek Video, pilihan tema dashboard, uji deteksi pada 113 video YouTube asli

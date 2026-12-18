@@ -11,10 +11,7 @@ export function HeaderThemeControls({ className }: { className?: string }) {
         triggerClassName="size-9 scale-100 rounded-lg"
         triggerId="header-theme-trigger"
       />
-      <ThemePresetSelector
-        triggerId="header-theme-preset-trigger"
-        contentId="header-theme-preset-content"
-      />
+      <ThemePresetSelector triggerId="header-theme-preset-trigger" />
     </div>
   );
 }

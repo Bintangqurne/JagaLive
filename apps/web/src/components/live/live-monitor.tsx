@@ -424,7 +424,7 @@ export function LiveMonitor({
         >
           <ShieldAlert className="text-destructive mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>
-            <strong>Mode Darurat aktif.</strong> Lonjakan spam terdeteksi, jadi sensitivitas dinaikkan ke Ketat sementara
+            <strong>Mode Darurat aktif.</strong> Lonjakan spam terdeteksi, jadi penyaringan diperketat sementara
             (sisa ±{formatDuration(stats.emergencySecondsLeft)} setelah serangan reda).
           </span>
         </div>

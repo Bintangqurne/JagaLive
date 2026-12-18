@@ -48,6 +48,11 @@ export interface AnalysisContext {
   authorName?: string;
   /** Jumlah pelanggaran akun ini lintas channel (SpammerReputation). */
   authorViolationCount?: number;
+  /**
+   * Lindungi penonton yang membahas, mengecam, atau curhat soal judi. Bawaan: aktif kecuali pada Ketat. Mode Darurat
+   * tetap mengaktifkannya walau sensitivitasnya dinaikkan ke Ketat.
+   */
+  protectDiscussion?: boolean;
   blockAllLinks?: boolean;
   /** Bawaan true. Bila false, aturan DOMAIN dan sinyal tautan umum diabaikan. */
   blockSuspiciousDomains?: boolean;

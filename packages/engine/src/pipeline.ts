@@ -9,6 +9,7 @@ import {
   type AnalysisResult,
   type Classifier,
 } from "@jagalive/detection";
+import { SENSITIVITY_THRESHOLDS } from "@jagalive/shared";
 import { defaultAiClassifier } from "./judol-classifier";
 
 /**
@@ -75,10 +76,16 @@ export class MessagePipeline {
     let result = analyze(message.text, {
       ...config.context,
       sensitivity: emergency ? "STRICT" : config.context.sensitivity,
+      protectDiscussion: config.context.protectDiscussion ?? config.context.sensitivity !== "STRICT",
       authorId: message.authorId,
       authorName: config.checkAuthorNames ? message.authorName : undefined,
       authorViolationCount,
     });
+
+    // Darurat menurunkan ambang, tetapi satu kata ambigu ("gacor banget mainnya bang") tetap belum cukup: perlu dua sinyal.
+    if (emergency && result.isSpam && result.signals.length < 2 && result.score < SENSITIVITY_THRESHOLDS[config.context.sensitivity]) {
+      result = { ...result, isSpam: false };
+    }
 
     if (config.floodProtection && !this.isWhitelisted(message.authorId)) {
       const signal = this.flood.observe({ authorId: message.authorId, text: message.text, at: message.at });

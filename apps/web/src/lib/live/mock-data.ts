@@ -56,6 +56,22 @@ export const NORMAL_MESSAGES: readonly string[] = [
   "gas terus bang jangan kasih kendor",
 ];
 
+/** Penonton yang curhat, bertanya, atau mengecam judol: kata-katanya mirip promosi, tetapi tidak boleh dihapus. */
+export const TALK_MESSAGES: readonly string[] = [
+  "judi online itu penipuan, jangan pernah coba-coba",
+  "tetangga aku bangkrut gara-gara slot bang",
+  "dulu aku kecanduan slot, alhamdulillah sekarang udah berhenti",
+  "kenapa ya situs judi online susah banget diblokir?",
+  "bang bahas bahaya judol dong, adikku kena",
+  "tiap main slot kalah terus, nyesel banget",
+  "stop judi online, kasihan keluarga di rumah",
+  "bot judol mulai rame lagi nih di chat",
+  "temenku jual motor buat depo, ujungnya rungkad juga",
+  "togel sama slot sama aja, yang kaya cuma bandarnya",
+  "semoga yang masih main judi cepet sadar",
+  "admin slot mulai nyepam lagi tuh, laporin aja",
+];
+
 export const NORMAL_NAMES: readonly string[] = [
   "Dimas Pratama", "Nadia Kusuma", "Budi Gamer", "Putri Anindya", "Rizky Ramadhan", "Salsa Bella", "Fajar Nugroho",
   "Aulia Rahma", "Bagas Saputra", "Citra Lestari", "Dewi Safitri", "Eko Prasetyo", "Fitri Handayani", "Galih Permana",
@@ -69,6 +85,9 @@ export const SPAMMER_NAMES: readonly string[] = [
   "GACOR_88_OFFICIAL", "Rajaslot Hoki", "DEWA MAXWIN", "Admin Jackpot ID", "Bonus New Member", "ZEUS GACOR", "Info WD Cepat",
   "Sensasi Olympus", "Togel HK Malam", "PolaGacor Harian", "Mbak Cuan Online", "Bang Depo 10rb", "SlotHoki_777", "Naga Emas 303",
 ];
+
+/** Nama situs FIKTIF untuk pola bot terbaru: kalimat wajar yang diselipi nama situs berhuruf bergaya. */
+const STYLED_SITES = ["𝗡𝗔𝗚𝗔𝗙𝗜𝗞𝗦𝗜𝟴𝟴", "𝐇𝐎𝐊𝐈𝐅𝐈𝐊𝐒𝐈𝟕𝟕𝟕", "ＦＩ ＫＳ Ｉ ＨＯ ＫＩ", "𝙁𝙄𝙆𝙎𝙄𝟰𝘿"];
 
 const DOMAIN_WORDS = ["dewaslot", "rajaslot", "gacor4d", "naga", "zeusmaxwin", "olympus", "togelhk", "pgsoft", "mahjong", "bandarqq"];
 const TLDS = ["vip", "xyz", "com", "net", "bio"];
@@ -103,6 +122,9 @@ export const SPAM_TEMPLATES: readonly ((rng: Rng) => string)[] = [
   (r) => `yang mau cuan hubungi tele: @admin${pick(r, ["jp", "slot", "gacor"])}${n(r, 11, 99)} ya`,
   () => "pola gacor malam ini auto cuan",
   (r) => `info maxwin hari ini, cek bio ya kak, wd ${n(r, 5, 50)}jt`,
+  (r) => `kontennya bikin betah, ${pick(r, STYLED_SITES)} juga`,
+  (r) => `nonton sambil ditemani ${pick(r, STYLED_SITES)} makin seru`,
+  (r) => `temen aku baru nyobain ${pick(r, STYLED_SITES)}, katanya enak`,
 ];
 
 const SMALL_CAPS: Record<string, string> = {
