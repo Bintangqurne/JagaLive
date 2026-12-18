@@ -311,7 +311,7 @@ export function ScanTool() {
               // eslint-disable-next-line @next/next/no-img-element -- thumbnail dari i.ytimg.com
               <img src={result.video.thumbnail} alt="" className="h-20 w-36 shrink-0 rounded-md object-cover" />
             ) : null}
-            <div className="min-w-0 flex-1">
+            <div className="min-w-[min(100%,14rem)] flex-1">
               <p className="text-lg leading-snug font-semibold">{result.video.title}</p>
               <p className="text-muted-foreground text-sm">
                 {result.video.channelTitle} · dipindai {time(result.scannedAt)}
