@@ -1,5 +1,7 @@
 import "server-only";
 
+import { authHeader as mlAuthHeader } from "@jagalive/engine";
+
 /**
  * Suara Bahasa Indonesia untuk alert donasi, dicoba berurutan:
  *   1. Google Cloud Text-to-Speech (GOOGLE_TTS_API_KEY): suara perempuan id-ID, dipilih otomatis dari daftar suara
@@ -84,7 +86,7 @@ async function localSpeech(text: string, env: Env, fetchImpl: typeof fetch): Pro
   if (!base) return null;
   const response = await fetchImpl(`${base.replace(/\/+$/, "")}/tts`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...mlAuthHeader(env.JUDOL_ML_TOKEN) },
     body: JSON.stringify({ text }),
     signal: AbortSignal.timeout(20_000),
   });

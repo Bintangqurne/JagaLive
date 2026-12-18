@@ -1,6 +1,7 @@
 import "server-only";
 
 import { prisma } from "@jagalive/db";
+import { authHeader as mlAuthHeader } from "@jagalive/engine";
 
 import { requireAdmin } from "@/lib/auth/dal";
 import { isDemoAdmin } from "@/lib/auth/demo";
@@ -51,7 +52,11 @@ async function modelStatus(): Promise<ServiceStatus> {
   const service = { name: "Model AI judol", description: "Layanan Python lokal" };
   if (!base) return { ...service, state: "off", detail: "Memakai penilai bawaan" };
   try {
-    const response = await fetch(`${base}/health`, { signal: AbortSignal.timeout(PROBE_TIMEOUT_MS), cache: "no-store" });
+    const response = await fetch(`${base}/health`, {
+      headers: mlAuthHeader(process.env.JUDOL_ML_TOKEN),
+      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+      cache: "no-store",
+    });
     return response.ok ? { ...service, state: "ok", detail: "Siap" } : { ...service, state: "down", detail: `Galat ${response.status}` };
   } catch {
     return { ...service, state: "down", detail: "Tidak menjawab; memakai penilai bawaan" };

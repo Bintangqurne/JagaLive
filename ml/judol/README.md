@@ -108,3 +108,19 @@ Data uji: 4.387 pesan (113 promo, 132 diskusi, 45 partisipasi). Jumlah positif k
 
 Dilatih dengan `Social-Mesh/kaggle/train_judol.py` pada `data/export/judol-train/` (33.331 baris latih). Angka di atas ada di `model/config.json`.
 Teks dinormalkan sebelum dinilai: NFKC (membuka huruf hias seperti 𝐆𝐀𝐉𝐀𝐇𝟏𝟑𝟖), URL diganti `<url>`, @mention diganti `@user`.
+
+## Hugging Face Space (online)
+
+`space/Dockerfile` dan `space/README.md` menjalankan layanan ini di Space Docker CPU (port 7860, `JUDOL_HOST=0.0.0.0`).
+Isi Space: `server.py`, `model/`, `tts-model/`, plus kedua berkas di `space/` di akar Space. Buat Space-nya **private**;
+web memanggilnya dengan `JUDOL_ML_URL=https://<user>-<space>.hf.space` dan `JUDOL_ML_TOKEN=<token Read>`.
+Space gratis tidur setelah ±48 jam tanpa akses; buka `/health` sekali sebelum demo supaya bangun.
+Catatan: Hugging Face kini mensyaratkan langganan PRO untuk Space Docker, jadi saat ini dipakai Cloudflare Tunnel (di bawah).
+
+## Online lewat Cloudflare Tunnel (dipakai jagalive.qurne.com)
+
+Model berjalan di laptop dan dibuka ke internet di `https://model-jagalive.qurne.com` lewat tunnel `jagalive-model`
+(config `~/.cloudflared/jagalive-model.yml`). Setiap permintaan wajib membawa `Authorization: Bearer <JUDOL_TOKEN>`;
+token disimpan di `.env.tunnel` (tidak masuk Git). Di Vercel: `JUDOL_ML_URL=https://model-jagalive.qurne.com` dan
+`JUDOL_ML_TOKEN=<token yang sama>`. Nyalakan keduanya dengan `jalan-tunnel.ps1`. Bila laptop mati, web otomatis
+memakai penilai bawaan, jadi situs tetap berjalan.

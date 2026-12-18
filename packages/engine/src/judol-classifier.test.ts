@@ -59,3 +59,17 @@ describe("defaultAiClassifier", () => {
     expect(defaultAiClassifier({ JUDOL_ML_URL: "http://127.0.0.1:8765" })).not.toBe(heuristicClassifier);
   });
 });
+
+describe("token Hugging Face (JUDOL_ML_TOKEN)", () => {
+  it("dikirim sebagai Authorization: Bearer bila diisi", async () => {
+    const seen: unknown[] = [];
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
+      seen.push(init?.headers);
+      return new Response(JSON.stringify({ results: [{ scores: { judol_promo: 0.9 } }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    await createJudolClassifier({ baseUrl: "https://x.hf.space", token: " hf_abc ", fetchImpl }).classify("a", "a");
+    await createJudolClassifier({ baseUrl: "https://x.hf.space", fetchImpl }).classify("b", "b");
+    expect(seen[0]).toMatchObject({ Authorization: "Bearer hf_abc" });
+    expect(seen[1]).not.toHaveProperty("Authorization");
+  });
+});

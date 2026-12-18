@@ -16,6 +16,7 @@ terbuka ke jaringan. Satu permintaan dilayani sekali jalan (GPU dipakai bersama)
 """
 
 import argparse
+import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import json
@@ -119,8 +120,20 @@ class Speaker:
         return buffer.getvalue()
 
 
-def make_handler(detector, speaker=None):
+def make_handler(detector, speaker=None, token=None):
+    """`token`: bila diisi (JUDOL_TOKEN), setiap permintaan wajib membawa `Authorization: Bearer <token>`."""
+    expected = f"Bearer {token}".encode("utf-8") if token else None
+
     class Handler(BaseHTTPRequestHandler):
+        def _authorized(self):
+            if expected is None:
+                return True
+            given = self.headers.get("Authorization", "").encode("utf-8")
+            if hmac.compare_digest(given, expected):
+                return True
+            self._send(401, {"error": "unauthorized"})
+            return False
+
         def _send(self, code, body):
             payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
             self.send_response(code)
@@ -130,6 +143,8 @@ def make_handler(detector, speaker=None):
             self.wfile.write(payload)
 
         def do_GET(self):
+            if not self._authorized():
+                return
             if self.path == "/health":
                 self._send(200, {**detector.health(), "tts": speaker is not None})
             else:
@@ -153,6 +168,8 @@ def make_handler(detector, speaker=None):
             self.wfile.write(audio)
 
         def do_POST(self):
+            if not self._authorized():
+                return
             if self.path == "/tts":
                 return self._tts()
             if self.path != "/predict":
@@ -187,8 +204,13 @@ def main():
     speaker = Speaker(tts_dir) if (tts_dir / "config.json").exists() else None
     print(f"tts: {'aktif (' + str(tts_dir) + ')' if speaker else 'nonaktif (folder tts-model tidak ada)'}", flush=True)
     # Thread terpisah per permintaan: sintesis suara tidak menahan prediksi judol (masing-masing punya kunci sendiri).
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(detector, speaker))
-    print(f"judol service ready on http://127.0.0.1:{args.port}", flush=True)
+    # Bawaan hanya 127.0.0.1. Di Hugging Face Space (JUDOL_HOST=0.0.0.0) Space dibuat private, jadi setiap
+    # permintaan harus membawa token Hugging Face; Space-nya sendiri yang menolak permintaan tanpa token.
+    host = os.environ.get("JUDOL_HOST", "127.0.0.1")
+    token = os.environ.get("JUDOL_TOKEN", "").strip() or None
+    print(f"token: {'wajib' if token else 'tidak dipakai (hanya untuk akses lokal)'}", flush=True)
+    server = ThreadingHTTPServer((host, args.port), make_handler(detector, speaker, token))
+    print(f"judol service ready on http://{host}:{args.port}", flush=True)
     server.serve_forever()
 
 

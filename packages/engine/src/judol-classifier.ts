@@ -20,6 +20,8 @@ export interface JudolClassifierOptions {
   failureLimit?: number;
   /** Lama layanan dilewati setelah gagal beruntun. */
   cooldownMs?: number;
+  /** Token Hugging Face untuk Space private (dikirim sebagai `Authorization: Bearer`). */
+  token?: string;
   /** Untuk pengujian. */
   fetchImpl?: typeof fetch;
   now?: () => number;
@@ -31,6 +33,12 @@ interface PredictResponse {
 
 const USED_TARGETS = ["judol_promo", "judol_partisipasi"] as const;
 const CACHE_SIZE = 500;
+
+/** Header otorisasi untuk layanan model di Hugging Face Space private (JUDOL_ML_TOKEN); kosong bila tanpa token. */
+export function authHeader(token: string | undefined): Record<string, string> {
+  const value = token?.trim();
+  return value ? { Authorization: `Bearer ${value}` } : {};
+}
 
 export function createJudolClassifier(options: JudolClassifierOptions): Classifier {
   const url = `${options.baseUrl.replace(/\/+$/, "")}/predict`;
@@ -49,7 +57,7 @@ export function createJudolClassifier(options: JudolClassifierOptions): Classifi
   async function score(text: string): Promise<number> {
     const response = await doFetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...authHeader(options.token) },
       body: JSON.stringify({ texts: [text] }),
       signal: AbortSignal.timeout(timeoutMs),
     });
@@ -100,6 +108,7 @@ export function defaultAiClassifier(env: NodeJS.ProcessEnv = process.env): Class
       url: baseUrl,
       classifier: createJudolClassifier({
         baseUrl,
+        token: env.JUDOL_ML_TOKEN,
         minScore: Number.isFinite(minScore) && minScore > 0 ? minScore : undefined,
         timeoutMs: Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : undefined,
       }),
