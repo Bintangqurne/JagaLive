@@ -10,6 +10,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { HudCorners } from "@/components/dashboard/hud";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { manualAction, stopLive } from "@/lib/live/actions";
@@ -108,7 +109,7 @@ function DeliveryBadge({ verdict }: { verdict: FeedVerdict }) {
   );
 }
 
-/** Kartu statistik: markup mengikuti StatsCard template shadcn-admin (dashboard-10). */
+/** Kartu statistik Live Monitor bergaya panel HUD (braket sudut, label mono), senada dengan kartu Ringkasan. */
 function LiveStatCard({
   label,
   description,
@@ -125,31 +126,30 @@ function LiveStatCard({
   tone?: "danger";
 }) {
   return (
-    <Card className="h-full">
-      <CardHeader className="flex flex-row items-center justify-between gap-5 space-y-0 pt-4 pb-2">
-        <CardTitle className="flex items-center gap-2 truncate text-sm font-medium">
-          <Icon size={16} />
-          {label}
-        </CardTitle>
+    <div data-slot="card" className="bg-card text-card-foreground relative flex h-full flex-col justify-between gap-3 border p-4">
+      <HudCorners />
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-muted-foreground flex min-w-0 items-center gap-2 font-mono text-[11px] tracking-[0.16em] uppercase">
+          <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="truncate">{label}</span>
+        </p>
         <TooltipProvider>
           <Tooltip delayDuration={50}>
-            <TooltipTrigger>
-              <IconInfoCircle className="text-muted-foreground scale-90 stroke-[1.25]" />
-              <span className="sr-only">Info</span>
+            <TooltipTrigger className="-mt-0.5 shrink-0">
+              <IconInfoCircle className="text-muted-foreground size-4 stroke-[1.5]" />
+              <span className="sr-only">Info {label}</span>
             </TooltipTrigger>
             <TooltipContent>
               <p>{description}</p>
             </TooltipContent>
           </Tooltip>
         </TooltipProvider>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-1 py-4">
-        <div className={cn("text-3xl font-bold tabular-nums", tone === "danger" && value > 0 && "text-destructive")}>
-          {value.toLocaleString("id-ID")}
-        </div>
-        <p className="text-muted-foreground text-xs">{hint}</p>
-      </CardContent>
-    </Card>
+      </div>
+      <div className={cn("text-3xl font-semibold tracking-tight tabular-nums", tone === "danger" && value > 0 && "text-destructive")}>
+        {value.toLocaleString("id-ID")}
+      </div>
+      <p className="text-muted-foreground text-xs">{hint}</p>
+    </div>
   );
 }
 

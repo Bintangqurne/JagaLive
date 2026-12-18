@@ -79,7 +79,7 @@ interface StepConfig {
   icon: LucideIcon;
 }
 
-// Rangka wizard mengikuti form multi-langkah template admin (add-product-2): sidebar langkah,
+// Rangka wizard multi-langkah: sidebar langkah,
 // progres, konten per langkah, dan footer Sebelumnya/Lanjut.
 const DEMO_STEPS: StepConfig[] = [
   { id: "channel", stepLabel: "Langkah 1", label: "Pilih channel", icon: Tv },

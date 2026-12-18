@@ -4,7 +4,7 @@ interface PageHeaderProps {
   actions?: React.ReactNode;
 }
 
-/** Judul halaman dashboard: pola header halaman template shadcn-admin (judul + aksi di kanan). */
+/** Judul halaman dashboard: judul + deskripsi, aksi di kanan. */
 export function PageHeader({ title, description, actions }: PageHeaderProps) {
   return (
     <div className="flex flex-col items-start justify-between gap-3 md:flex-row md:items-center">

@@ -2,7 +2,7 @@ import fs from 'fs';
 import matter from 'gray-matter';
 import path from 'path';
 
-// Bentuk entri changelog (mengikuti template Plasma; tanggal disimpan ISO agar mudah diurutkan).
+// Bentuk entri changelog (tanggal disimpan ISO agar mudah diurutkan).
 export type ChangelogEntry = {
   id: string;
   /** Tanggal ISO (YYYY-MM-DD). */

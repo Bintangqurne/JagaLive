@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 
 const TOTAL = MOCK_MESSAGES.length;
 
-/** Tampilan "Live Monitor" yang mengisi bingkai gambar hero (menggantikan screenshot aplikasi Plasma). */
+/** Mockup "Live Monitor" JagaLive di dalam bingkai gambar hero. */
 export function HeroMockup({ className }: { className?: string }) {
   const { indexes, removedUpTo, spamRemoved, checked } = useChatSimulation(7);
 

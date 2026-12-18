@@ -12,12 +12,12 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // Primitive shadcn/ui hasil salinan template; tidak diedit manual.
+    // Komponen dasar shadcn/ui (dipasang lewat CLI shadcn); tidak diedit manual.
     "src/components/ui/**",
-    // Pemilih preset tema bawaan template admin (kode asli, tidak diedit).
+    // Pemilih preset tema.
     "src/components/theme-preset-selector.tsx",
     "src/lib/theme-preset*.ts",
-    // Primitive dan komponen animasi template Plasma, juga tidak diedit manual.
+    // Komponen dasar dan animasi (Magic UI) halaman marketing, juga tidak diedit manual.
     "src/components/marketing/ui/**",
     "src/components/marketing/magicui/**",
   ]),

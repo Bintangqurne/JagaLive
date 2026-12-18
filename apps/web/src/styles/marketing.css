@@ -1,5 +1,5 @@
 /*
- * Tema halaman marketing: struktur token dan utilitas diadaptasi dari Plasma; warnanya mengikuti logo JagaLive.
+ * Tema halaman marketing: token warna dan utilitas; warnanya mengikuti logo JagaLive.
  * Token hanya ditimpa saat ada elemen `.surface-marketing` di halaman; dashboard dan admin memakai
  * preset tema di styles/themes.css.
  * `:root.dark:has(...)` sengaja lebih spesifik daripada `.dark` agar mode gelap menang.
@@ -60,7 +60,7 @@
   --chart-5: oklch(0.5 0.15 240);
 }
 
-/* Utilitas asli Plasma (container diganti nama agar tidak menimpa `container` milik template admin). */
+/* Utilitas marketing (nama container dibedakan agar tidak menimpa `container` dashboard). */
 @utility container-marketing {
   margin-inline: auto;
   padding-inline: 1.5rem;
@@ -79,7 +79,7 @@
   @apply bg-gradient-to-r from-[var(--chart-1)] from-35% via-[var(--chart-2)] via-65% to-[var(--chart-3)] bg-clip-text text-transparent;
 }
 
-/* Transisi pergantian tema (toggle tema Plasma). */
+/* Transisi pergantian tema terang/gelap. */
 @keyframes theme-mask {
   0% {
     clip-path: circle(0% at var(--x, 50%) var(--y, 50%));

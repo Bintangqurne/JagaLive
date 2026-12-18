@@ -10,7 +10,7 @@ interface Props<TData> {
   table: Table<TData>;
 }
 
-// Diambil dari data-table-pagination template shadcn-admin (halaman tasks); teks disesuaikan.
+// Paginasi tabel data (pola data table shadcn/ui).
 export function DataTablePagination<TData>({ table }: Props<TData>) {
   return (
     <div className="flex items-center justify-between overflow-auto px-2">

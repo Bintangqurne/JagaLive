@@ -18,7 +18,7 @@ interface Props<TData, TValue> extends React.HTMLAttributes<HTMLDivElement> {
   title: string;
 }
 
-// Diambil dari data-table-column-header template shadcn-admin (halaman tasks); teks dan ikon disesuaikan.
+// Judul kolom tabel yang bisa diurutkan dan disembunyikan (pola data table shadcn/ui).
 export function DataTableColumnHeader<TData, TValue>({ column, title, className }: Props<TData, TValue>) {
   if (!column.getCanSort()) {
     return <div className={cn(className)}>{title}</div>;

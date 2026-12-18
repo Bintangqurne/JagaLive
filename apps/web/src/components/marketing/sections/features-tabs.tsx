@@ -9,7 +9,7 @@ import { StaticChat } from '@/components/marketing/sections/chat-row';
 import { HudPanel, SectionTag } from '@/components/marketing/cyber';
 import { cn } from '@/lib/utils';
 
-/* ---------- Visual untuk tiap tab (menggantikan screenshot aplikasi Plasma) ---------- */
+/* ---------- Visual untuk tiap tab: mockup JSX tampilan JagaLive ---------- */
 
 const PANEL = 'clip-corner bg-card max-w-full overflow-hidden border-t border-l border-primary/30 shadow-2xl';
 

@@ -1,8 +1,8 @@
 import { cn } from '@/lib/utils';
 
 /**
- * Pembungkus tampilan Plasma: mengaktifkan token tema asli Plasma (`.surface-marketing`),
- * variabel tinggi header, serta dekorasi latar blur + noise seperti layout root template aslinya.
+ * Pembungkus halaman marketing: mengaktifkan token tema marketing (`.surface-marketing`),
+ * variabel tinggi header, serta dekorasi latar blur + noise.
  */
 export function MarketingSurface({
   className,

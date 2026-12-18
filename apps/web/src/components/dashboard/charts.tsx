@@ -11,7 +11,7 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart";
 
-// Grafik mengikuti pola AreaChart pada visitors-card template shadcn-admin (dashboard-10).
+// Grafik area dengan komponen chart shadcn/ui (Recharts).
 
 const trendConfig = {
   spam: { label: "Spam dihapus", color: "var(--chart-1)" },

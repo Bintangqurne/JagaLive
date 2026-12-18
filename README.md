@@ -59,10 +59,10 @@ src/app/(dashboard)/dashboard dashboard kreator
 src/app/(admin)/admin         panel admin
 src/app/api/                  /api/detect (demo landing), /api/live/[id]/stream (SSE), /api/scan (Cek Video), /api/health
 src/lib/scan, components/scan Cek Video: ambil komentar YouTube, analisis per video, hapus komentar milik sendiri
-src/components/ui             primitive shadcn/ui (template admin)
+src/components/ui             komponen dasar shadcn/ui
 src/components/layout         AppShell: sidebar, header, palet perintah ⌘K
-src/components/marketing      navbar, footer, section landing (template Plasma, isi JagaLive)
-src/components/data-table     tabel data (tanstack table, dari pola template admin)
+src/components/marketing      navbar, footer, section landing, komponen HUD (cyber.tsx)
+src/components/data-table     tabel data (TanStack Table)
 src/lib/live                  Live Simulasi: provider, mesin, aksi
 src/lib/dashboard, lib/admin  query, server action, skema form
 src/lib/billing               antarmuka PaymentGateway + SimulatedGateway
@@ -195,12 +195,12 @@ Tampilan JagaLive didesain ulang sendiri dari titik awal kerangka open-source:
 - **Tiga preset tema buatan sendiri** (`src/styles/themes.css`, `src/lib/theme.ts`): **Cyberpunk** (bawaan, hitam + biru neon #0567FB + oranye #FD6118 dari logo JagaLive), **Midnight** (kaca buram nila), dan **Neo Brutalism** (garis tebal, bayangan keras, pastel), masing-masing dengan mode terang/gelap. Preset berlaku di landing dan dashboard dan dipilih dari menu tema.
 - **Halaman publik** (landing, Cek Video, docs, changelog, login, donasi, 404) memakai komponen bergaya HUD sendiri di `components/marketing/cyber.tsx`. Screenshot bawaan diganti mockup JSX JagaLive (Live Monitor, log moderasi).
 - **Dashboard bergaya HUD JagaLive**: sidebar dengan panel status channel dan paket, label menu `// UTAMA`, penanda menu aktif bercahaya, tombol keluar langsung di kaki sidebar, header dengan penanda area, kartu statistik dengan braket sudut (`components/dashboard/hud.tsx`), dan filter tabel berbentuk chip.
-- **Komponen dasar open-source** (lisensi MIT): primitive **shadcn/ui** (`components/ui/`, Radix UI), tabel data di atas **TanStack Table**, dan struktur token marketing yang diadaptasi dari **Plasma**. Isi, alur, dan seluruh fitur (mesin deteksi, Live Monitor, Cek Video, billing, panel admin, donasi) ditulis untuk JagaLive.
+- **Komponen dasar open-source** (lisensi MIT): primitive **shadcn/ui** (`components/ui/`, Radix UI), tabel data di atas **TanStack Table**, dan animasi **Magic UI** di landing. Isi, alur, dan seluruh fitur (mesin deteksi, Live Monitor, Cek Video, billing, panel admin, donasi) ditulis untuk JagaLive.
 
 ## Fase pengerjaan
 
 1. ✅ Monorepo, database, seed
-2. ✅ Merge template, landing
+2. ✅ Kerangka UI, landing
 3. ✅ Mesin deteksi + test, demo interaktif
 4. ✅ Auth demo, onboarding
 5. ✅ Live Simulasi

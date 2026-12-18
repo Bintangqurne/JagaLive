@@ -35,7 +35,7 @@ interface DataTableProps<TData> {
   getRowId?: (row: TData) => string;
 }
 
-// Kerangka tabel mengikuti tasks-table template shadcn-admin (tanstack table: sortir, filter facet, paginasi).
+// Tabel data di atas TanStack Table (pola data table shadcn/ui): sortir, filter chip, paginasi.
 export function DataTable<TData>({
   columns,
   data,

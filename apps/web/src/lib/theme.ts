@@ -38,7 +38,7 @@ export const isThemePreset = (id: unknown): id is ThemePresetId =>
 
 /**
  * Dijalankan di <head> sebelum halaman tampil supaya preset tersimpan tidak berkedip.
- * Nilai lama dari daftar template sebelumnya ("neo-brutalism", "midnight-bloom", dll.) dipetakan ke preset baru.
+ * Nilai lama dari daftar preset sebelumnya ("neo-brutalism", "midnight-bloom", dll.) dipetakan ke preset baru.
  */
 export const themePresetBootScript = `try{var p=localStorage.getItem(${JSON.stringify(THEME_PRESET_STORAGE_KEY)});if(p==="neo-brutalism")p="neo";else if(p&&p.indexOf("midnight")===0)p="midnight";document.documentElement.dataset.preset=${JSON.stringify(
   THEME_PRESETS.map((p) => p.id),

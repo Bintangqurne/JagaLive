@@ -155,7 +155,7 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
 
-  /* Ukuran teks tambahan dari template Plasma (dipakai section marketing). */
+  /* Ukuran teks tambahan untuk section marketing. */
   --text-4xxl: 2.5rem;
   --text-6xxl: 4rem;
   --font-azeret-mono: var(--font-azeret-mono);
