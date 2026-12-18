@@ -40,9 +40,10 @@ export function NavGroup({ title, items }: NavGroup) {
   const collapsed = state === "collapsed" && !isMobile;
   return (
     <SidebarGroup>
-      <SidebarGroupLabel className="font-mono text-[10px] tracking-[0.22em] uppercase">
-        <span className="text-primary mr-1.5" aria-hidden="true">{"//"}</span>
-        {title}
+      <SidebarGroupLabel className="text-sidebar-foreground/55 gap-2 text-[11px] font-semibold tracking-[0.14em] uppercase">
+        <span aria-hidden="true" className="bg-primary h-3.5 w-1 shrink-0 rounded-full shadow-[0_0_8px_var(--primary)]" />
+        <span className="shrink-0">{title}</span>
+        <span aria-hidden="true" className="from-sidebar-border h-px flex-1 bg-gradient-to-r to-transparent" />
       </SidebarGroupLabel>
       <SidebarMenu>
         {items.map((item) => {

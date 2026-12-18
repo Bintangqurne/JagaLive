@@ -13,7 +13,7 @@ export function HudCorners({ className }: { className?: string }) {
   );
 }
 
-/** Label kecil huruf mono bergaris-depan, mis. "// CHANNEL AKTIF". */
+/** Label kecil huruf kapital berjarak, mis. "CHANNEL AKTIF". */
 export function HudLabel({ children, className }: { children: React.ReactNode; className?: string }) {
   return <p className={cn("text-muted-foreground font-mono text-[10px] tracking-[0.22em] uppercase", className)}>{children}</p>;
 }

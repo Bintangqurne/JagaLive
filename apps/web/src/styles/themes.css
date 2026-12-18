@@ -65,13 +65,7 @@
   --sidebar-border: oklch(0.2 0.035 258);
   --sidebar-ring: oklch(0.6 0.22 260.6 / 55%);
 }
-/* Sentuhan HUD di dashboard: label grup ala terminal dan tombol utama bercahaya. */
-:root[data-preset="cyberpunk"]:not(:has(.surface-marketing)) [data-slot="sidebar-group-label"] {
-  font-family: var(--font-mono);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  font-size: 0.65rem;
-}
+/* Sentuhan HUD di dashboard: tombol utama bercahaya. */
 :root.dark[data-preset="cyberpunk"]:not(:has(.surface-marketing)) [data-slot="button"][data-variant="default"] {
   box-shadow: 0 0 18px -6px var(--primary);
 }

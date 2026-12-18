@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Azeret_Mono, Geist_Mono, Inter, Poppins } from "next/font/google";
+import { Poppins } from "next/font/google";
 
 import { PRODUCT_NAME } from "@jagalive/shared";
 import { Toaster } from "@/components/ui/sonner";
@@ -9,11 +9,8 @@ import { cn } from "@/lib/utils";
 import "./globals.css";
 import { Providers } from "./providers";
 
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
-const azeretMono = Azeret_Mono({ variable: "--font-azeret-mono", subsets: ["latin"] });
-// Font landing page (halaman marketing).
-const poppins = Poppins({ variable: "--font-poppins", subsets: ["latin"], weight: ["400", "500", "600", "700"] });
+// Satu font untuk seluruh aplikasi: landing, dashboard, admin, dan label HUD.
+const poppins = Poppins({ variable: "--font-poppins", subsets: ["latin"], weight: ["300", "400", "500", "600", "700", "800"], display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
@@ -30,7 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="id"
       suppressHydrationWarning
       data-preset={DEFAULT_THEME_PRESET}
-      className={cn(inter.variable, geistMono.variable, azeretMono.variable, poppins.variable)}
+      className={cn(poppins.variable)}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themePresetBootScript }} />

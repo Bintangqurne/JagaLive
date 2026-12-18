@@ -107,7 +107,7 @@ html.theme-transition::view-transition-new(root) {
 /* ───────────── Gaya cyberpunk landing page (palet tetap: hitam, biru, oranye; merah untuk spam) ───────────── */
 
 .surface-marketing {
-  font-family: var(--font-poppins), var(--font-sans);
+  font-family: var(--font-sans);
 }
 
 /* Sudut terpotong ala HUD. */
