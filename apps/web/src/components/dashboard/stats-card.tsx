@@ -1,7 +1,8 @@
 import { IconInfoCircle, IconTrendingDown, IconTrendingUp } from "@tabler/icons-react";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { HudCorners } from "@/components/dashboard/hud";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 
 interface StatsCardProps {
   title: string;
@@ -14,41 +15,45 @@ interface StatsCardProps {
   hint?: string;
 }
 
-/** Kartu statistik: markup mengikuti StatsCard template shadcn-admin (dashboard-10 / analytics). */
+/** Kartu statistik bergaya panel HUD JagaLive: label mono, angka besar, dan chip perubahan. */
 export function StatsCard({ title, description, value, changePercent, comparisonLabel = "vs 30 hari sebelumnya", hint }: StatsCardProps) {
   const up = (changePercent ?? 0) >= 0;
   return (
-    <Card className="bg-muted h-full w-full">
-      <CardHeader className="flex flex-row items-center justify-between px-4 pt-2 pb-2">
-        <CardTitle className="flex items-center gap-2 text-sm font-medium">{title}</CardTitle>
+    <div data-slot="card" className="bg-card text-card-foreground relative flex h-full w-full flex-col justify-between gap-3 border p-4">
+      <HudCorners />
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-muted-foreground font-mono text-[11px] leading-snug tracking-[0.16em] uppercase">{title}</p>
         <TooltipProvider>
           <Tooltip delayDuration={50}>
-            <TooltipTrigger>
-              <IconInfoCircle className="text-muted-foreground scale-90 stroke-[1.25]" />
-              <span className="sr-only">Info</span>
+            <TooltipTrigger className="-mt-0.5 shrink-0">
+              <IconInfoCircle className="text-muted-foreground size-4 stroke-[1.5]" />
+              <span className="sr-only">Info {title}</span>
             </TooltipTrigger>
             <TooltipContent>{description}</TooltipContent>
           </Tooltip>
         </TooltipProvider>
-      </CardHeader>
-      <CardContent className="px-4 pt-0 pb-3">
-        <div className="text-lg font-bold tabular-nums sm:text-2xl">{value}</div>
-        <div className="text-muted-foreground flex items-center gap-1 text-xs font-medium">
-          {changePercent === null ? (
-            <span>{hint ?? "Belum ada pembanding"}</span>
-          ) : (
-            <>
-              {up ? <IconTrendingUp size={20} /> : <IconTrendingDown size={20} />}
-              <span>
-                {up ? "+" : ""}
-                {changePercent.toLocaleString("id-ID")}%
-              </span>
-              <span className="font-normal">{comparisonLabel}</span>
-            </>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+      </div>
+      <p className="text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">{value}</p>
+      <div className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-xs">
+        {changePercent === null ? (
+          <span>{hint ?? "Belum ada pembanding"}</span>
+        ) : (
+          <>
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 font-mono font-medium tabular-nums",
+                up ? "bg-primary/12 text-primary" : "bg-muted text-foreground",
+              )}
+            >
+              {up ? <IconTrendingUp className="size-3.5" aria-hidden="true" /> : <IconTrendingDown className="size-3.5" aria-hidden="true" />}
+              {up ? "+" : ""}
+              {changePercent.toLocaleString("id-ID")}%
+            </span>
+            <span>{comparisonLabel}</span>
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 

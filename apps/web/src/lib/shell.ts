@@ -3,7 +3,7 @@ import "server-only";
 import { prisma } from "@jagalive/db";
 
 import type { ShellTeam } from "@/components/layout/app-sidebar";
-import type { ShellUser } from "@/components/layout/nav-user";
+import type { ShellUser } from "@/components/layout/sidebar-account";
 import type { CurrentUser } from "@/lib/auth/dal";
 import { syncSubscription } from "@/lib/billing/subscription";
 

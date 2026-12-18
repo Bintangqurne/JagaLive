@@ -193,7 +193,8 @@ Tampilan JagaLive didesain ulang sendiri dari titik awal kerangka open-source:
 
 - **Tiga preset tema buatan sendiri** (`src/styles/themes.css`, `src/lib/theme.ts`): **Cyberpunk** (bawaan, hitam + biru neon #0567FB + oranye #FD6118 dari logo JagaLive), **Midnight** (kaca buram nila), dan **Neo Brutalism** (garis tebal, bayangan keras, pastel), masing-masing dengan mode terang/gelap. Preset berlaku di landing dan dashboard dan dipilih dari menu tema.
 - **Halaman publik** (landing, Cek Video, docs, changelog, login, donasi, 404) memakai komponen bergaya HUD sendiri di `components/marketing/cyber.tsx`. Screenshot bawaan diganti mockup JSX JagaLive (Live Monitor, log moderasi).
-- **Kerangka yang diadaptasi** (lisensi MIT, atribusi ada di komentar tiap berkas): komponen dasar **shadcn/ui** (`components/ui/`), pola tata letak dashboard dari **shadcn-admin** (sidebar, header, tabel data, kartu statistik), dan struktur token marketing dari **Plasma**. Isi, alur, dan seluruh fitur (mesin deteksi, Live Monitor, Cek Video, billing, panel admin, donasi) ditulis untuk JagaLive.
+- **Dashboard bergaya HUD JagaLive**: sidebar dengan panel status channel dan paket, label menu `// UTAMA`, penanda menu aktif bercahaya, tombol keluar langsung di kaki sidebar, header dengan penanda area, kartu statistik dengan braket sudut (`components/dashboard/hud.tsx`), dan filter tabel berbentuk chip.
+- **Komponen dasar open-source** (lisensi MIT): primitive **shadcn/ui** (`components/ui/`, Radix UI), tabel data di atas **TanStack Table**, dan struktur token marketing yang diadaptasi dari **Plasma**. Isi, alur, dan seluruh fitur (mesin deteksi, Live Monitor, Cek Video, billing, panel admin, donasi) ditulis untuk JagaLive.
 
 ## Fase pengerjaan
 

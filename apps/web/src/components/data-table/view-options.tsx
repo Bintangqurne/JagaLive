@@ -19,14 +19,14 @@ interface Props<TData> {
   labels?: Record<string, string>;
 }
 
-// Diambil dari data-table-view-options template shadcn-admin (halaman tasks); teks disesuaikan.
+// Menu untuk menampilkan atau menyembunyikan kolom tabel.
 export function DataTableViewOptions<TData>({ table, labels = {} }: Props<TData>) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="ml-auto hidden h-8 lg:flex">
-          <SlidersHorizontal className="mr-2 h-4 w-4" />
-          Tampilan
+        <Button variant="outline" size="sm" className="ml-auto hidden h-8 rounded-full px-3 lg:flex">
+          <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
+          Kolom
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-[170px]">

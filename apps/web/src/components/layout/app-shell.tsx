@@ -4,7 +4,7 @@ import { AppSidebar, type ShellTeam } from "@/components/layout/app-sidebar";
 import { CommandProvider } from "@/components/layout/command-menu";
 import { Header } from "@/components/layout/header";
 import type { HeaderNotification } from "@/components/layout/header-notifications";
-import type { ShellUser } from "@/components/layout/nav-user";
+import type { ShellUser } from "@/components/layout/sidebar-account";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import type { ShellVariant } from "@/data/nav";
 import { cn } from "@/lib/utils";
@@ -19,7 +19,6 @@ interface AppShellProps {
 
 /**
  * Kerangka dashboard (sidebar + header) yang dipakai kreator dan admin.
- * Struktur kelas mengikuti `(admin)/layout.tsx` milik template shadcn-admin.
  */
 export async function AppShell({ area, user, teams, notifications = [], children }: AppShellProps) {
   const cookieStore = await cookies();

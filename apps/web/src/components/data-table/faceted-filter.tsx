@@ -1,7 +1,7 @@
 "use client";
 
 import type { Column } from "@tanstack/react-table";
-import { Check, PlusCircle } from "lucide-react";
+import { Check, ListFilter } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,7 +24,7 @@ interface Props<TData, TValue> {
   options: { label: string; value: string; icon?: React.ComponentType<{ className?: string }> }[];
 }
 
-// Diambil dari data-table-faceted-filter template shadcn-admin (halaman tasks); teks disesuaikan.
+// Filter pilihan ganda untuk kolom tabel (tanstack table), ditampilkan sebagai chip.
 export function DataTableFacetedFilter<TData, TValue>({ column, title, options }: Props<TData, TValue>) {
   const facets = column?.getFacetedUniqueValues();
   const selectedValues = new Set(column?.getFilterValue() as string[]);
@@ -32,8 +32,8 @@ export function DataTableFacetedFilter<TData, TValue>({ column, title, options }
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="h-8 border-dashed">
-          <PlusCircle className="mr-2 h-4 w-4" />
+        <Button variant="outline" size="sm" className={cn("h-8 rounded-full px-3", selectedValues.size > 0 && "border-primary/60 text-primary")}>
+          <ListFilter className="mr-1.5 h-3.5 w-3.5" />
           {title}
           {selectedValues?.size > 0 && (
             <>

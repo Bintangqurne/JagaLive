@@ -40,7 +40,10 @@ export function NavGroup({ title, items }: NavGroup) {
   const collapsed = state === "collapsed" && !isMobile;
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>{title}</SidebarGroupLabel>
+      <SidebarGroupLabel className="font-mono text-[10px] tracking-[0.22em] uppercase">
+        <span className="text-primary mr-1.5" aria-hidden="true">{"//"}</span>
+        {title}
+      </SidebarGroupLabel>
       <SidebarMenu>
         {items.map((item) => {
           if (!item.items) {
@@ -50,6 +53,7 @@ export function NavGroup({ title, items }: NavGroup) {
                   asChild
                   isActive={checkIsActive(pathname, item, true)}
                   tooltip={item.title}
+                  className={ACTIVE_BAR}
                 >
                   <Link href={item.url} onClick={() => setOpenMobile(false)}>
                     {item.icon && <item.icon />}
@@ -65,7 +69,7 @@ export function NavGroup({ title, items }: NavGroup) {
               <SidebarMenuItem key={item.title}>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <SidebarMenuButton tooltip={item.title} isActive={checkIsActive(pathname, item)}>
+                    <SidebarMenuButton tooltip={item.title} isActive={checkIsActive(pathname, item)} className={ACTIVE_BAR}>
                       {item.icon && <item.icon />}
                       <span>{item.title}</span>
                       <ChevronRight className="ml-auto" />
@@ -135,8 +139,12 @@ export function NavGroup({ title, items }: NavGroup) {
   );
 }
 
+// Penanda menu aktif: garis aksen bercahaya di tepi kiri.
+const ACTIVE_BAR =
+  "relative data-[active=true]:before:bg-primary data-[active=true]:before:absolute data-[active=true]:before:inset-y-1.5 data-[active=true]:before:left-0 data-[active=true]:before:w-0.5 data-[active=true]:before:shadow-[0_0_8px_var(--primary)]";
+
 const NavBadge = ({ children }: { children: ReactNode }) => (
-  <Badge className="rounded-full px-1 py-0 text-xs">{children}</Badge>
+  <Badge className="rounded-sm px-1.5 py-0 font-mono text-[10px] tracking-wider uppercase">{children}</Badge>
 );
 
 function checkIsActive(href: string, item: NavItem, mainNav = false): boolean {

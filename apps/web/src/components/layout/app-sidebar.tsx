@@ -2,10 +2,9 @@
 
 import * as React from "react";
 
-import { LogoMark } from "@/components/brand/logo";
 import { NavGroup } from "@/components/layout/nav-group";
-import { NavUser, type ShellUser } from "@/components/layout/nav-user";
-import { TeamSwitcher } from "@/components/layout/team-switcher";
+import { SidebarAccount, type ShellUser } from "@/components/layout/sidebar-account";
+import { SidebarBrand } from "@/components/layout/sidebar-brand";
 import {
   Sidebar,
   SidebarContent,
@@ -25,11 +24,11 @@ export interface ShellTeam {
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   area: ShellVariant;
   user: ShellUser;
-  /** Daftar yang ditampilkan di pemilih bagian atas sidebar (kreator: channel; admin: panel). */
+  /** Isi panel status di kepala sidebar (kreator: channel miliknya; admin: panel). */
   teams: ShellTeam[];
 }
 
-// Struktur sidebar mengikuti template shadcn-admin: TeamSwitcher, grup navigasi, NavUser.
+/** Sidebar JagaLive: logo + panel status channel, grup navigasi, lalu akun dengan tombol keluar. */
 export function AppSidebar({ area, user, teams, ...props }: AppSidebarProps) {
   // false saat render server/hidrasi, true setelah di klien. Mencegah mismatch hidrasi sidebar.
   const isMounted = React.useSyncExternalStore(
@@ -55,7 +54,13 @@ export function AppSidebar({ area, user, teams, ...props }: AppSidebarProps) {
     <div className="relative">
       <Sidebar collapsible="icon" {...props}>
         <SidebarHeader>
-          <TeamSwitcher teams={teams.map((team) => ({ ...team, logo: LogoMark }))} />
+          <SidebarBrand
+            name={teams[0]?.name ?? "Belum ada channel"}
+            plan={teams[0]?.plan ?? ""}
+            more={Math.max(0, teams.length - 1)}
+            label={area === "admin" ? "Mode admin" : "Channel aktif"}
+            href={area === "admin" ? "/admin" : "/dashboard"}
+          />
         </SidebarHeader>
         <SidebarContent>
           {navByVariant[area].map((group) => (
@@ -63,7 +68,7 @@ export function AppSidebar({ area, user, teams, ...props }: AppSidebarProps) {
           ))}
         </SidebarContent>
         <SidebarFooter>
-          <NavUser user={user} isAdmin={area === "admin"} />
+          <SidebarAccount user={user} isAdmin={area === "admin"} />
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>
